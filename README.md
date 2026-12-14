@@ -201,7 +201,7 @@ Nine public databases processed through one deterministic signal path (`360 Hz`,
 - `src/data/audit_master.py` independently verifies raw checksums & rebuilds signals/labels (**25 / 25** checks pass).
 - `src/data/audit_all_records.py` rebuilds **2,868,545** windows directly from raw files.
 
-> Full dataset specification & download instructions: [`docs/DATASETS.md`](docs/DATASETS.md) · [`how-it-works/07.COMMON_FORMAT.md`](how-it-works/07.COMMON_FORMAT.md)
+> Full dataset specification & download instructions: [`docs/DATASETS.md`](docs/DATASETS.md) · [`project-guides/07.COMMON_FORMAT.md`](project-guides/07.COMMON_FORMAT.md)
 
 ## 🗂️ Dataset & evaluation protocol
 
@@ -223,7 +223,7 @@ CardioEdgeAI detects clinically relevant arrhythmias across **3 coordinated laye
 | **2. Rhythm Model** | `rhythm` (6-class balanced) | `SR` (Sinus Rhythm), `AFIB` (Atrial Fibrillation), `AFL` (Atrial Flutter), `BRADY` (Bradycardia), `TACHY` (Tachycardia), `OTHER` (SVT / Bigeminy / WPW) |
 | **3. Pattern Rules** | Deterministic sequence & RR rules | `Ventricular Tachycardia (VT)` (`>= 3` consecutive `V`), `Bigeminy` / `Couplet`, `Sinus Pause / Arrest` (`RR > 2.0 s`), `SVT Run` |
 
-> Full 16-category clinical breakdown & single-lead feasibility: [`how-it-works/06.ARRHYTHMIA_CATEGORIES.md`](how-it-works/06.ARRHYTHMIA_CATEGORIES.md)
+> Full 16-category clinical breakdown & single-lead feasibility: [`project-guides/06.ARRHYTHMIA_CATEGORIES.md`](project-guides/06.ARRHYTHMIA_CATEGORIES.md)
 
 ## 🌐 Live web dashboard & upload lab
 
@@ -243,7 +243,7 @@ Launch the interactive dashboard and Python inference backend locally:
 
 **Accepted upload formats (`index.html`):** `.dat` + `.hea` (WFDB), `.mat` + `.hea`, `.csv`, `.mat`, `.edf`, `.txt`, `.wav`, and `.zip` archives.
 
-> Usage & format guide: [`website/README.md`](website/README.md) · [`how-it-works/19.LIVE_TESTING_GUIDE.md`](how-it-works/19.LIVE_TESTING_GUIDE.md)
+> Usage & format guide: [`website/README.md`](website/README.md) · [`project-guides/19.LIVE_TESTING_GUIDE.md`](project-guides/19.LIVE_TESTING_GUIDE.md)
 
 ## 🔍 Key research findings
 
@@ -295,7 +295,7 @@ CardioEdgeAI/
 ├── 📂 notebooks/           # Colab previews + Train_Common_Colab.ipynb
 ├── 📂 machine/             # lab CardioTouch 3000 photos, manuals, electrode & acquisition protocol
 ├── 📂 docs/                # PHASE1–7, RESULTS, DATASETS, COMMON_MODELS, LIVE_DEMO, thesis docx plans
-├── 📂 how-it-works/        # Step-by-step project workflow, models, Colab, hardware & live testing guides
+├── 📂 project-guides/        # Step-by-step project workflow, models, Colab, hardware & live testing guides
 ├── 📄 requirements.txt     # pinned dependencies (Python 3.14 · TensorFlow 2.22.0rc0)
 └── 📄 CITATION.cff · LICENSE (MIT)
 ```
@@ -382,7 +382,7 @@ python -I src/evaluation/common_report.py
 
 Software: Arduino IDE + **esp32** board package + **TensorFlowLite_ESP32**. Upload [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) (with generated `_model.h` headers from `models/optimized_models/headers/`), open Serial Monitor @ `115200` to stream beat verdicts.
 
-> Full firmware guide & bring-up checklist: [`docs/PHASE6.md`](docs/PHASE6.md) · [`deploy/esp32/README.md`](deploy/esp32/README.md) · [`how-it-works/16.ESP32_FIRMWARE_AND_HARDWARE_SETUP.md`](how-it-works/16.ESP32_FIRMWARE_AND_HARDWARE_SETUP.md)
+> Full firmware guide & bring-up checklist: [`docs/PHASE6.md`](docs/PHASE6.md) · [`deploy/esp32/README.md`](deploy/esp32/README.md) · [`project-guides/16.ESP32_FIRMWARE_AND_HARDWARE_SETUP.md`](project-guides/16.ESP32_FIRMWARE_AND_HARDWARE_SETUP.md)
 
 ## 🔌 Wearable hardware plan
 
@@ -402,7 +402,7 @@ Software: Arduino IDE + **esp32** board package + **TensorFlowLite_ESP32**. Uplo
 | **Core Electronics Total** | | **`≈ ৳2,500–3,200`** |
 
 - Never power via USB/charger while electrodes are attached to a person — battery-only on human subjects.
-- Full parts list, wiring diagram, OLED & Wi-Fi UI specs: [`how-it-works/04.HARDWARE_COMPONENTS.md`](how-it-works/04.HARDWARE_COMPONENTS.md) · [`how-it-works/17.FULL_HARDWARE_CIRCUIT_WIRING.md`](how-it-works/17.FULL_HARDWARE_CIRCUIT_WIRING.md) · [`how-it-works/18.FULL_FIRMWARE_OLED_WEB_DASHBOARD.md`](how-it-works/18.FULL_FIRMWARE_OLED_WEB_DASHBOARD.md)
+- Full parts list, wiring diagram, OLED & Wi-Fi UI specs: [`project-guides/04.HARDWARE_COMPONENTS.md`](project-guides/04.HARDWARE_COMPONENTS.md) · [`project-guides/17.FULL_HARDWARE_CIRCUIT_WIRING.md`](project-guides/17.FULL_HARDWARE_CIRCUIT_WIRING.md) · [`project-guides/18.FULL_FIRMWARE_OLED_WEB_DASHBOARD.md`](project-guides/18.FULL_FIRMWARE_OLED_WEB_DASHBOARD.md)
 
 ## 🫀 The lab machine
 
@@ -444,11 +444,11 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 | [`docs/DATASETS.md`](docs/DATASETS.md) | 📦 All 9 databases, common format schema, split & audit details |
 | [`docs/LIVE_DEMO.md`](docs/LIVE_DEMO.md) | 🔴 CardioTouch 3000 watch-folder & capture guide |
 | [`docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx`](docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx) | 🇧🇩 Thesis master plan (Bengali, 15 chapters) |
-| [`how-it-works/00.PROJECT_WORKFLOW.md`](how-it-works/00.PROJECT_WORKFLOW.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`19`) |
-| [`how-it-works/08.MODELS.md`](how-it-works/08.MODELS.md) | 🧠 Detailed model comparison (`1..10kd`, complementary modules & `S1–S5`) |
-| [`how-it-works/12.COLAB_NOTEBOOK_GUIDE.md`](how-it-works/12.COLAB_NOTEBOOK_GUIDE.md) | 📓 Colab notebook internals, toggles & resume workflow |
-| [`how-it-works/14.ESP32_MODEL_OPTIMIZATION.md`](how-it-works/14.ESP32_MODEL_OPTIMIZATION.md) | ⚡ INT8 quantization, TFLM arena & C-header pipeline |
-| [`how-it-works/19.LIVE_TESTING_GUIDE.md`](how-it-works/19.LIVE_TESTING_GUIDE.md) | 🌐 Step-by-step web live upload & dataset testing guide |
+| [`project-guides/00.PROJECT_WORKFLOW.md`](project-guides/00.PROJECT_WORKFLOW.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`19`) |
+| [`project-guides/08.MODELS.md`](project-guides/08.MODELS.md) | 🧠 Detailed model comparison (`1..10kd`, complementary modules & `S1–S5`) |
+| [`project-guides/12.COLAB_NOTEBOOK_GUIDE.md`](project-guides/12.COLAB_NOTEBOOK_GUIDE.md) | 📓 Colab notebook internals, toggles & resume workflow |
+| [`project-guides/14.ESP32_MODEL_OPTIMIZATION.md`](project-guides/14.ESP32_MODEL_OPTIMIZATION.md) | ⚡ INT8 quantization, TFLM arena & C-header pipeline |
+| [`project-guides/19.LIVE_TESTING_GUIDE.md`](project-guides/19.LIVE_TESTING_GUIDE.md) | 🌐 Step-by-step web live upload & dataset testing guide |
 | [`website/README.md`](website/README.md) | 🖥️ Web dashboard & supported ECG formats documentation |
 | [`machine/README.md`](machine/README.md) | 🫀 Lab CardioTouch 3000 machine & protocol |
 | [`deploy/esp32/README.md`](deploy/esp32/README.md) | 🚀 ESP32-S3 firmware setup, BOM & memory budget |
