@@ -55,15 +55,16 @@
 প্রজেক্টের মূল ডিরেক্টরি কাঠামো (`launch_web.sh` ও `export_web_models.py` উভয়েই `website/` ফোল্ডার ব্যবহার করে):
 
 ```text
-/home/rejoyan/Desktop/ECG/project/CardioEdgeAI/
+CardioEdgeAI/
 ├── project-guides/    # 00–19 নম্বরের ধাপভিত্তিক কারিগরি README ও গাইড নির্দেশিকা
-├── data/              # raw/ (৯ ডেটাসেট) ও processed/ (master_common.npz, nstdb_*.npz)
-├── src/               # ডেটা কনভার্টার, ফিচার, মডেল আর্কিটেকচার ও মূল্যায়ন স্ক্রিপ্ট
-├── tools/             # অটোমেশন স্ক্রিপ্ট (colab_bundle, optimize_models, launch_web, tflm_build)
+├── data/              # raw/ (৯ ডেটাসেট), processed/ (master_common.npz, master_rhythm.npz, nstdb_*.npz) ও .cache/colab/
+├── src/               # ডেটা কনভার্টার, ফিচার, মডেল আর্কিটেকচার (beat/beat7/rhythm) ও মূল্যায়ন স্ক্রিপ্ট
+├── tools/             # অটোমেশন স্ক্রিপ্ট (colab_bundle, optimize_models, launch_web, web_server, tflm_build)
 ├── deploy/            # esp32/CardioEdgeAI/ (ফার্মওয়্যার) ও tflite/ (export_model_header.py)
-├── models/            # trained_models/ (মডেল ও .json একসাথে) এবং optimized_models/ (INT8 .tflite, _model.h ও রিপোর্ট)
+├── models/            # trained_models/ (beat/beat7*), rhythm_models/ (rhythm) এবং optimized_models/ (.tflite, _model.h, রিপোর্ট)
+├── tests/             # ইউনিট ও এন্ড-টু-এন্ড টেস্ট (test_common_format/models/tasks, test_live_pipeline)
 ├── docs/              # common_results/ (tflm/filters.json), থিসিস .docx ও ডায়াগ্রাম
-├── website/           # লাইভ ECG ডেমো (index.html) ও মডেল বেঞ্চমার্ক ড্যাশবোর্ড (models.html)
+├── website/           # লাইভ ECG ফাইল অ্যানালাইজার (index.html) ও ৩-ট্যাব মডেল ল্যাব (models.html)
 └── requirements.txt   # পিন করা Python প্যাকেজ তালিকা
 ```
 
@@ -76,7 +77,7 @@
 প্রজেক্টের মূল রুট থেকে ভার্চুয়াল এনভায়রনমেন্ট তৈরি করে [`requirements.txt`](../requirements.txt) ইনস্টল করতে হয়:
 
 ```bash
-cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
+cd CardioEdgeAI   # প্রজেক্ট রুট ডিরেক্টরি (যেখানে repo ক্লোন করা আছে)
 
 # ১. ভার্চুয়াল এনভায়রনমেন্ট তৈরি ও সক্রিয় করা
 python3 -m venv .venv
@@ -158,7 +159,7 @@ sudo apt install -y build-essential git zip unzip python3-venv python3-dev
 হার্ডওয়্যারে আপলোডের আগেই মডেলটির প্রকৃত TFLM RAM Arena (`tflm_arena.py`) ও স্কেচের C++ কম্পাইলেশন (`ino_syntax_check.sh`) যাচাই করতে একবার নিচের স্ক্রিপ্টটি চালাতে হয় (এটি `data/.cache/scratch/tflm/src/`-এ TFLite Micro ক্লোন ও বিল্ড করে):
 
 ```bash
-cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
+cd CardioEdgeAI
 ./tools/tflm_build.sh
 ```
 
@@ -198,14 +199,14 @@ sudo usermod -aG dialout "$USER"
 
 ## ৬. লোকাল ওয়েব ড্যাশবোর্ড (`website/`) সেটআপ
 
-ওয়েব ড্যাশবোর্ডের জন্য আলাদা Node.js বা npm ডিপেন্ডেন্সি প্রয়োজন হয় না; এটি স্ট্যাটিক HTML/CSS/JS এবং Python-এর বিল্ট-ইন HTTP সার্ভারে (`http.server`) চলে:
+ওয়েব ড্যাশবোর্ডের জন্য আলাদা Node.js বা npm ডিপেন্ডেন্সি প্রয়োজন হয় না; এটি স্ট্যাটিক HTML/CSS/JS এবং প্রজেক্টের নিজস্ব Python অ্যানালাইজার সার্ভারে ([`tools/web_server.py`](../tools/web_server.py), যা `POST /api/analyze` দিয়ে রিয়েল-টাইম ফাইল আপলোড ও ৩-লেয়ার ইনফারেন্স চালায়) চলে:
 
 ```bash
-cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
+cd CardioEdgeAI
 ./tools/launch_web.sh
 ```
 
-সার্ভার চালু হলে ব্রাউজারে `http://localhost:8080/models.html` (মডেল বেঞ্চমার্ক ও অপ্টিমাইজেশন রিপোর্ট) এবং `http://localhost:8080/index.html` (লাইভ ECG ডেমো) খোলা যায়।
+সার্ভার চালু হলে ব্রাউজারে `http://localhost:8080/index.html` (বাস্তব ECG ফাইল আপলোড, ৩-লেয়ার অ্যারিদমিয়া বিশ্লেষণ ও রিপোর্ট ডাউনলোড) এবং `http://localhost:8080/models.html` (৩-ট্যাব মডেল বেঞ্চমার্ক, অপ্টিমাইজেশন ও তুলনা) খোলা যায়।
 
 ---
 
@@ -214,12 +215,13 @@ cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
 সবকিছু সঠিকভাবে সেটআপ হয়েছে কি না তা যাচাই করতে রিপোজিটরি রুট থেকে নিচের পরীক্ষাগুলো চালানো যায়:
 
 ```bash
-cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
+cd CardioEdgeAI
 
 # ১. কোর Python ও ML লাইব্রেরি যাচাই
 .venv/bin/python -c "import numpy, scipy, pandas, sklearn, tensorflow, wfdb, neurokit2, xgboost, lightgbm; print('ENV OK')"
 
-# ২. ডেটাসেট ছাড়াই ইউনিট টেস্ট (Common Format + Models)
+# ২. ডেটাসেট ছাড়াই ইউনিট টেস্ট (Common Format + Models + Multi-Task beat7/rhythm)
 .venv/bin/python tests/test_common_format.py
 .venv/bin/python tests/test_common_models.py
+.venv/bin/python tests/test_common_tasks.py
 ```
