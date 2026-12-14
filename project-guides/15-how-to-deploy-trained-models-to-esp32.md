@@ -1,12 +1,12 @@
-# মডেল ট্রেইন পরবর্তী ধাপসমূহ: Optimization থেকে ESP32-S3 ডিপ্লয়েমেন্ট
+# মডেল প্রশিক্ষণ-পরবর্তী ধাপসমূহ: Optimization থেকে ESP32-S3 ডিপ্লয়েমেন্ট
 
-*Laptop বা Google Colab GPU-তে `float32` মডেল ট্রেইনিং সম্পন্ন হওয়ার পর থেকে সেটিকে অপ্টিমাইজ, যাচাই এবং ESP32-S3 হার্ডওয়্যারে আপলোড করা পর্যন্ত কারিগরি কর্মপদ্ধতি।*
+*স্থানীয় কম্পিউটার বা Google Colab GPU-তে `float32` মডেল (`beat`, `beat7`, ও `rhythm`) প্রশিক্ষণ সম্পন্ন হওয়ার পর থেকে সেটিকে অপ্টিমাইজ, যাচাই এবং ESP32-S3 হার্ডওয়্যারে আপলোড করা পর্যন্ত কারিগরি কর্মপদ্ধতি।*
 
 ---
 
 ## মৌলিক কার্যপ্রণালী
 
-ESP32-S3 মাইক্রোকন্ট্রোলারে সরাসরি মডেল ট্রেইন করা হয় না, এবং পূর্ণ-প্রিসিশন `.keras` (`float32`) মডেলও সরাসরি বোর্ডে চালানো হয় না। প্রথমে **Laptop বা Google Colab GPU-তে** `float32` মডেল ট্রেইন করে সেটিকে **Full-INT8 (`int8.tflite`)** বা **C-array**-তে কমপ্রেস ও যাচাই করার পর C হেক্স হেডার আকারে ফার্মওয়্যারে ফ্ল্যাশ করা হয়:
+ESP32-S3 মাইক্রোকন্ট্রোলারে সরাসরি মডেল প্রশিক্ষণ করা হয় না, এবং পূর্ণ-প্রিসিশন `.keras` (`float32`) মডেলও সরাসরি বোর্ডে চালানো হয় না। প্রথমে **স্থানীয় কম্পিউটার বা Google Colab GPU-তে** `float32` মডেল প্রশিক্ষণ করে সেটিকে **Full-INT8 (`int8.tflite`)** বা **C-array**-তে কমপ্রেস ও যাচাই করার পর C হেক্স হেডার আকারে ফার্মওয়্যারে ফ্ল্যাশ করা হয়:
 
 `Training (float32 .keras)` → `INT8 Quantization (.tflite)` → `Accuracy & Robustness Verification` → `TFLM RAM/Operator Check` → `C Header Export (model.h)` → `ESP32-S3 Firmware Flash & On-Board Benchmark`
 
@@ -16,15 +16,15 @@ ESP32-S3 মাইক্রোকন্ট্রোলারে সরাসর�
 
 ### ধাপ ১: Optimization ও Full-INT8 Quantization (`float32` → `int8.tflite`)
 
-- **লক্ষ্য:** বড় `.keras` (`~115 KB+` float32) এবং `float32.tflite` মডেলকে **Post-Training Full-Integer Quantization (INT8)**-এর মাধ্যমে ক্ষুদ্র `int8.tflite` (`~22–25 KB`)-এ রূপান্তর করা, যাতে ফ্ল্যাশ মেমোরি ও ইনফারেন্স সময় কমে এবং ESP32-তে ইন্টিজার কার্নেলে চলে।
-- **ক্যালিব্রেশন নিয়ম:** ট্রেইনিং সেটের **`2,000`টি stratified calibration বিট** ব্যবহার করা হয় (যেখানে সংখ্যালঘু `S + V` ক্লাস সর্বোচ্চ `25%` পর্যন্ত সীমাবদ্ধ)।
+- **লক্ষ্য:** বড় `.keras` (`~113 KB+` float32) এবং `float32.tflite` মডেলকে **Post-Training Full-Integer Quantization (INT8)**-এর মাধ্যমে ক্ষুদ্র `int8.tflite` (যেমন Model `6`-এ `23.5 KB`, Model `7`-এ `22.4 KB`)-এ রূপান্তর করা, যাতে ফ্ল্যাশ মেমোরি ও ইনফারেন্স সময় কমে এবং ESP32-তে ইন্টিজার কার্নেলে চলে।
+- **ক্যালিব্রেশন নিয়ম:** প্রশিক্ষণ সেটের **`2,000`টি stratified calibration বিট** ব্যবহার করা হয় (যেখানে সংখ্যালঘু শ্রেণি সীমাবদ্ধ রাখা হয়; `beat`, `beat7`, ও `rhythm` তিনটি টাস্কেই প্রযোজ্য)।
 - **এক্সিকিউশন:**
-  - `src/models/train_common_nn.py` ট্রেইনিং শেষে স্বয়ংক্রিয়ভাবে `model.keras`, `float32.tflite` এবং `int8.tflite` তৈরি করে।
-  - Google Colab থেকে নামানো কোনো মডেলে INT8 অনুপস্থিত থাকলে ল্যাপটপে নিচের কমান্ডে INT8 তৈরি ও টাইমিং করা হয়:
+  - `src/models/train_common_nn.py` প্রশিক্ষণ শেষে স্বয়ংক্রিয়ভাবে `model.keras`, `float32.tflite` এবং `int8.tflite` তৈরি করে।
+  - Google Colab থেকে প্রাপ্ত কোনো মডেলে INT8 অনুপস্থিত থাকলে স্থানীয় কম্পিউটারে নিচের কমান্ডে INT8 তৈরি ও টাইমিং সম্পন্ন হয়:
     ```bash
-    tools/colab_takeback.sh cardio_results_plain.zip
+    tools/colab_takeback.sh
     # অথবা সরাসরি একক মডেলের জন্য:
-    .venv/bin/python -I src/models/train_common_nn.py --quantize --bench --models <model_keys>
+    .venv/bin/python -I src/models/train_common_nn.py --task <beat|beat7|rhythm> --quantize --bench --models <model_keys>
     ```
 
 ### ধাপ ২: Quantization-পরবর্তী Accuracy ও Robustness যাচাই (`Before vs After`)
@@ -48,7 +48,7 @@ ESP32-S3 মাইক্রোকন্ট্রোলারে সরাসর�
   tools/tflm_build.sh
   .venv/bin/python src/evaluation/tflm_arena.py --binary <path> --version <commit>
   ```
-- **সীমা:** [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)-তে নির্ধারিত `kTensorArenaSize = 48 * 1024` (`48 KB`) বাফারের ভেতরেই মডেলের `arena` (যেমন Model `6`-এ `13.2 KB`, Model `7`-এ `17.1 KB`) ফিট হতে হবে। প্রসেস ৪-এর `Rhythm Strip CNN` যুক্ত হলে উভয় মডেলের সম্মিলিত SRAM বাজেট Wi-Fi ও Web Dashboard-এর সাথে মিলিয়ে পরিমাপ করতে হবে।
+- **সীমা:** [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)-তে নির্ধারিত `kTensorArenaSize = 48 * 1024` (`48 KB`) বাফারের ভেতরেই মডেলের `arena` (যেমন Model `6`-এ `13.2 KB`, Model `7`-এ `17.1 KB`, Model `8`-এ `19.3 KB`) ফিট হতে হবে। `beat7` এবং `6-Class Rhythm` (`--task rhythm`) একসাথে চালানোর ক্ষেত্রে উভয় মডেলের সম্মিলিত SRAM বাজেট Wi-Fi ও Web Dashboard-এর সাথে মিলিয়ে পরিমাপ করতে হবে।
 
 ### ধাপ ৪: C Header Array (`model.h`)-এ কনভার্ট
 
@@ -62,14 +62,14 @@ ESP32-S3 মাইক্রোকন্ট্রোলারে সরাসর�
 ### ধাপ ৫: Firmware সংযোজন ও ESP32-S3 বোর্ডে ফ্ল্যাশ (Upload)
 
 - **ফার্মওয়্যার সমন্বয় ([CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)):**
-  - নতুন `model.h` যুক্ত করার পাশাপাশি `0.5–40 Hz` biquad ফিল্টারের সাথে **`50 Hz` notch** ফিল্টার এবং `10 s` রোলিং Z-score (`kZscoreBufferSec = 10`) সঠিকভাবে সক্রিয় রাখা।
-  - প্রসেস ৩-এর **`SQI Gate`** ও **`Rate Engine`**, এবং প্রসেস ৪-এর **`Rhythm Strip CNN`**, OLED ডিসপ্লে ও Web Dashboard কোড সংযুক্ত করা।
+  - নতুন `model.h` যুক্ত করার পাশাপাশি `0.5–40 Hz` biquad ফিল্টারের সাথে **`50 Hz` notch** (`g_notch`) ফিল্টার এবং `10 s` রোলিং Z-score (`kZscoreBufferSec = 10`) সক্রিয় রাখা।
+  - **`SQI Gate`**, **`Rate & HRV Engine`**, **Multi-Beat Pattern Rules** (`VT, Bigeminy, Pause, SVT`), `6-Class Rhythm` (`--task rhythm`) / `beat7` (`N, L, R, S, V, F, Q`), OLED ডিসপ্লে ও Web Dashboard কোড সংযুক্ত করা।
 - **বোর্ড আপলোড:** Arduino IDE বা PlatformIO-এর মাধ্যমে ESP32-S3 DevKitC বোর্ডে (`GPIO4` বা নির্বাচিত সেন্সর ইন্টারফেসসহ) কোড কম্পাইল ও ফ্ল্যাশ করা।
 
 ### ধাপ ৬: অন-বোর্ড হার্ডওয়্যার ও ল্যাব ভ্যালিডেশন
 
 - **ডিভাইস বেঞ্চমার্কিং:** বাস্তব ESP32-S3 হার্ডওয়্যারে প্রতিটি বিট/উইন্ডো প্রসেস করার **Inference Latency (`ms`)**, প্রকৃত **RAM / Flash Footprint (`KB`)**, এবং চলমান **Power Consumption (`mW`)** পরিমাপ করা।
-- **ক্লিনিক্যাল যাচাই:** ল্যাবে `Bionet CardioTouch 3000` থেকে সংগৃহীত রেকর্ডিংয়ের বিপরীতে অফলাইন ও লাইভ ডিভাইসের `BPM`, `N/S/V` ও রিদম ফলাফল তুলনা করা।
+- **ক্লিনিক্যাল যাচাই:** ল্যাবে `Bionet CardioTouch 3000` থেকে সংগৃহীত রেকর্ডিংয়ের বিপরীতে অফলাইন (`src/evaluation/live_analyze.py`) ও লাইভ ডিভাইসের `BPM`, `Beat` (`beat`/`beat7`), `Rhythm` (`6` শ্রেণি) ও প্যাটার্ন ফলাফল তুলনা করা।
 
 ---
 

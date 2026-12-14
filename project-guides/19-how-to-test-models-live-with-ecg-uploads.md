@@ -1,46 +1,52 @@
-# ট্রেইনকৃত মডেল দিয়ে ওয়েবসাইটে লাইভ ECG ফাইল টেস্টিং নির্দেশিকা
+# প্রশিক্ষিত মডেল দিয়ে ওয়েবসাইটে লাইভ ECG ফাইল টেস্টিং নির্দেশিকা
 
-*ট্রেইন ও অপ্টিমাইজ করা মডেল (`models/trained_models/` ও `models/optimized_models/`) ব্যবহার করে ওয়েবসাইটে (`website/index.html`) সরাসরি ECG ফাইল আপলোড করে লাইভ সিগন্যাল বিশ্লেষণ, N/S/V বিট ক্লাসিফিকেশন, মডেল-তুলনা এবং Optimized (`INT8`) বনাম Unoptimized (`float32`) রিপোর্ট ডাউনলোডের পূর্ণাঙ্গ কারিগরি নির্দেশিকা।*
+*প্রশিক্ষিত ও অপ্টিমাইজ করা মডেল (`models/trained_models/`, `models/rhythm_models/` ও `models/optimized_models/`) ব্যবহার করে ওয়েবসাইটে ([website/index.html](../website/index.html)) সরাসরি ECG ফাইল আপলোড করে ৩-লেয়ার লাইভ সিগন্যাল বিশ্লেষণ (**Beat** `beat`/`beat7` + **6-Class Rhythm** + **Pattern Rules**), সব মডেলের স্বয়ংক্রিয় তুলনা (`float32` বনাম `INT8`) এবং প্রিন্টযোগ্য / PNG রিপোর্ট ডাউনলোডের পূর্ণাঙ্গ কারিগরি নির্দেশিকা।*
 
 ---
 
 ## ১. সামগ্রিক প্রক্রিয়া
 
-`./tools/launch_web.sh` → `http://localhost:8080/index.html` → `ECG ফাইল আপলোড` → `POST /api/analyze (360 Hz রিস্যাম্পল + 0.5–40 Hz ব্যান্ডপাস + R-Peak + INT8/float32 ইনফারেন্স)` → `লাইভ ওয়েভফর্ম, N/S/V ডিস্ট্রিবিউশন, ৮-ক্যাটাগরি রিপোর্ট, float32 vs INT8 তুলনা ও প্রিন্ট/PNG ডাউনলোড`
+`./tools/launch_web.sh` → `http://localhost:8080/index.html` → `ECG ফাইল আপলোড` → `POST /api/analyze (360 Hz রিস্যাম্পল + 0.5–40 Hz ব্যান্ডপাস + R-Peak + 3-Layer: Beat + Rhythm + Pattern Rules)` → `লাইভ ওয়েভফর্ম, Beat/Rhythm/Pattern ফলাফল, সব মডেলের float32 vs INT8 তুলনা ও প্রিন্ট/PNG ডাউনলোড`
 
 ---
 
 ## ২. ওয়েব সার্ভার চালু ও টেস্ট করার ধাপসমূহ
 
 ### ধাপ ১: লাইভ ইনফারেন্স সার্ভার চালু করা
-প্রজেক্টের রুট ডিরেক্টরি থেকে নিচের কমান্ডটি চালান:
+প্রজেক্টের রুট ডিরেক্টরি থেকে নিচের কমান্ডটি নির্বাহ করুন:
 
 ```bash
-cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
+cd CardioEdgeAI
 ./tools/launch_web.sh
 ```
 
-এই কমান্ডটি প্রথমে `optimize_models.py` ও `export_web_models.py` দিয়ে ওয়েবসাইটের মডেল ডেটা হালনাগাদ করে এবং এরপর [tools/web_server.py](../tools/web_server.py) চালু করে (`GET /api/models`, `GET /api/samples`, `POST /api/analyze`)।
+এই কমান্ডটি প্রথমে `optimize_models.py` ও `export_web_models.py` দিয়ে ওয়েবসাইটের মডেল ডেটা হালনাগাদ করে এবং এরপর [tools/web_server.py](../tools/web_server.py) চালু করে (`GET /api/models`, `POST /api/analyze`)।
 
 ব্রাউজারে ওপেন করুন:
-- **লাইভ ECG অ্যানালাইসিস ও রিপোর্ট পেজ:** `http://localhost:8080/index.html`
-- **ট্রেইনড ও অপ্টিমাইজড মডেল বেঞ্চমার্ক পেজ:** `http://localhost:8080/models.html`
+- **লাইভ ECG ফাইল অ্যানালাইজার ও রিপোর্ট পেজ:** `http://localhost:8080/index.html`
+- **প্রশিক্ষিত ও অপ্টিমাইজড মডেল বেঞ্চমার্ক (৩-ট্যাব ল্যাব):** `http://localhost:8080/models.html`
 
 > **গুরুত্বপূর্ণ:** ফাইল ম্যানেজার থেকে সরাসরি `file:///.../website/index.html` খুললে ব্রাউজার Python ব্যাকএন্ড `/api/analyze` পাবে না। লাইভ ফাইল ইনফারেন্সের জন্য অবশ্যই `./tools/launch_web.sh` দিয়ে সার্ভার চালু করে `http://localhost:8080/index.html` ব্যবহার করতে হবে।
 
 ---
 
-### ধাপ ২: ফাইল আপলোড ও অ্যানালাইসিস
+### ধাপ ২: ফাইল আপলোড ও ৩-লেয়ার অ্যানালাইসিস
 
-[website/index.html](../website/index.html)-এর **Section 1 (Upload ECG recording)**-এ সরাসরি আপনার ECG ফাইল আপলোড করুন:
+[website/index.html](../website/index.html)-এর **Upload ECG recording** প্যানেলে সরাসরি ECG ফাইল আপলোড করুন (নমুনা নির্বাচনের কোনো অতিরিক্ত ধাপ ছাড়াই এবং কোনোধরনের মডেল বাছাই ছাড়াই প্রতিটি প্রশিক্ষিত মডেল একযোগে চালানো হয়):
 
 1. **ফাইল নির্বাচন (`Dropzone` বা `browse files`):**
    - **WFDB ফাইলের ক্ষেত্রে:** একসাথে `.dat` ও `.hea` (অথবা `.mat` ও `.hea`) **দুটি ফাইলই একসাথে** (`Ctrl + Click`) সিলেক্ট করে আপলোড করুন অথবা একটি `.zip` ফাইলের ভেতরে দিন।
-   - **একক ফাইলের ক্ষেত্রে:** `.csv`, `.txt`, `.edf`, `.wav`, বা `.mat` একটি ফাইলই যথেষ্ট।
-2. **Recording info (সবগুলোই ঐচ্ছিক):**
-   - `Patient ID`, `Age`, `Sex` এবং দরকার হলে `Sample rate Fs (Hz)` (`auto` ডিফল্ট — `.hea`, `.edf`, `.wav` বা ২-কলাম CSV-তে অটো ডিটেক্ট হয়)।
-3. **Analyze ECG (All Models) →** বাটনে ক্লিক করুন। কোনো মডেল সিলেক্ট করা ছাড়াই সার্ভার ডিস্কে থাকা **সবগুলো ট্রেইনকৃত মডেল (`6, 7, 8, 9` ইত্যাদি)** চালিয়ে প্রতিটি মডেলের জন্য **`Unoptimized (float32)` বনাম `Optimized (INT8)`** রিপোর্ট, `N/S/V` বিট, কনফিডেন্স, `ms/beat`, সাইজ (`KB`) এবং `f32 vs INT8 Match %` দেখাবে।
-4. রিপোর্ট সেভ করতে **🖨 ECG printout report** → **⬇ Download PNG** অথবা **🖨 Print** ব্যবহার করুন।
+   - **একক ফাইলের ক্ষেত্রে:** `.csv`, `.txt`, `.edf`, `.wav`, বা `.mat` একটি ফাইলই যথেষ্ট। *(দ্রষ্টব্য: `.scp` / `.ecg` বাইনারি দিলে সার্ভার `CSV` বা `WFDB`-তে রূপান্তর করে আপলোডের নির্দেশনা দেয়।)*
+2. **Recording info (ঐচ্ছিক):**
+   - `Patient ID`, `Age`, `Sex` এবং প্রয়োজনে `Sample rate Fs (Hz)` (`auto` ডিফল্ট — `.hea`, `.edf`, `.wav` বা ২-কলাম CSV-তে স্বয়ংক্রিয়ভাবে নির্ণীত হয়)।
+3. **Analyze ECG (All Models) →** এবং **↺ Reset:**
+   - **Analyze ECG (All Models) →** বাটনে ক্লিক করলে সার্ভার ডিস্কে থাকা **সবগুলো প্রশিক্ষিত মডেল (`models/trained_models/` ও `models/rhythm_models/`)** চালিয়ে ৩টি স্তরে বিশ্লেষণ দেখায়:
+     - **Beat Layer:** `beat` (`N, S, V`) এবং/অথবা `beat7` (`N, L [LBBB], R [RBBB], S, V, F, Q`)
+     - **Rhythm Layer (`6` শ্রেণি):** `SR, AFIB, AFL, BRADY, TACHY, OTHER` (রেকর্ডিংয়ের সব বিটের গড় প্রেডিকশন)
+     - **Pattern Rules (`0 KB` ML):** `Ventricular Tachycardia (VT)` (`3+` পরপর `V`), `Bigeminy / Couplet` (`N-V-N-V` বা `2+` পরপর `V`), `Sinus Pause / Arrest` (`RR > 2.0 s`), এবং `PAC Run / SVT Trigger` (`3+` পরপর `S`)
+   - একই সাথে প্রতিটি মডেলের **`Unoptimized (float32)` বনাম `Optimized (INT8)`** ফলাফল, `Macro`/`Per-Class` বিট বণ্টন, কনফিডেন্স, `ms/beat`, সাইজ (`KB`) ও `f32 vs INT8 Match %` প্রদর্শিত হয়।
+   - **↺ Reset** (বা **↺ New analysis**) বাটনে ক্লিক করে যেকোনো সময় পূর্বের ফলাফল পরিষ্কার করা যায় (এবং বেঞ্চমার্ক তুলনার জন্য ৩-ট্যাব `models.html` পেজ নির্ধারিত রয়েছে)।
+4. **Signal & beats** ও **Analysis report** সেকশনে পূর্ণ ওয়েভফর্ম দেখে রিপোর্ট সংরক্ষণ করতে **🖨 ECG printout report** → **⬇ Download PNG** অথবা **🖨 Print** ব্যবহার করুন।
 
 ---
 

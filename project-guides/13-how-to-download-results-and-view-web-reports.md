@@ -61,7 +61,7 @@
 
 ওয়েবসাইটে দুটি স্বতন্ত্র কিন্তু পরস্পর সংযুক্ত পেজ রয়েছে:
 1. **[website/models.html](../website/models.html) (Trained Models Benchmark Lab):** কেবল বাস্তব `models/trained_models/`, `models/rhythm_models/`, ও `models/optimized_models/`-এর ডেটা দেখায় (কোনো ডেমো বা স্ট্যাটিক সারি ছাড়া)।
-2. **[website/index.html](../website/index.html) (Live ECG Analyzer):** যেকোনো ECG রেকর্ডিং (`.csv`, `.txt`, `.dat+.hea`, `.edf`, `.npz`) আপলোড করলে `src/evaluation/live_analyze.py` ও `website/js/app.js` দ্বারা ৩-লেয়ারে (**Beat** + **6-Class Rhythm** + **Pattern Rules**: `VT`, `Bigeminy/Couplet`, `Sinus Pause`, `PAC Run / SVT`) প্রতিটি প্রশিক্ষিত `float32` ও `INT8` মডেল একসাথে চালিয়ে তুলনামূলক ফলাফল ও পূর্ণ সিগন্যাল রিপোর্ট প্রদর্শন করে।
+2. **[website/index.html](../website/index.html) (Live ECG Analyzer):** যেকোনো ECG রেকর্ডিং (`.csv`, `.txt`, `.dat+.hea`, `.mat`, `.edf`, `.wav`, `.zip`) আপলোড করলে `src/evaluation/live_analyze.py` ও `website/js/app.js` দ্বারা ৩-লেয়ারে (**Beat** + **6-Class Rhythm** + **Pattern Rules**: `VT`, `Bigeminy/Couplet`, `Sinus Pause`, `PAC Run / SVT`) প্রতিটি প্রশিক্ষিত `float32` ও `INT8` মডেল একসাথে চালিয়ে তুলনামূলক ফলাফল ও পূর্ণ সিগন্যাল রিপোর্ট প্রদর্শন করে।
 
 ### ওয়েবসাইট চালু করার পদ্ধতি
 

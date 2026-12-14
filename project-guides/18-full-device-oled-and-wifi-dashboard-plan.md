@@ -21,9 +21,9 @@
       <td style="text-align: left;">একই পাইপলাইন + পোলারিটি/স্যাচুরেশন গার্ড</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>AI Beat Inference (<code>N/S/V</code>)</strong></td>
-      <td style="text-align: left;">সক্রিয় (<code>INT8</code> TFLM, <code>48 KB</code> Arena, Serial প্রিন্ট)</td>
-      <td style="text-align: left;"><code>SQI Gate</code> পাস হওয়া পরিষ্কার বিটেই ইনফারেন্স + সেশন কাউন্টার (<code>N/S/V</code>)</td>
+      <td style="text-align: left;"><strong>AI Beat ও Rhythm Inference</strong></td>
+      <td style="text-align: left;">সক্রিয় (<code>beat</code> <code>N/S/V</code> <code>INT8</code> TFLM, <code>48 KB</code> Arena, Serial প্রিন্ট)</td>
+      <td style="text-align: left;"><code>SQI Gate</code> পাস হওয়া পরিষ্কার বিটে <code>beat</code>/<code>beat7</code> (<code>N/L/R/S/V/F/Q</code>) + <code>6-Class Rhythm</code> + প্যাটার্ন রুল (<code>VT, Bigeminy, Pause, SVT</code>)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong><code>SQI Gate</code> ও <code>LO+/LO-</code></strong></td>
@@ -64,7 +64,7 @@
   1. GPIO 4 ADC Read + 0.5-40 Hz HP/LP + 50 Hz Notch
   2. GPIO 6/7 (LO+/LO-) + Flat-line / Saturation -> SQI Flag
   3. Rolling 10s Z-Score & R-Peak Detector -> RR Intervals -> BPM / Brady / Tachy
-  4. Clean Beat Window (360) + 4 RR Features -> INT8 TFLM Inference (N / S / V)
+  4. Clean Beat Window (360) + 4 RR Features -> INT8 TFLM Inference (beat/beat7 + rhythm + Pattern Rules)
   5. GPIO 5 Battery ADC (প্রতি ২–৫ সেকেন্ডে গড় মান)
 
 [ Core 0: UI & Connectivity (20–30 Hz Refresh) ]
@@ -112,7 +112,7 @@ Push Button (`GPIO 16`) ব্যবহার করে `128×64` মনোক�
 
 ### ৪.১ সংযোগ পদ্ধতি (ইন্টারনেট ছাড়াই)
 1. ডিভাইস চালুর সময় `ESP32-S3` নিজস্ব Wi-Fi Access Point তৈরি করে (যেমন SSID: `CardioEdge-Monitor`, ডিফল্ট IP: **`192.168.4.1`**)।
-2. মোবাইল বা ল্যাপটপ ওই Wi-Fi-তে যুক্ত করে ব্রাউজারে `http://192.168.4.1` খুললেই সরাসরি লাইভ ড্যাশবোর্ড প্রদর্শিত হয়।
+2. মোবাইল বা স্থানীয় কম্পিউটার ওই Wi-Fi-তে যুক্ত করে ব্রাউজারে `http://192.168.4.1` খুললেই সরাসরি লাইভ ড্যাশবোর্ড প্রদর্শিত হয়।
 
 ### ৪.২ ওয়েব ড্যাশবোর্ডের মূল বৈশিষ্ট্যসমূহ
 - **লাইভ ওয়েভফর্ম ও Telemetry:** WebSocket (`50–60 Hz` ডিসপ্লে-ডাউনস্যাম্পলকৃত বাফার) দিয়ে স্মুথ স্ক্রলিং ECG গ্রাফ, লাইভ BPM, শনাক্তকৃত অ্যারিদমিয়া ক্যাটাগরি ও ব্যাটারি % (`0–100%`)।
@@ -135,7 +135,7 @@ Push Button (`GPIO 16`) ব্যবহার করে `128×64` মনোক�
   <tbody>
     <tr>
       <td style="text-align: left;"><code>TensorFlowLite_ESP32</code></td>
-      <td style="text-align: left;"><code>INT8</code> বিট (এবং ভবিষ্যৎ রিদম) মডেল ইনফারেন্স</td>
+      <td style="text-align: left;"><code>INT8</code> বিট (<code>beat</code>/<code>beat7</code>) এবং রিদম (<code>--task rhythm</code>) মডেল ইনফারেন্স</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>Adafruit SSD1306</code> + <code>Adafruit GFX Library</code> *(অথবা <code>U8g2</code>)*</td>
