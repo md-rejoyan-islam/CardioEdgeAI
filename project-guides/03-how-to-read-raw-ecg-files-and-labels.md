@@ -97,7 +97,7 @@ A0001 12 500 7500 12-May-2020 12:33:59
 ### ৩.১ Beat-Level অ্যানোটেশনসহ ডেটাসেট (`mitdb`, `svdb`, `incartdb`)
 
 ```bash
-cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
+cd CardioEdgeAI
 .venv/bin/python -c "
 import wfdb, collections
 rec = wfdb.rdrecord('data/raw/mitdb/100')
@@ -119,7 +119,7 @@ print('First 5 beats (sample, symbol):', list(zip(ann.sample[:5], ann.symbol[:5]
 `afdb`-তে প্রতি বিটের পরিবর্তে রিদম শুরুর/পরিবর্তনের অবস্থান `ann.aux_note` অ্যারেতে সংরক্ষিত থাকে:
 
 ```bash
-cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
+cd CardioEdgeAI
 .venv/bin/python -c "
 import wfdb
 ann = wfdb.rdann('data/raw/afdb/04015', 'atr')
@@ -132,7 +132,7 @@ print('Rhythm changes:', [(int(s), n) for s, n in zip(ann.sample, ann.aux_note) 
 ### ৩.৩ ওয়েভফর্ম ও অ্যানোটেশন গ্রাফ আকারে দেখা
 
 ```bash
-cd /home/rejoyan/Desktop/ECG/project/CardioEdgeAI
+cd CardioEdgeAI
 .venv/bin/python -c "
 import wfdb
 rec = wfdb.rdrecord('data/raw/mitdb/100', sampfrom=0, sampto=2000)
@@ -162,12 +162,12 @@ wfdb.plot_wfdb(record=rec, annotation=ann, title='MIT-BIH Record 100')
     <tr>
       <td style="text-align: left;"><code>L</code></td>
       <td style="text-align: left;">Left Bundle Branch Block (<code>LBBB</code>)</td>
-      <td style="text-align: left;"><code>N</code> (কন্ডাকশন ব্লক আলাদাভাবে বিবেচ্য)</td>
+      <td style="text-align: left;"><code>N</code> (কন্ডাকশন ব্লক; <code>beat7</code> টাস্কে আলাদা <code>L</code> ক্লাস)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>R</code></td>
       <td style="text-align: left;">Right Bundle Branch Block (<code>RBBB</code>)</td>
-      <td style="text-align: left;"><code>N</code> (কন্ডাকশন ব্লক আলাদাভাবে বিবেচ্য)</td>
+      <td style="text-align: left;"><code>N</code> (কন্ডাকশন ব্লক; <code>beat7</code> টাস্কে আলাদা <code>R</code> ক্লাস)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>e</code>, <code>j</code></td>
