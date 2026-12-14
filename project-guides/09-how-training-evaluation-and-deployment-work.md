@@ -1,6 +1,6 @@
 # ডেটাসেট-পরবর্তী প্রসেসিং, মডেল ট্রেইনিং ও ডিপ্লয়েমেন্ট পাইপলাইন
 
-*একীভূত কমন ডেটাসেট (`data/processed/master_common.npz`) প্রস্তুত হওয়ার পরবর্তী চারটি ধাপ—(১) Beat মডেল তুলনামূলক ট্রেইনিং ও মূল্যায়ন, (২) ফাইনাল Beat মডেল অপ্টিমাইজেশন ও ৫০ Hz ফিল্টার সামঞ্জস্য, (৩) নিয়মভিত্তিক Signal Quality Gate (`SQI`) ও Rate Engine, এবং (৪) Rhythm (`AFib / AFL`) ও `BBB` মডেলিং—সম্পাদনের আনুষ্ঠানিক কারিগরি নির্দেশিকা।*
+*একীভূত কমন ডেটাসেট (`master_common.npz` → `master_train.npz` ও `master_rhythm.npz`) প্রস্তুত হওয়ার পরবর্তী চারটি ধাপ—(১) Beat (`beat` / `beat7`) ও Rhythm (`rhythm`) ১৩-মডেল তুলনামূলক ট্রেইনিং ও রোবাস্টনেস মূল্যায়ন, (২) ডিপ্লয় মডেল অপ্টিমাইজেশন ও ৫০ Hz ফিল্টার সামঞ্জস্য, (৩) ওয়েব ৩-লেয়ার লাইভ অ্যানালাইসিস + `SQI` / `Rate` ও প্যাটার্ন রুল, এবং (৪) মাল্টি-টাস্ক `Rhythm` (`6` শ্রেণি) ও `LBBB/RBBB` (`beat7`)—সম্পাদনের কারিগরি নির্দেশিকা।*
 
 ---
 
@@ -19,47 +19,50 @@
   <tbody>
     <tr>
       <td style="text-align: center;"><strong>১</strong></td>
-      <td style="text-align: left;"><strong>N / S / V মডেল তুলনা ও রোবাস্টনেস</strong></td>
-      <td style="text-align: left;">একই ডেটায় ১২টি Classical ও Neural মডেলের Plain ও Augmented কর্মক্ষমতা নির্ণয় করে সেরা আর্কিটেকচার নির্বাচন</td>
-      <td style="text-align: left;">ক্যাটাগরি ১–৩ (<code>N, S, V</code>)</td>
-      <td style="text-align: left;">ট্রেইনকৃত মডেল ও বেঞ্চমার্ক JSON (<code>models/trained_models/</code>) এবং ওয়েব রিপোর্ট</td>
+      <td style="text-align: left;"><strong>১৩-মডেল তুলনা ও রোবাস্টনেস (<code>beat</code> / <code>beat7</code>)</strong></td>
+      <td style="text-align: left;">একই ডেটায় ১৩টি মডেল (৭ Neural + ৬ Classical) Plain ও Augmented মোডে ট্রেইন করে সেরা আর্কিটেকচার নির্বাচন</td>
+      <td style="text-align: left;"><code>beat</code> (<code>N, S, V</code>) ও <code>beat7</code> (<code>N, L, R, S, V, F, Q</code>)</td>
+      <td style="text-align: left;"><code>models/trained_models/</code>, বেঞ্চমার্ক JSON ও ওয়েব রিপোর্ট</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>২</strong></td>
-      <td style="text-align: left;"><strong>ডিভাইস Beat মডেল, অপ্টিমাইজেশন ও ৫০ Hz ফিল্টার</strong></td>
-      <td style="text-align: left;"><code>macro-F1</code> ভিত্তিক আর্লি-স্টপিং, <code>INT8</code> কোয়ান্টাইজেশন এবং অফলাইন ও ফার্মওয়্যার ফিল্টারের সামঞ্জস্য নিশ্চিতকরণ</td>
-      <td style="text-align: left;">ক্যাটাগরি ১–৩ (<code>N, S, V</code>)</td>
-      <td style="text-align: left;"><code>models/optimized_models/</code> আর্টিফ্যাক্ট, <code>model.h</code> হেডার, Arena রিপোর্ট ও <code>CardioEdgeAI.ino</code></td>
+      <td style="text-align: left;"><strong>ডিভাইস মডেল অপ্টিমাইজেশন ও ৫০ Hz ফিল্টার</strong></td>
+      <td style="text-align: left;"><code>macro-F1</code> আর্লি-স্টপিং, <code>INT8</code> কোয়ান্টাইজেশন, <code>optimization_summary.json</code> ও অফলাইন/ফার্মওয়্যার ফিল্টার সামঞ্জস্য</td>
+      <td style="text-align: left;"><code>beat</code>, <code>beat7</code> ও <code>rhythm</code> ডিপ্লয় মডেল</td>
+      <td style="text-align: left;"><code>models/optimized_models/</code>, <code>model.h</code>, Arena রিপোর্ট ও <code>CardioEdgeAI.ino</code></td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>৩</strong></td>
-      <td style="text-align: left;"><strong>নিয়মভিত্তিক SQI Gate ও Rate Engine</strong></td>
-      <td style="text-align: left;">AI লোড ব্যতীত নির্ভুল গাণিতিক সূত্রে নয়েজ বর্জন এবং BPM-ভিত্তিক হার্ট-রেট অ্যানোমালি নির্ণয় (<code>0 KB</code> ML)</td>
-      <td style="text-align: left;"><code>#9 Noisy (~)</code>, <code>#6 Bradycardia</code>, <code>#7 Tachycardia</code></td>
-      <td style="text-align: left;">অফলাইন ভ্যালিডেশন স্ক্রিপ্ট, মেট্রিক্স ও ফার্মওয়্যার লজিক</td>
+      <td style="text-align: left;"><strong>নিয়মভিত্তিক SQI, Rate ও Pattern Rules + ওয়েব টেস্ট</strong></td>
+      <td style="text-align: left;">নয়েজ বর্জন, BPM নির্ণয় এবং Beat + Rhythm + Pattern Rules (<code>VT, Bigeminy, Pause, SVT</code>) একত্রে ওয়েব ও ফার্মওয়্যারে চালানো</td>
+      <td style="text-align: left;"><code>#9 Noisy</code>, <code>#6 Brady</code>, <code>#7 Tachy</code>, <code>VT/Bigeminy/Pause</code></td>
+      <td style="text-align: left;"><code>src/evaluation/live_analyze.py</code>, <code>website/</code> ৩-লেয়ার UI ও ডিভাইস লজিক</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>৪</strong></td>
-      <td style="text-align: left;"><strong>Rhythm (AFib / AFL) ও BBB মডেল</strong></td>
-      <td style="text-align: left;">একক বিটে শনাক্ত-অযোগ্য ছন্দ ও কন্ডাকশন সমস্যা ধরতে RR ও ৫–১০ সেকেন্ড স্ট্রিপ মডেল নির্মাণ</td>
-      <td style="text-align: left;">ক্যাটাগরি ৪, ৫, ৮ (<code>AFib, AFL, BBB</code>)</td>
-      <td style="text-align: left;"><code>master_rhythm.npz</code>, <code>INT8</code> রিদম মডেল ও মূল্যায়ন রিপোর্ট</td>
+      <td style="text-align: left;"><strong>৬-ক্লাস Rhythm (<code>--task rhythm</code>) ও <code>LBBB/RBBB</code> (<code>beat7</code>)</strong></td>
+      <td style="text-align: left;">২০-বিট ব্লক ও রেকর্ডিং-গড় প্রেডিকশনে <code>AFib/AFL/Brady/Tachy/Other</code> এবং <code>beat7</code>-এ <code>L/R/F/Q</code> শ্রেণিবিন্যাস</td>
+      <td style="text-align: left;"><code>SR, AFIB, AFL, BRADY, TACHY, OTHER</code> + <code>LBBB, RBBB</code></td>
+      <td style="text-align: left;"><code>master_rhythm.npz</code>, <code>models/rhythm_models/</code> ও <code>beat7</code> মডেলসমূহ</td>
     </tr>
   </tbody>
 </table>
 
 ### নির্বাহ ক্রম ও অভিন্ন মানদণ্ড
 
-- **নির্বাহ ক্রম:** প্রসেস ১ → প্রসেস ২ → প্রসেস ৪ (প্রসেস ৩ স্বাধীন হওয়ায় প্রসেস ১–২-এর সমান্তরালে সম্পাদনযোগ্য)।
-- **অভিন্ন স্প্লিট ও প্যারামিটার:** সর্বদা রোগী-ভিত্তিক বিভাজন (`patient_id`), `SEED = 42`, এবং ক্লাস ওয়েট (`N 0.046`, `S 0.585`, `V 0.24`)।
-- **চূড়ান্ত ফরম্যাট ও ল্যাটেন্সি:** MCU-তে প্রেরণযোগ্য প্রতিটি নেটওয়ার্ক চূড়ান্তভাবে `Full-INT8` ফরম্যাটে রূপান্তরিত হয় এবং মডেলের ল্যাটেন্সি স্থানীয় পিসি (এবং হার্ডওয়্যার) পরিবেশে পরিমাপ করা হয়।
+- **নির্বাহ ক্রম:** প্রসেস ১ → প্রসেস ২ ও প্রসেস ৪ (`Train_Common_Colab.ipynb`-এ `beat7 + rhythm` একসাথে বা আলাদা টাস্কে চালানো যায়) → প্রসেস ৩ (ওয়েব ৩-লেয়ার লাইভ অ্যানালাইসিস ও `ESP32-S3` ফার্মওয়্যার)।
+- **অভিন্ন স্প্লিট ও ক্লাস ওয়েট (`SEED = 42`, `patient_id` বিভাজন):**
+  - `--task beat`: ফিক্সড ফর্মুলা ওয়েট (`N 0.046`, `S 0.585`, `V 0.24`)
+  - `--task beat7`: স্মুদড ইনভার্স-ফ্রিকোয়েন্সি ওয়েট (`^0.65`, সীমা `0.25..15.0`) + `val_macro_f1` আর্লি-স্টপিং
+  - `--task rhythm`: ব্যালান্সড ইনভার্স-ফ্রিকোয়েন্সি ওয়েট (সীমা `0.25..5.0`) + `val_macro_f1` আর্লি-স্টপিং
+- **চূড়ান্ত ফরম্যাট ও ল্যাটেন্সি:** MCU-তে প্রেরণযোগ্য প্রতিটি নেটওয়ার্ক `Full-INT8` ফরম্যাটে রূপান্তরিত হয় এবং মডেলের ল্যাটেন্সি স্থানীয় পিসি ও `tflm_arena.py` পরিবেশে পরিমাপ করা হয়।
 
 ---
 
-## প্রসেস ১ — `N / S / V` মডেল তুলনা ও রোবাস্টনেস মূল্যায়ন
+## প্রসেস ১ — ১৩-মডেল তুলনা (`beat` / `beat7` / `rhythm`) ও রোবাস্টনেস
 
 ### ১.১ লক্ষ্য ও পরিধি
-থিসিসের প্রধান তুলনামূলক টেবিলের জন্য ৬টি Neural মডেল (`6, 7, 8, 9, 10, 10kd`) এবং ৬টি Classical বেসলাইন (`1, 2, 3x, 3l, 4l, 4r`) একই `master_common.npz` ডেটাসেটে দুটি মোডে ট্রেইন ও মূল্যায়ন করা হয়: **(ক) Plain** এবং **(খ) Augmentation (`--augment all`: NSTDB noise + 128 Hz rate + polarity flip)**।
+থিসিসের প্রধান তুলনামূলক টেবিলের জন্য মোট **১৩টি মডেল** — ৭টি Neural মডেল (`5, 6, 7, 8, 9, 10, 10kd`) এবং ৬টি Classical বেসলাইন (`1, 2, 3x, 3l, 4l, 4r`) — অভিন্ন ডেটায় দুটি মোডে ট্রেইন ও মূল্যায়ন করা হয়: **(ক) Plain** এবং **(খ) Augmentation (`--augment all`: NSTDB noise + 128 Hz rate + polarity flip)**। Neural (`train_common_nn.py`) ও Classical (`train_common_classical.py`) উভয় স্ক্রিপ্টেই `--task beat|beat7|rhythm` সমর্থিত।
 
 ### ১.২ ধাপে ধাপে নির্বাহ প্রক্রিয়া
 
@@ -75,15 +78,15 @@
   <tbody>
     <tr>
       <td style="text-align: center;">১ক</td>
-      <td style="text-align: left;">Neural ও Classical ট্রেইনিং (Plain)</td>
-      <td style="text-align: left;"><code>tools/train_common_all.sh --only 6,7,8,9,10,10kd</code><br><code>tools/train_common_all.sh --only 1,2,3x,3l,4l,4r</code></td>
-      <td style="text-align: left;"><code>models/trained_models/&lt;model&gt;/</code> (<code>.keras</code>, <code>.tflite</code> ও <code>&lt;model&gt;.json</code>)</td>
+      <td style="text-align: left;">Neural ও Classical ট্রেইনিং (Plain / টাস্কভেদে)</td>
+      <td style="text-align: left;"><code>tools/train_common_all.sh --only 5,6,7,8,9,10,10kd [--task beat|beat7|rhythm]</code><br><code>tools/train_common_all.sh --only 1,2,3x,3l,4l,4r [--task beat|beat7|rhythm]</code></td>
+      <td style="text-align: left;"><code>models/trained_models/</code> (<code>beat/beat7</code>) বা <code>models/rhythm_models/</code> (<code>rhythm</code>)</td>
     </tr>
     <tr>
       <td style="text-align: center;">১খ</td>
       <td style="text-align: left;">Neural ও Classical ট্রেইনিং (Augmented)</td>
-      <td style="text-align: left;"><code>tools/train_common_all.sh --only 6,7,8,9,10,10kd --augment all --tag aug</code><br><code>tools/train_common_all.sh --only 1,2,3x,3l,4l,4r --augment all --tag aug</code></td>
-      <td style="text-align: left;"><code>models/trained_models/aug/&lt;model&gt;/</code> (মডেল ও <code>&lt;model&gt;_aug.json</code>)</td>
+      <td style="text-align: left;"><code>tools/train_common_all.sh --only 5,6,7,8,9,10,10kd --augment all --tag aug</code><br><code>tools/train_common_all.sh --only 1,2,3x,3l,4l,4r --augment all --tag aug</code></td>
+      <td style="text-align: left;"><code>models/trained_models/aug/</code> ও <code>models/rhythm_models/aug/</code> (মডেল ও JSON)</td>
     </tr>
     <tr>
       <td style="text-align: center;">১গ</td>
@@ -99,33 +102,33 @@
     </tr>
     <tr>
       <td style="text-align: center;">১ঙ</td>
-      <td style="text-align: left;">ওয়েব রিপোর্ট এক্সপোর্ট (ঐচ্ছিক UI)</td>
-      <td style="text-align: left;"><code>python tools/optimize_models.py</code><br><code>python tools/export_web_models.py</code></td>
-      <td style="text-align: left;"><code>models/optimized_models/</code> ও <code>website/models.html</code> ডেটা</td>
+      <td style="text-align: left;">ওয়েব রিপোর্ট এক্সপোর্ট ও লাইভ UI (৩-ট্যাব / ৩-লেয়ার)</td>
+      <td style="text-align: left;"><code>python tools/optimize_models.py</code><br><code>python tools/export_web_models.py</code><br><code>bash tools/launch_web.sh</code></td>
+      <td style="text-align: left;"><code>models/optimized_models/</code> ও <code>website/models.html</code> (Trained / Optimized / Comparison) + <code>index.html</code> লাইভ অ্যানালাইজার</td>
     </tr>
   </tbody>
 </table>
 
 ### ১.৩ Google Colab-এ GPU ট্রেইনিং ও পুনরুদ্ধার
 
-ল্যাপটপের পরিবর্তে Google Colab T4 GPU-তে ট্রেইনিং করতে চাইলে (`notebooks/Train_Common_Colab.ipynb`-এ Neural, Classical, Augmented ও Deploy সবগুলো `#@param` টগলযুক্ত রয়েছে):
+ল্যাপটপের পরিবর্তে Google Colab T4 GPU-তে ট্রেইনিং করতে চাইলে ([`notebooks/Train_Common_Colab.ipynb`](../notebooks/Train_Common_Colab.ipynb)-এ ১৩টি মডেলের সবই `beat`, `beat7`, `rhythm` এবং `beat7 + rhythm` একসাথে চালানোর `#@param` টগল, `MAX_MODELS_PER_SESSION`, ও প্রতিটি মডেল শেষে Drive `live/`-এ অটো-সিঙ্ক যুক্ত রয়েছে):
 
 ```bash
-# ১. কোড ও Slim ডেটাসেট বান্ডেল তৈরি (Drive/Colab আপলোডের জন্য)
+# ১. কোড ও Slim ডেটাসেট বান্ডেল তৈরি (code.zip + master_train.npz + master_rhythm.npz + NSTDB)
 tools/colab_bundle.sh
 
-# ২. Colab থেকে ডাউনলোডকৃত আর্কাইভ লোকাল প্রজেক্টে সমন্বয় ও ল্যাপটপ ল্যাটেন্সি পরিমাপ
-tools/colab_takeback.sh cardio_results_plain.zip
-tools/colab_takeback.sh cardio_results_aug.zip --tag aug
+# ২. Colab থেকে ডাউনলোডকৃত আর্কাইভ বা live-*.zip লোকাল প্রজেক্টে সমন্বয় ও ওয়েব আপডেট
+tools/colab_takeback.sh ~/Downloads/cardio_results_plain.zip
+tools/colab_takeback.sh ~/Downloads/live-*.zip
 ```
 
-*(নোট: `train_common_all.sh` সম্পন্ন মডেলগুলো স্বয়ংক্রিয়ভাবে স্কিপ করে রিজিউম করে; পুনরায় চালাতে `--force` ব্যবহৃত হয় এবং লগ `data/.cache/train/`-এ সংরক্ষিত থাকে।)*
+*(নোট: `train_common_all.sh` এবং Colab-এর `live/` সিঙ্ক সম্পন্ন মডেলগুলো স্বয়ংক্রিয়ভাবে স্কিপ করে রিজিউম করে; পুনরায় চালাতে `--force` ব্যবহৃত হয় এবং লগ `data/.cache/train/`-এ সংরক্ষিত থাকে।)*
 
 ### ১.৪ যাচাই মানদণ্ড (Process 1 Verification)
 
-- ট্রেইনিং লগে `class weights:` লাইনে `V ≈ 0.24` নিশ্চিত করা (ভুলক্রমে `~0.0002` হলে মডেল `V` শ্রেণি শেখে না)।
+- ট্রেইনিং লগে `class weights:` লাইনে টাস্কভেদে সঠিক ওয়েট নিশ্চিত করা (যেমন `beat`-এ `V ≈ 0.24`; ভুলক্রমে `~0.0002` হলে মডেল `V` শেখে না; `beat7`-এ `^0.65` ও `rhythm`-এ ব্যালান্সড ওয়েট)।
 - প্রতিটি JSON-এর `after` অংশে `INT8` মেট্রিক্স বিদ্যমান এবং তা `float32`-এর নিকটবর্তী।
-- মডেল কোড পরিবর্তনের পর `python tests/test_common_models.py` (৮টি ইউনিট টেস্ট) উত্তীর্ণ।
+- মডেল বা টাস্ক কোড পরিবর্তনের পর `python -m pytest tests/test_common_models.py tests/test_common_tasks.py tests/test_live_pipeline.py` উত্তীর্ণ হওয়া।
 - `noise_robustness` পরীক্ষায় `--tag aug` চালের বিপরীত-পোলারিটি `macro-F1` Plain চালের চেয়ে উল্লেখযোগ্যভাবে উন্নত।
 
 ---
@@ -161,8 +164,8 @@ tools/colab_takeback.sh cardio_results_aug.zip --tag aug
     </tr>
     <tr>
       <td style="text-align: left;"><strong>ইউনিট টেস্ট</strong></td>
-      <td style="text-align: left;"><code>tests/test_common_models.py</code></td>
-      <td style="text-align: left;">নতুন <code>val</code> বিভাজন ও <code>macro-F1</code> মেট্রিক যাচাই</td>
+      <td style="text-align: left;"><code>tests/test_common_models.py</code> ও <code>test_common_tasks.py</code></td>
+      <td style="text-align: left;"><code>beat</code>, <code>beat7</code>, <code>rhythm</code> বিভাজন ও <code>macro-F1</code> মেট্রিক যাচাই</td>
     </tr>
   </tbody>
 </table>
@@ -187,11 +190,11 @@ cp models/optimized_models/headers/<selected>_model.h deploy/esp32/CardioEdgeAI/
 
 ---
 
-## প্রসেস ৩ — নিয়মভিত্তিক SQI Gate ও Rate Engine (`0 KB` ML)
+## প্রসেস ৩ — নিয়মভিত্তিক SQI, Rate ও Pattern Rules + ওয়েব ৩-লেয়ার লাইভ অ্যানালাইসিস
 
-এই ধাপে কোনো নিউরাল নেটওয়ার্ক ট্রেইনিং ছাড়াই সম্পূর্ণ ব্যাখ্যাযোগ্য গাণিতিক নিয়ম অফলাইনে যাচাই করে ফার্মওয়্যারে যুক্ত করা হয়:
+এই ধাপে কোনো অতিরিক্ত ML মডেল ছাড়াই ব্যাখ্যাযোগ্য গাণিতিক নিয়ম (Rate / SQI / Pattern Rules) ওয়েব অ্যানালাইজার (`src/evaluation/live_analyze.py`) এবং ফার্মওয়্যারে (`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`) যুক্ত হয়:
 
-### ৩.১ Signal Quality Gate (`SQI` — `src/evaluation/sqi_rules.py`)
+### ৩.১ Signal Quality Gate (`SQI` — ফার্মওয়্যার ও সিগন্যাল চেক)
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
@@ -227,21 +230,25 @@ cp models/optimized_models/headers/<selected>_model.h deploy/esp32/CardioEdgeAI/
 
 - **অফলাইন বেঞ্চমার্ক:** `data/raw/challenge2017/`-এর কাঁচা `~` (`Noisy`, `279` রেকর্ড) বনাম `N` (`5,076` রেকর্ড) এবং পরিষ্কার রেকর্ডে `nstdb_noise.npz` যোগ করে বিভিন্ন SNR-এ True Positive ও False Rejection হার পরিমাপ। *(সীমাবদ্ধতা: `LO+/LO-` হার্ডওয়্যার বোর্ডে যাচাইযোগ্য।)*
 
-### ৩.২ Rate Engine (`src/evaluation/rate_rules.py`)
-- শেষ `N`-টি R-peak-এর RR ইন্টারভ্যাল থেকে গড় BPM নির্ণয়: `< 60 bpm` → Bradycardia, `> 100 bpm` → Tachycardia।
-- **অফলাইন যাচাই:** `master_common.npz`-এর `r` কলাম থেকে হার হিসাব করে `rhythm_grp` (`BRADY 145,640`, `TACHY 161,149`, `SR 1,165,858`) লেবেলের সাথে থ্রেশহোল্ড ও `N` টিউনিং।
-- **সীমাবদ্ধতা:** `Chapman`/`PTB-XL` লেবেল `10`-সেকেন্ড রেকর্ড-লেভেল, `TACHY` গ্রুপে `SVT/AT` অন্তর্ভুক্ত, এবং ডিভাইসের নিজস্ব `CardioEdgeAI.ino` R-detector-এর অফলাইন নির্ভুলতা পৃথকভাবে যাচাইযোগ্য।
+### ৩.২ Rate Engine ও Multi-Beat Pattern Rules (`0 KB` ML)
+- **গড় BPM ও HR থ্রেশহোল্ড:** শেষ `N`-টি R-peak-এর RR ইন্টারভ্যাল থেকে গড় BPM নির্ণয়: `< 60 bpm` → Bradycardia, `> 100 bpm` → Tachycardia (`master_common.npz`-এর `r` কলাম ও `rhythm_grp`: `BRADY 145,640`, `TACHY 161,149`, `SR 1,165,858` লেবেলের সাথে সামঞ্জস্যপূর্ণ)।
+- **ওয়েব ৩-লেয়ার প্যাটার্ন রুল ([`src/evaluation/live_analyze.py`](../src/evaluation/live_analyze.py) ও `website/js/app.js`):**
+  - `3+` পরপর `V` বিট → **Ventricular Tachycardia (`VT`)**
+  - পর্যায়ক্রমিক `N-V-N-V` (`4+` বিট) বা পরপর `2+` `V` বিট → **Ventricular Bigeminy / Couplet**
+  - `RR > 2.0 s` → **Sinus Pause / Arrest**
+  - `3+` পরপর `S` বিট → **PAC Run / SVT Trigger**
+- **সীমাবদ্ধতা:** `Chapman`/`PTB-XL` লেবেল `10`-সেকেন্ড রেকর্ড-লেভেল এবং ডিভাইসের নিজস্ব `CardioEdgeAI.ino` R-detector-এর অফলাইন নির্ভুলতা `src/evaluation/r_detector_eval.py` দিয়ে যাচাইযোগ্য।
 
 ---
 
-## প্রসেস ৪ — Rhythm মডেল (`AFib / AFL`) ও রেকর্ড-লেভেল `BBB`
+## প্রসেস ৪ — ৬-ক্লাস Rhythm মডেল (`--task rhythm`) ও `LBBB/RBBB` (`--task beat7`)
 
 ### ৪.১ ডেটাসেট উৎস ও সতর্কতা
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
     <tr>
-      <th style="text-align: left;">রিদম গ্রুপ</th>
+      <th style="text-align: left;">রিদম / কন্ডাকশন গ্রুপ</th>
       <th style="text-align: center;">বিট সংখ্যা</th>
       <th style="text-align: left;">উৎসসমূহ</th>
     </tr>
@@ -266,14 +273,13 @@ cp models/optimized_models/headers/<selected>_model.h deploy/esp32/CardioEdgeAI/
 </table>
 
 - **ডেটাবেস শর্টকাট নিয়ন্ত্রণ:** `AFIB`-এর `80%` `AFDB`-তে এবং `AFL`-এর `89%` `Chapman`-এ থাকায় `patient_id` বিভাজনের পাশাপাশি **Leave-One-Database-Out** ক্রস-ডেটাবেস মূল্যায়ন বাধ্যতামূলক।
-- **ডুপ্লিকেট ও গ্র্যানুলারিটি:** `Chapman`-এর `43`টি discordant অনুলিপি জোড়া (`AFIB` vs `AFL`) ট্রেইনিংয়ের পূর্বে পর্যালোচনা করতে হবে এবং `AFDB`/`MIT-BIH` (সেগমেন্ট-লেভেল) বনাম বাকি ডেটাবেসের (`10 s` রেকর্ড-লেভেল) পার্থক্য বিবেচনায় রাখতে হবে।
+- **ডুপ্লিকেট ও গ্র্যানুলারিটি:** `Chapman`-এর `43`টি discordant অনুলিপি জোড়া (`AFIB` vs `AFL`) এবং `AFDB`/`MIT-BIH` (সেগমেন্ট-লেভেল) বনাম বাকি ডেটাবেসের (`10 s` রেকর্ড-লেভেল) পার্থক্য বিবেচনায় রাখতে হবে।
 
-### ৪.২ ধাপসমূহ (৪ক – ৪ঘ)
+### ৪.২ বাস্তবায়িত ধাপসমূহ (৪ক – ৪গ)
 
-1. **৪ক — RR-Interval বেসলাইন:** `master_common.npz`-এর `r` থেকে `8–16`টি ধারাবাহিক RR ইন্টারভ্যাল নিয়ে `RMSSD`, `SDNN`, `pNN50`, `CV` ও `Sample Entropy` ফিচারে Logistic Regression / ছোট Boosted Tree (`SR / AFIB / AFL`) — নিয়মিত RR-যুক্ত `AFL` কতটুকু আলাদা হয় তা নির্ণয়ের জন্য।
-2. **৪খ — স্ট্রিপ ডেটাসেট (`data/processed/master_rhythm.npz`):** `src/data/build_rhythm.py` দ্বারা কাঁচা রেকর্ড থেকে `5–10 s` ডাউনস্যাম্পলকৃত স্ট্রিপ (`120 / 180 Hz`, `patient_id` স্প্লিট) নির্মাণ ও কাঁচা ফাইলের সাথে অডিট।
-3. **৪গ — স্ট্রিপ `INT8` 1D-CNN:** `~20–30 KB` `INT8` মডেল ট্রেইনিং ও `4ক` বেসলাইনের সাথে `Macro-F1`, ক্রস-ডেটাবেস স্কোর ও `tflm_arena.py` তুলনা।
-4. **৪ঘ — `BBB` (ক্যাটাগরি ৮):** Beat-level `L` (`4` জন রোগী) ও `R` (`8` জন রোগী) পর্যাপ্ত রোগী-বৈচিত্র্য না থাকায় `PTB-XL`, `Chapman` ও `CPSC 2018`-এর রেকর্ড-লেভেল (`LBBB 1,012`, `RBBB 3,047` রেকর্ড) দিয়ে স্ট্রিপ মডেল নির্মাণ এবং `MIT-BIH` টেস্ট ভাগের `L` (`4,124` বিট, ২ রোগী) ও `R` (`3,475` বিট, ৩ রোগী)-তে মূল্যায়ন।
+1. **৪ক — ব্যালান্সড Rhythm ডেটাসেট (`data/processed/master_rhythm.npz`):** `src/data/slim_master.py --rhythm` দ্বারা ৬টি রিদম শ্রেণির (`SR, AFIB, AFL, BRADY, TACHY, OTHER`) ২০-বিট ব্লকে `546,348` রো (`360 Hz`, `360`-স্যাম্পল বিট + `4` RR ফিচার) নির্মিত ও Colab বান্ডেলে অন্তর্ভুক্ত।
+2. **৪খ — ১৩টি মডেলে `--task rhythm` ট্রেইনিং ও রেকর্ডিং-গড় প্রেডিকশন:** Neural (`train_common_nn.py --task rhythm`) ও Classical (`train_common_classical.py --task rhythm`) উভয়ই একই `1..10kd` স্থাপত্যে ৬-ক্লাস রিদম মডেল (`models/rhythm_models/`) ট্রেইন করে; ইনফারেন্সের সময় একটি রেকর্ডের সব বিটের সম্ভাবনার গড় নিয়ে চূড়ান্ত রিদম নির্ণীত হয় (`live_analyze.py` ও `optimize_models.py`)।
+3. **৪গ — `--task beat7` দিয়ে `LBBB`, `RBBB`, `Fusion (F)` ও `Paced (Q)`:** আলাদা স্ট্রিপ মডেলের বদলে `src/models/common_data.py`-তে `MIT-BIH`-এর paced/LBBB রেকর্ড (`107, 207` ইত্যাদি) `fit/val/test`-এ রোগী-ভিত্তিকভাবে বিন্যস্ত করে ৭-ক্লাস `beat7` (`N, L, R, S, V, F, Q`) ট্রেইন করা হয় (এবং ভবিষ্যতে রেকর্ড-লেভেল `PTB-XL/Chapman/CPSC` `LBBB 1,012` / `RBBB 3,047` দিয়ে আরও সম্প্রসারণযোগ্য)।
 
 ---
 
