@@ -1,0 +1,520 @@
+/* CardioEdgeAI — 100% real ECG analysis + Model Lab UI.
+ *
+ * Every analysis run (uploaded file OR real dataset recording from data/raw/)
+ * calls POST /api/analyze, preprocesses at 360 Hz, runs every trained INT8/TFLite
+ * model from models/trained_models/ & models/optimized_models/, and renders
+ * the real ECG trace, beat markers, 8-category clinical report, and verdicts.
+ */
+"use strict";
+
+/* ════════════════ helpers ════════════════ */
+const $ = (id) => document.getElementById(id);
+
+const CATEGORIES = [
+  { id: "nsr",              name: "Normal Sinus Rhythm",             level: "Beat" },
+  { id: "lbbb",             name: "LBBB (Left Bundle Block)",        level: "Beat" },
+  { id: "rbbb",             name: "RBBB (Right Bundle Block)",       level: "Beat" },
+  { id: "pac",              name: "PAC / Supraventricular",          level: "Beat" },
+  { id: "pvc",              name: "PVC / Ventricular",               level: "Beat" },
+  { id: "fusion",           name: "Fusion Beat (F)",                 level: "Beat" },
+  { id: "paced",            name: "Paced / Unknown (Q)",             level: "Beat" },
+  { id: "afib",             name: "Atrial Fibrillation",             level: "Rhythm" },
+  { id: "afl",              name: "Atrial Flutter",                  level: "Rhythm" },
+  { id: "brady",            name: "Sinus Bradycardia",               level: "Rate" },
+  { id: "tachy",            name: "Sinus Tachycardia",               level: "Rate" },
+  { id: "svt_other",        name: "SVT / Other Rhythm",              level: "Rhythm" },
+  { id: "vt",               name: "Ventricular Tachycardia (VT)",    level: "Pattern" },
+  { id: "bigeminy_couplet", "name": "Ventricular Bigeminy / Couplet", level: "Pattern" },
+  { id: "sinus_pause",      name: "Sinus Pause / Arrest",            level: "Pattern" },
+  { id: "bbb",              name: "Wide QRS / Conduction Delay",     level: "Conduction" },
+];
+
+const BEAT_COLORS = {
+  N: "#2dd4a7",
+  L: "#60a5fa",
+  R: "#22d3ee",
+  S: "#f5a524",
+  V: "#f87171",
+  F: "#c084fc",
+  Q: "#94a3b8",
+};
+
+function fmtCounts(counts, sup) {
+  const c = counts || {};
+  const keys = Array.isArray(sup) && sup.length ? sup : ["N", "S", "V"];
+  return keys.map((k) => `${k}:${c[k] ?? 0}`).join(" ");
+}
+
+const VIEW_SEC = 6;
+
+/* ════════════════ canvas rendering ════════════════ */
+const canvas = $("ecgCanvas");
+const ctx = canvas.getContext("2d");
+let sig = null, beats = null, stripFs = 200, stripSec = 30;
+let animStart = 0, drawToken = 0;
+
+const ECG_H = 270;
+
+function sizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * dpr;
+  canvas.height = ECG_H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", sizeCanvas);
+
+function drawECG(now, token) {
+  if (!sig || token !== drawToken) return;
+  const W = canvas.clientWidth, H = ECG_H;
+  ctx.clearRect(0, 0, W, H);
+
+  const viewLen = Math.min(VIEW_SEC, stripSec);
+  const off = stripSec > VIEW_SEC ? ((now - animStart) / 1000) % stripSec : 0;
+  const i0 = off * stripFs, span = viewLen * stripFs;
+
+  let sigMin = sig[0] ?? -1, sigMax = sig[0] ?? 1;
+  for (let i = 1; i < sig.length; i++) {
+    if (sig[i] < sigMin) sigMin = sig[i];
+    if (sig[i] > sigMax) sigMax = sig[i];
+  }
+  const ampSpan = Math.max(sigMax - sigMin, 1e-3);
+  const topPad = 42, bottomPad = 18;
+  const y = (v) => topPad + ((sigMax - v) / ampSpan) * (H - topPad - bottomPad);
+
+  ctx.beginPath();
+  ctx.lineWidth = 2; ctx.lineJoin = "round";
+  ctx.strokeStyle = "#34d399";
+  ctx.shadowColor = "rgba(52,211,153,.45)"; ctx.shadowBlur = 6;
+  for (let px = 0; px <= W; px++) {
+    const idx = Math.floor(i0 + (px / W) * span);
+    const v = sig[idx % sig.length];
+    px === 0 ? ctx.moveTo(px, y(v)) : ctx.lineTo(px, y(v));
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  if (stripSec > VIEW_SEC) {
+    ctx.fillStyle = "rgba(56,189,248,.9)";
+    ctx.fillRect(W - 2, 0, 2, H);
+    ctx.fillStyle = "rgba(56,189,248,.08)";
+    ctx.fillRect(W - 40, 0, 40, H);
+  }
+
+  const t0 = off;
+  ctx.font = "700 11px ui-monospace, monospace";
+  ctx.textAlign = "center";
+  for (const b of beats) {
+    const tb = stripSec > VIEW_SEC
+      ? ((b.t - t0) % stripSec + stripSec) % stripSec
+      : b.t;
+    if (tb > viewLen) continue;
+    const px = (tb / viewLen) * W;
+    ctx.fillStyle = BEAT_COLORS[b.cls] || "#2dd4a7";
+    ctx.beginPath();
+    ctx.arc(px, 26, 3.5, 0, 6.29); ctx.fill();
+    if (b.cls !== "N") ctx.fillText(b.cls, px, 15);
+  }
+  if (stripSec > VIEW_SEC) requestAnimationFrame((t) => drawECG(t, token));
+}
+
+/* ════════════════ upload & dataset source handling ════════════════ */
+const dropzone = $("dropzone"), fileInput = $("fileInput"), fileName = $("fileName");
+let uploadedFiles = [];
+
+function clearError() {
+  $("analysisError").hidden = true;
+  $("analysisErrorText").textContent = "";
+}
+function showError(title, msg) {
+  $("analysisErrorTitle").textContent = title;
+  $("analysisErrorText").textContent = msg;
+  $("analysisError").hidden = false;
+}
+function syncAnalyzeButton() {
+  $("analyzeBtn").disabled = uploadedFiles.length === 0;
+}
+
+function resetAll() {
+  ++drawToken;
+  sig = null;
+  beats = null;
+  currentCase = null;
+  uploadedFiles = [];
+  if (fileInput) fileInput.value = "";
+  if (fileName) fileName.textContent = "";
+  ["patientId", "patientAge", "patientSex", "sampleRateInput"].forEach((id) => {
+    if ($(id)) $(id).value = "";
+  });
+  clearError();
+  $("signalSection").hidden = true;
+  $("report").hidden = true;
+  $("progressOverlay").hidden = true;
+  document.querySelector(".signal-stats").hidden = true;
+  if ($("allModelsReportCard")) $("allModelsReportCard").hidden = true;
+  if ($("stageCompareBox")) $("stageCompareBox").hidden = true;
+  if ($("layersGrid")) $("layersGrid").innerHTML = "";
+  syncAnalyzeButton();
+}
+
+$("resetBtn").addEventListener("click", resetAll);
+window.addEventListener("pageshow", () => resetAll());
+
+function acceptFiles(fileList) {
+  const arr = [...fileList].filter(Boolean);
+  if (!arr.length) return;
+  uploadedFiles = arr;
+  const totalKb = arr.reduce((s, f) => s + f.size, 0) / 1024;
+  const label = arr.length === 1 ? arr[0].name : arr.map((f) => f.name).join(" + ");
+  fileName.textContent = `✔ ${label} — ${totalKb.toFixed(1)} KB`;
+  clearError();
+  syncAnalyzeButton();
+}
+
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("keydown", (e) => e.key === "Enter" && fileInput.click());
+fileInput.addEventListener("change", () => fileInput.files.length && acceptFiles(fileInput.files));
+["dragenter", "dragover"].forEach((ev) =>
+  dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add("drag"); }));
+["dragleave", "drop"].forEach((ev) =>
+  dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove("drag"); }));
+dropzone.addEventListener("drop", (e) => {
+  if (e.dataTransfer.files.length) acceptFiles(e.dataTransfer.files);
+});
+
+/* ════════════════ real inference & report rendering ════════════════ */
+let currentCase = null;
+
+function renderLayersCard(payload) {
+  const grid = $("layersGrid");
+  const hint = $("layersModeHint");
+  const layers = payload.layers;
+  if (!grid || !layers) return;
+
+  const beatLayer = layers.beat || {};
+  const rhyLayer = layers.rhythm || {};
+  const patLayer = layers.patterns || {};
+  const sup = beatLayer.supported_classes || ["N", "S", "V"];
+  const is7 = Boolean(beatLayer.is_7class);
+
+  if (hint) {
+    const beatTag = is7 ? "Beat: 7-class active" : `Beat: ${sup.join("/")} active`;
+    const rhyTag = rhyLayer.source === "ai_model"
+      ? `Rhythm: ${rhyLayer.model_name}`
+      : "Rhythm: RR/HR screening";
+    hint.textContent = `${beatTag} · ${rhyTag} · Pattern Rules active`;
+  }
+
+  const beatOrder = ["N", "L", "R", "S", "V", "F", "Q"];
+  const beatRowsHtml = beatOrder.map((cls) => {
+    const info = (beatLayer.classes || {})[cls] || { label: cls, count: 0, pct: 0, supported: sup.includes(cls) };
+    const dotColor = BEAT_COLORS[cls] || "#2dd4a7";
+    const rightTxt = info.supported
+      ? `<b>${info.count}</b> <span class="muted small">(${info.pct.toFixed(1)}%)</span>`
+      : `<span class="muted small">— (needs 7-class)</span>`;
+    return `<div class="layer-row ${info.supported ? "" : "dimmed"}">
+      <span class="layer-name"><i class="dot" style="background:${dotColor}"></i>${info.label}</span>
+      <span>${rightTxt}</span>
+    </div>`;
+  }).join("");
+
+  const rhyOrder = ["SR", "AFIB", "AFL", "BRADY", "TACHY", "OTHER"];
+  const rhyLabels = rhyLayer.labels || {};
+  const rhyScores = rhyLayer.scores || {};
+  const rhyRowsHtml = rhyOrder.map((code) => {
+    const sc = Number(rhyScores[code] ?? 0);
+    const isTop = rhyLayer.primary_code === code;
+    return `<div class="layer-row ${isTop ? "active" : ""}">
+      <span class="layer-name">${rhyLabels[code] || code}</span>
+      <span><b>${sc.toFixed(1)}%</b></span>
+    </div>`;
+  }).join("");
+
+  const patSpecs = [
+    ["Ventricular Tachycardia (VT)", patLayer.vt],
+    ["Bigeminy / Couplet", patLayer.bigeminy_couplet],
+    ["Sinus Pause / Arrest", patLayer.sinus_pause],
+    ["PAC / SVT Run (3+ S)", patLayer.svt_run],
+  ];
+  const patRowsHtml = patSpecs.map(([title, item]) => {
+    const it = item || {};
+    const det = Boolean(it.detected);
+    const pillCls = det ? "alert" : "clear";
+    return `<div class="pattern-item ${det ? "detected" : ""}">
+      <div class="pattern-top">
+        <b>${title}</b>
+        <span class="pat-pill ${pillCls}">${det ? "Detected" : "Clear"}</span>
+      </div>
+      <p class="muted small">${it.detail || "—"}</p>
+    </div>`;
+  }).join("");
+
+  const beatBadge = is7 ? `<span class="badge ok">7-class AI</span>` : `<span class="badge pending">3-class AI (${sup.join("/")})</span>`;
+  const rhyBadge = rhyLayer.source === "ai_model"
+    ? `<span class="badge ok">Rhythm AI</span>`
+    : `<span class="badge pending">RR Screening</span>`;
+
+  grid.innerHTML = `
+    <div class="layer-box">
+      <div class="layer-box-head"><b>1. Beat Model</b>${beatBadge}</div>
+      <div class="layer-list">${beatRowsHtml}</div>
+    </div>
+    <div class="layer-box">
+      <div class="layer-box-head"><b>2. Rhythm Model</b>${rhyBadge}</div>
+      <div class="layer-list">${rhyRowsHtml}</div>
+    </div>
+    <div class="layer-box">
+      <div class="layer-box-head"><b>3. Pattern Rules</b><span class="badge ok">Active</span></div>
+      <div class="pattern-list">${patRowsHtml}</div>
+    </div>`;
+}
+
+function renderReportFromReal(payload) {
+  stripFs = payload.preview_fs || 200;
+  stripSec = payload.preview_sec || (payload.signal.length / stripFs);
+  sig = Float32Array.from(payload.signal);
+  beats = payload.beats;
+
+  animStart = performance.now();
+  const token = ++drawToken;
+  requestAnimationFrame((t) => drawECG(t, token));
+  document.querySelector(".signal-stats").hidden = false;
+
+  const f = payload.finding;
+  const st = payload.stats;
+  const pm = payload.primary_model;
+  const stageBadge = pm.quantized ? "Optimized INT8" : "Unoptimized float32";
+  const layerBadge = f.layer ? `<span class="chip">${f.layer}</span>` : "";
+  $("findingName").textContent = f.name;
+  $("findingLevel").innerHTML =
+    `<span class="chip">${f.level}</span>${layerBadge} · <b>${pm.name} (${pm.tag} · ${stageBadge})</b> · ${payload.file_label} [${payload.format}, ${payload.source_fs} Hz]`;
+
+  const C = 2 * Math.PI * 52;
+  const arc = $("confidenceArc");
+  arc.style.strokeDasharray = C;
+  arc.style.strokeDashoffset = C;
+  requestAnimationFrame(() => (arc.style.strokeDashoffset = C * (1 - f.confidence / 100)));
+  $("confidenceText").textContent = f.confidence.toFixed(1) + "%";
+
+  $("stDuration").textContent = `${payload.duration_s.toFixed(1)} s (${payload.preview_sec} s view)`;
+  $("stBeats").textContent = payload.n_beats;
+  $("stRate").textContent = st.hr_mean.toFixed(0) + " BPM";
+  $("stRr").textContent = `${st.rr_mean_ms.toFixed(0)} ± ${st.rr_sd_ms.toFixed(0)} ms`;
+
+  renderLayersCard(payload);
+
+  const sup = payload.supported_beat_classes || ["N", "S", "V"];
+  if ($("beatClassModeBadge")) {
+    $("beatClassModeBadge").textContent = `(${sup.length}-class model: ${sup.join(", ")})`;
+  }
+  for (const row of $("beatDistribution").children) {
+    const cls = row.dataset.cls;
+    const d = payload.distribution[cls] || { count: 0, pct: 0, supported: sup.includes(cls) };
+    const isSup = d.supported !== false && sup.includes(cls);
+    row.classList.toggle("dimmed", !isSup);
+    row.querySelector(".bar i").style.width = (isSup ? d.pct : 0) + "%";
+    row.querySelector("b").textContent = isSup ? `${d.pct.toFixed(1)}% (${d.count})` : "— (3-cls)";
+  }
+  $("beatDistNote").textContent =
+    `Real inference via ${pm.name} (${pm.ms_per_beat} ms/beat, QRS ~${st.qrs_ms.toFixed(0)} ms).` +
+    (sup.length < 7 ? " L/R/F/Q populate automatically once a 7-class Beat model is trained." : "");
+
+  $("riskList").innerHTML = payload.risk.map((r, i) => {
+    const idxNum = CATEGORIES.findIndex((c) => c.id === r.id);
+    const idxLabel = idxNum >= 0 ? idxNum + 1 : i + 1;
+    const layerTag = r.layer ? `<span class="layer-tag">${r.layer}</span>` : "";
+    const isUnavail = r.status === "needs_7class";
+    const pctText = isUnavail ? "7-cls" : `${r.score.toFixed(1)}%`;
+    return `
+    <div class="risk-row ${i === 0 ? "top" : ""} ${isUnavail ? "dimmed" : ""}">
+      <span class="idx">${idxLabel}</span>
+      <div><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
+        <span>${r.name}</span>${layerTag}</div>
+      <div class="track"><i></i></div></div>
+      <span class="pct">${pctText}</span>
+    </div>`;
+  }).join("");
+  requestAnimationFrame(() =>
+    [...$("riskList").querySelectorAll(".risk-row")].forEach((row, i) =>
+      (row.querySelector(".track i").style.width = (payload.risk[i].status === "needs_7class" ? 0 : payload.risk[i].score) + "%")));
+
+  $("hrMin").textContent = st.hr_min.toFixed(0) + " BPM";
+  $("hrMean").textContent = st.hr_mean.toFixed(0) + " BPM";
+  $("hrMax").textContent = st.hr_max.toFixed(0) + " BPM";
+  $("rrIrregularity").textContent =
+    st.rr_sd_ms > 120 ? `Irregular (SDNN ${st.rr_sd_ms.toFixed(0)} ms)`
+                      : `Regular (SDNN ${st.rr_sd_ms.toFixed(0)} ms)`;
+  $("interpretationText").textContent = payload.interpretation;
+
+  const cmp = payload.stage_compare || {};
+  const cmpBox = $("stageCompareBox");
+  if (cmp.before || cmp.after) {
+    const fmtPill = (blk, isOpt) => {
+      if (!blk) return "";
+      const sz = blk.size_kb != null ? ` · ${blk.size_kb} KB` : "";
+      const ftxt = blk.finding_name ? `${blk.finding_name} · ` : "";
+      return `<div class="stage-pill ${isOpt ? "active" : ""}">
+        <b>${blk.label}</b>
+        <span>${ftxt}${fmtCounts(blk.counts, blk.supported_classes || sup)}<br>Conf ${blk.mean_conf}% · ${blk.ms_per_beat} ms/beat${sz}</span>
+      </div>`;
+    };
+    const agreeHtml = cmp.agreement_pct != null
+      ? `<div class="stage-pill"><b>float32 vs INT8 Match</b><span><b>${cmp.agreement_pct}%</b> exact beat agreement across ${payload.n_beats} beats</span></div>`
+      : "";
+    cmpBox.innerHTML = fmtPill(cmp.before, false) + fmtPill(cmp.after, true) + agreeHtml;
+    cmpBox.hidden = false;
+  } else {
+    cmpBox.hidden = true;
+  }
+
+  const mvList = payload.model_verdicts || [];
+
+  const repCard = $("allModelsReportCard");
+  const repBody = $("reportModelsTable") ? $("reportModelsTable").querySelector("tbody") : null;
+  if (repCard && repBody && mvList.length) {
+    const cons = payload.consensus || {};
+    $("consensusBadge").textContent = cons.total
+      ? `— ${cons.agree}/${cons.total} models agree on ${cons.finding}`
+      : "";
+    const fmtSide = (blk, mSup) => {
+      if (!blk) return "—";
+      return `<b>${blk.finding_name}</b><br><span class="muted small">${fmtCounts(blk.counts, blk.supported_classes || mSup)} · ${blk.mean_conf}% conf</span>`;
+    };
+    repBody.innerHTML = mvList.map((v) => {
+      const b = v.before, a = v.after;
+      const mSup = v.supported_classes || sup;
+      const spd = (b || a)
+        ? `${b ? b.ms_per_beat + " ms" : "—"} → <b>${a ? a.ms_per_beat + " ms" : "—"}</b>`
+        : "—";
+      const sz = (b?.size_kb != null || a?.size_kb != null)
+        ? `${b?.size_kb != null ? b.size_kb + " KB" : "—"} → <b>${a?.size_kb != null ? a.size_kb + " KB" : "—"}</b>`
+        : "—";
+      const matchBadge = v.agreement_pct == null ? "—"
+        : `<span class="badge ${v.agreement_pct >= 95 ? "ok" : "pending"}">${v.agreement_pct}%</span>`;
+      const tagText = v.tag !== "plain" ? ` (${v.tag})` : "";
+      const depBadge = v.is_deployed ? ` <span class="badge ok">deployed</span>` : "";
+      return `<tr class="${v.is_deployed ? "deployed" : ""}">
+        <td><b>${v.key} · ${v.name}</b>${tagText}${depBadge}</td>
+        <td>${fmtSide(b, mSup)}</td>
+        <td>${fmtSide(a, mSup)}</td>
+        <td>${spd}<br><span class="muted small">${sz}</span></td>
+        <td>${matchBadge}</td>
+      </tr>`;
+    }).join("");
+    repCard.hidden = false;
+  } else if (repCard) {
+    repCard.hidden = true;
+  }
+
+  currentCase = {
+    mode: "real",
+    fileKey: payload.file_label,
+    conf: f.confidence,
+    cat: { id: f.id, name: f.name, level: f.level },
+    interpText: payload.interpretation,
+    st: {
+      beats: payload.n_beats,
+      rrMean: st.rr_mean_ms,
+      rrSD: st.rr_sd_ms,
+      hrMean: st.hr_mean,
+      hrMin: st.hr_min,
+      hrMax: st.hr_max,
+    },
+  };
+}
+
+async function runAnalysis() {
+  clearError();
+  if (!uploadedFiles.length) return;
+
+  $("analyzeBtn").disabled = true;
+  $("signalSection").hidden = false;
+  $("report").hidden = true;
+  sizeCanvas();
+  $("progressOverlay").hidden = false;
+  document.querySelector(".signal-stats").hidden = true;
+
+  const steps = [...$("progressSteps").children];
+  steps.forEach((li) => (li.className = ""));
+  const setStep = (idx) => steps.forEach((li, i) => {
+    li.className = i < idx ? "done" : i === idx ? "active" : "";
+  });
+
+  setStep(0);
+  const fd = new FormData();
+  uploadedFiles.forEach((f) => fd.append("files", f, f.name));
+  const fsVal = $("sampleRateInput").value.trim();
+  if (fsVal) fd.append("fs", fsVal);
+
+  let tick = 1;
+  const timer = setInterval(() => {
+    if (tick < steps.length - 1) setStep(tick++);
+  }, 350);
+
+  try {
+    const resp = await fetch("/api/analyze", { method: "POST", body: fd });
+    const data = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
+    clearInterval(timer);
+    if (!resp.ok || data.error) {
+      throw new Error(data.error || `Server error (${resp.status})`);
+    }
+    steps.forEach((li) => (li.className = "done"));
+    $("progressOverlay").hidden = true;
+    renderReportFromReal(data);
+    $("report").hidden = false;
+    $("report").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    clearInterval(timer);
+    $("progressOverlay").hidden = true;
+    $("signalSection").hidden = true;
+    const hint = err.message.includes("Failed to fetch") || window.location.protocol === "file:"
+      ? " Start the live server with ./tools/launch_web.sh and open http://localhost:8080/index.html."
+      : "";
+    showError("Real ECG analysis failed:", `${err.message}${hint}`);
+  } finally {
+    syncAnalyzeButton();
+  }
+}
+$("analyzeBtn").addEventListener("click", runAnalysis);
+
+/* ── ECG printout overlay ── */
+function openEcgPrintout() {
+  if (!currentCase || !sig || !currentCase.st) return;
+  drawEcgReport($("ecgReportCanvas"), {
+    sig, beats, fs: stripFs, ...currentCase,
+    patient: {
+      id: $("patientId").value.trim() || "—",
+      age: $("patientAge").value || "—",
+      sex: $("patientSex").value || "—",
+    },
+  });
+  $("ecgReportOverlay").hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeEcgPrintout() {
+  $("ecgReportOverlay").hidden = true;
+  document.body.style.overflow = "";
+}
+$("downloadReportBtn").addEventListener("click", openEcgPrintout);
+$("reportCloseBtn").addEventListener("click", closeEcgPrintout);
+$("ecgReportOverlay").addEventListener("click", (e) => {
+  if (e.target === $("ecgReportOverlay")) closeEcgPrintout();
+});
+$("reportPngBtn").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = $("ecgReportCanvas").toDataURL("image/png");
+  a.download = `ECG_Report_${$("patientId").value.trim() || "case"}_${Date.now()}.png`;
+  a.click();
+});
+$("reportPrintBtn").addEventListener("click", () => {
+  document.body.classList.add("printing-report");
+  window.print();
+  window.addEventListener("afterprint",
+    () => document.body.classList.remove("printing-report"), { once: true });
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeEcgPrintout(); });
+$("newAnalysisBtn").addEventListener("click", () => {
+  resetAll();
+  $("analysis").scrollIntoView({ behavior: "smooth" });
+});
+
+syncAnalyzeButton();

@@ -14,11 +14,15 @@ session).
 | `deploy/tflite/benchmark.py` | laptop-replay latency benchmark |
 | `deploy/esp32/README.md` | wiring, Arduino setup, memory budget, safety |
 
-## Firmware pipeline (mirrors training exactly)
+## Firmware pipeline (the steps of training, sample by sample)
 
 ```
 ADC @ 360 Hz
-  -> 0.5-40 Hz biquad bandpass            (same design as preprocess.py)
+  -> 0.5-40 Hz biquad bandpass            (biquads; the dataset's filter is zero-phase —
+                                            the two responses are compared in
+                                            src/evaluation/frequency_response.py)
+  -> 50 Hz notch                          (added 2026-12-14: -39 dB where the band-pass
+                                            alone left -5.7 dB, the dataset cuts 18.6 dB)
   -> rolling 10 s z-score buffer
   -> derivative R-peak detector           (adaptive threshold + 250 ms refractory)
   -> on each new R peak:

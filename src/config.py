@@ -37,6 +37,9 @@ MITDB_DS1 = ("101", "106", "108", "109", "112", "114", "115", "116",
 MITDB_DS2 = ("100", "103", "105", "111", "113", "117", "121", "123",
              "200", "202", "210", "212", "213", "214", "219", "221",
              "222", "228", "231", "232", "233", "234")
+# DS1 records kept out of gradient updates for early stopping
+# (patient-separated); the rest of DS1 is the fit set.
+MITDB_VAL_RECORDS = ("215", "220", "223", "230")
 
 # --- AAMI beat grouping (MIT-BIH annotation symbols) ---
 # v1 targets N / S / V only; F and Q are excluded.
@@ -55,6 +58,23 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA_RAW_DIR = REPO_ROOT / "data" / "raw" / "mitdb"
 DATA_PROCESSED_DIR = REPO_ROOT / "data" / "processed"
 MODELS_DIR = REPO_ROOT / "models"
+
+# --- Databases converted into the common beat-level format (src/data/common.py) ---
+# Raw folders are produced by src/data/extract_archives.py.
+DATASET_DIRS = {
+    "mitdb": REPO_ROOT / "data" / "raw" / "mitdb",
+    "ptbxl": REPO_ROOT / "data" / "raw" / "ptbxl",
+    "chapman": REPO_ROOT / "data" / "raw" / "chapman",
+    "afdb": REPO_ROOT / "data" / "raw" / "afdb",
+    "svdb": REPO_ROOT / "data" / "raw" / "svdb",
+    "incartdb": REPO_ROOT / "data" / "raw" / "incartdb",
+    "nstdb": REPO_ROOT / "data" / "raw" / "nstdb",
+    "challenge2017": REPO_ROOT / "data" / "raw" / "challenge2017",
+    "cpsc2018": REPO_ROOT / "data" / "raw" / "cpsc2018",
+}
+# Resumable per-record conversion parts and the memory-mapped window buffer.
+DATA_CACHE_DIR = REPO_ROOT / "data" / ".cache" / "common"
+MASTER_DATASET_PATH = DATA_PROCESSED_DIR / "master_common.npz"
 
 # Random seed for every experiment, so results are reproducible.
 SEED = 42

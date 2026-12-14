@@ -1,0 +1,2429 @@
+{
+  "overlap": {
+    "pairs": [
+      {
+        "svdb": "827",
+        "mitdb": "121",
+        "correlation": 0.8599332146742802
+      },
+      {
+        "svdb": "844",
+        "mitdb": "113",
+        "correlation": 0.8490270664142789
+      },
+      {
+        "svdb": "890",
+        "mitdb": "207",
+        "correlation": 0.8437269604925852
+      },
+      {
+        "svdb": "886",
+        "mitdb": "207",
+        "correlation": 0.8341927910903076
+      },
+      {
+        "svdb": "811",
+        "mitdb": "113",
+        "correlation": 0.8325158686741108
+      },
+      {
+        "svdb": "820",
+        "mitdb": "102",
+        "correlation": 0.8305130214085676
+      },
+      {
+        "svdb": "841",
+        "mitdb": "207",
+        "correlation": 0.8300908663342795
+      },
+      {
+        "svdb": "874",
+        "mitdb": "207",
+        "correlation": 0.7968724332721996
+      },
+      {
+        "svdb": "889",
+        "mitdb": "219",
+        "correlation": 0.7928492024672972
+      },
+      {
+        "svdb": "861",
+        "mitdb": "214",
+        "correlation": 0.7732699256383178
+      },
+      {
+        "svdb": "875",
+        "mitdb": "214",
+        "correlation": 0.7532486397793554
+      },
+      {
+        "svdb": "885",
+        "mitdb": "121",
+        "correlation": 0.7379323441050192
+      },
+      {
+        "svdb": "853",
+        "mitdb": "104",
+        "correlation": 0.7357873211633316
+      },
+      {
+        "svdb": "893",
+        "mitdb": "210",
+        "correlation": 0.7225514691983732
+      },
+      {
+        "svdb": "854",
+        "mitdb": "202",
+        "correlation": 0.7210425590258553
+      },
+      {
+        "svdb": "843",
+        "mitdb": "212",
+        "correlation": 0.7047589652057279
+      },
+      {
+        "svdb": "812",
+        "mitdb": "101",
+        "correlation": 0.6944926530035855
+      },
+      {
+        "svdb": "842",
+        "mitdb": "109",
+        "correlation": 0.6803804751057827
+      },
+      {
+        "svdb": "840",
+        "mitdb": "114",
+        "correlation": 0.6760458821861502
+      },
+      {
+        "svdb": "871",
+        "mitdb": "117",
+        "correlation": 0.6755902537899279
+      },
+      {
+        "svdb": "848",
+        "mitdb": "220",
+        "correlation": 0.6753714245836867
+      },
+      {
+        "svdb": "807",
+        "mitdb": "121",
+        "correlation": 0.6749173764670131
+      },
+      {
+        "svdb": "847",
+        "mitdb": "113",
+        "correlation": 0.6512578425360791
+      },
+      {
+        "svdb": "887",
+        "mitdb": "202",
+        "correlation": 0.646625807955862
+      },
+      {
+        "svdb": "806",
+        "mitdb": "233",
+        "correlation": 0.641330293285895
+      },
+      {
+        "svdb": "873",
+        "mitdb": "202",
+        "correlation": 0.6382029211522466
+      },
+      {
+        "svdb": "862",
+        "mitdb": "114",
+        "correlation": 0.6319062508850452
+      },
+      {
+        "svdb": "855",
+        "mitdb": "221",
+        "correlation": 0.6292291184045526
+      },
+      {
+        "svdb": "867",
+        "mitdb": "207",
+        "correlation": 0.6285637163963385
+      },
+      {
+        "svdb": "869",
+        "mitdb": "214",
+        "correlation": 0.6276479027280863
+      },
+      {
+        "svdb": "829",
+        "mitdb": "207",
+        "correlation": 0.6212411037792078
+      },
+      {
+        "svdb": "803",
+        "mitdb": "228",
+        "correlation": 0.6198551793390594
+      },
+      {
+        "svdb": "852",
+        "mitdb": "232",
+        "correlation": 0.6144628184390434
+      },
+      {
+        "svdb": "801",
+        "mitdb": "102",
+        "correlation": 0.6102169237317749
+      },
+      {
+        "svdb": "828",
+        "mitdb": "209",
+        "correlation": 0.6096883837424558
+      },
+      {
+        "svdb": "868",
+        "mitdb": "233",
+        "correlation": 0.6048766384923998
+      },
+      {
+        "svdb": "879",
+        "mitdb": "108",
+        "correlation": 0.5940908146326637
+      },
+      {
+        "svdb": "859",
+        "mitdb": "233",
+        "correlation": 0.5856626299779824
+      },
+      {
+        "svdb": "800",
+        "mitdb": "203",
+        "correlation": 0.5812738312592466
+      },
+      {
+        "svdb": "858",
+        "mitdb": "102",
+        "correlation": 0.5730810706316115
+      },
+      {
+        "svdb": "894",
+        "mitdb": "214",
+        "correlation": 0.5726401095409206
+      },
+      {
+        "svdb": "856",
+        "mitdb": "221",
+        "correlation": 0.5697227627997604
+      },
+      {
+        "svdb": "870",
+        "mitdb": "102",
+        "correlation": 0.5662419500273476
+      },
+      {
+        "svdb": "881",
+        "mitdb": "114",
+        "correlation": 0.564295583931094
+      },
+      {
+        "svdb": "872",
+        "mitdb": "121",
+        "correlation": 0.5641540529677221
+      },
+      {
+        "svdb": "892",
+        "mitdb": "105",
+        "correlation": 0.5557463921348104
+      },
+      {
+        "svdb": "804",
+        "mitdb": "109",
+        "correlation": 0.5557012142468825
+      },
+      {
+        "svdb": "851",
+        "mitdb": "202",
+        "correlation": 0.552597141449078
+      },
+      {
+        "svdb": "845",
+        "mitdb": "207",
+        "correlation": 0.5472003775396531
+      },
+      {
+        "svdb": "878",
+        "mitdb": "108",
+        "correlation": 0.5464405696757402
+      },
+      {
+        "svdb": "822",
+        "mitdb": "122",
+        "correlation": 0.5415362915268618
+      },
+      {
+        "svdb": "802",
+        "mitdb": "117",
+        "correlation": 0.5358966225871236
+      },
+      {
+        "svdb": "824",
+        "mitdb": "117",
+        "correlation": 0.5250939152086634
+      },
+      {
+        "svdb": "883",
+        "mitdb": "214",
+        "correlation": 0.5212717867962585
+      },
+      {
+        "svdb": "882",
+        "mitdb": "214",
+        "correlation": 0.5134742773596321
+      },
+      {
+        "svdb": "823",
+        "mitdb": "105",
+        "correlation": 0.4983335672905224
+      },
+      {
+        "svdb": "805",
+        "mitdb": "102",
+        "correlation": 0.49392661143209127
+      },
+      {
+        "svdb": "850",
+        "mitdb": "114",
+        "correlation": 0.4937990057606028
+      },
+      {
+        "svdb": "880",
+        "mitdb": "119",
+        "correlation": 0.48462143666076996
+      },
+      {
+        "svdb": "891",
+        "mitdb": "109",
+        "correlation": 0.4816318217119937
+      },
+      {
+        "svdb": "849",
+        "mitdb": "117",
+        "correlation": 0.48108140879071504
+      },
+      {
+        "svdb": "877",
+        "mitdb": "207",
+        "correlation": 0.4741187347140353
+      },
+      {
+        "svdb": "884",
+        "mitdb": "208",
+        "correlation": 0.4651896308059783
+      },
+      {
+        "svdb": "825",
+        "mitdb": "207",
+        "correlation": 0.46486689557469996
+      },
+      {
+        "svdb": "863",
+        "mitdb": "233",
+        "correlation": 0.4608942626445687
+      },
+      {
+        "svdb": "857",
+        "mitdb": "117",
+        "correlation": 0.4601441574192655
+      },
+      {
+        "svdb": "876",
+        "mitdb": "209",
+        "correlation": 0.4451110739226938
+      },
+      {
+        "svdb": "810",
+        "mitdb": "121",
+        "correlation": 0.42470346203046033
+      },
+      {
+        "svdb": "809",
+        "mitdb": "105",
+        "correlation": 0.42064992606720475
+      },
+      {
+        "svdb": "846",
+        "mitdb": "124",
+        "correlation": 0.41333247740074114
+      },
+      {
+        "svdb": "826",
+        "mitdb": "117",
+        "correlation": 0.4066161768535291
+      },
+      {
+        "svdb": "888",
+        "mitdb": "102",
+        "correlation": 0.39485663071489613
+      },
+      {
+        "svdb": "860",
+        "mitdb": "232",
+        "correlation": 0.39011218149093674
+      },
+      {
+        "svdb": "808",
+        "mitdb": "214",
+        "correlation": 0.3879239334049979
+      },
+      {
+        "svdb": "821",
+        "mitdb": "117",
+        "correlation": 0.37458314358747397
+      },
+      {
+        "svdb": "864",
+        "mitdb": "217",
+        "correlation": 0.3613068058432563
+      },
+      {
+        "svdb": "865",
+        "mitdb": "102",
+        "correlation": 0.24872028984830538
+      },
+      {
+        "svdb": "866",
+        "mitdb": "108",
+        "correlation": 0.213053167599943
+      }
+    ],
+    "median_best": 0.577177450945429,
+    "p90_best": 0.7940561717087679,
+    "max_best": 0.8599332146742802
+  },
+  "detectors": {
+    "challenge2017 N": {
+      "records": 300,
+      "median_confirmed": 1.0,
+      "confirmed_ge_90": 0.95,
+      "normal_rhythm": 0.8366666666666667,
+      "median_bpm": 70.0
+    },
+    "challenge2017 A": {
+      "records": 300,
+      "median_confirmed": 0.9863013698630136,
+      "confirmed_ge_90": 0.9233333333333333,
+      "normal_rhythm": 0.7066666666666667,
+      "median_bpm": 86.0
+    },
+    "challenge2017 ~": {
+      "records": 279,
+      "median_confirmed": 0.8461538461538461,
+      "confirmed_ge_90": 0.3333333333333333,
+      "normal_rhythm": 0.1863799283154122,
+      "median_bpm": 81.93252146136953
+    },
+    "cpsc2018 Normal": {
+      "records": 300,
+      "median_confirmed": 1.0,
+      "confirmed_ge_90": 0.99,
+      "normal_rhythm": 0.99,
+      "median_bpm": 72.0
+    },
+    "cpsc2018 AF": {
+      "records": 300,
+      "median_confirmed": 0.9743589743589743,
+      "confirmed_ge_90": 0.9133333333333333,
+      "normal_rhythm": 0.6566666666666666,
+      "median_bpm": 94.09937888198758
+    }
+  },
+  "lead": {
+    "svdb": [
+      {
+        "record": "800",
+        "channel": "ECG1",
+        "beats": 1846,
+        "positive": 1.0,
+        "on_peak": 0.9940411700975081
+      },
+      {
+        "record": "800",
+        "channel": "ECG2",
+        "beats": 1846,
+        "positive": 1.0,
+        "on_peak": 0.005958829902491874
+      },
+      {
+        "record": "801",
+        "channel": "ECG1",
+        "beats": 2175,
+        "positive": 0.9981609195402299,
+        "on_peak": 0.8128735632183908
+      },
+      {
+        "record": "801",
+        "channel": "ECG2",
+        "beats": 2175,
+        "positive": 0.9995402298850574,
+        "on_peak": 0.12735632183908047
+      },
+      {
+        "record": "802",
+        "channel": "ECG1",
+        "beats": 1586,
+        "positive": 0.4646910466582598,
+        "on_peak": 0.8877679697351829
+      },
+      {
+        "record": "802",
+        "channel": "ECG2",
+        "beats": 1586,
+        "positive": 0.0,
+        "on_peak": 0.9728877679697352
+      },
+      {
+        "record": "803",
+        "channel": "ECG1",
+        "beats": 1924,
+        "positive": 1.0,
+        "on_peak": 0.9994802494802495
+      },
+      {
+        "record": "803",
+        "channel": "ECG2",
+        "beats": 1924,
+        "positive": 0.0005197505197505198,
+        "on_peak": 0.0
+      },
+      {
+        "record": "804",
+        "channel": "ECG1",
+        "beats": 2653,
+        "positive": 1.0,
+        "on_peak": 0.9834150018846589
+      },
+      {
+        "record": "804",
+        "channel": "ECG2",
+        "beats": 2653,
+        "positive": 0.0003769317753486619,
+        "on_peak": 0.08141726347531097
+      },
+      {
+        "record": "805",
+        "channel": "ECG1",
+        "beats": 2091,
+        "positive": 1.0,
+        "on_peak": 0.9770444763271162
+      },
+      {
+        "record": "805",
+        "channel": "ECG2",
+        "beats": 2091,
+        "positive": 0.0,
+        "on_peak": 0.9985652797704447
+      },
+      {
+        "record": "806",
+        "channel": "ECG1",
+        "beats": 2952,
+        "positive": 0.9996612466124661,
+        "on_peak": 0.9996612466124661
+      },
+      {
+        "record": "806",
+        "channel": "ECG2",
+        "beats": 2952,
+        "positive": 0.0,
+        "on_peak": 0.801490514905149
+      },
+      {
+        "record": "807",
+        "channel": "ECG1",
+        "beats": 1913,
+        "positive": 0.9994772608468374,
+        "on_peak": 0.9979090433873498
+      },
+      {
+        "record": "807",
+        "channel": "ECG2",
+        "beats": 1913,
+        "positive": 0.0,
+        "on_peak": 0.10611604809200209
+      },
+      {
+        "record": "808",
+        "channel": "ECG1",
+        "beats": 1746,
+        "positive": 1.0,
+        "on_peak": 0.14776632302405499
+      },
+      {
+        "record": "808",
+        "channel": "ECG2",
+        "beats": 1746,
+        "positive": 0.000572737686139748,
+        "on_peak": 0.9994272623138603
+      },
+      {
+        "record": "809",
+        "channel": "ECG1",
+        "beats": 2432,
+        "positive": 1.0,
+        "on_peak": 0.8914473684210527
+      },
+      {
+        "record": "809",
+        "channel": "ECG2",
+        "beats": 2432,
+        "positive": 0.9995888157894737,
+        "on_peak": 0.8799342105263158
+      },
+      {
+        "record": "810",
+        "channel": "ECG1",
+        "beats": 1839,
+        "positive": 0.9603045133224578,
+        "on_peak": 0.9603045133224578
+      },
+      {
+        "record": "810",
+        "channel": "ECG2",
+        "beats": 1839,
+        "positive": 0.0,
+        "on_peak": 0.46547036432843936
+      },
+      {
+        "record": "811",
+        "channel": "ECG1",
+        "beats": 1406,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "811",
+        "channel": "ECG2",
+        "beats": 1406,
+        "positive": 0.0,
+        "on_peak": 0.9978662873399715
+      },
+      {
+        "record": "812",
+        "channel": "ECG1",
+        "beats": 1758,
+        "positive": 1.0,
+        "on_peak": 0.9982935153583617
+      },
+      {
+        "record": "812",
+        "channel": "ECG2",
+        "beats": 1758,
+        "positive": 0.0005688282138794084,
+        "on_peak": 0.3213879408418658
+      },
+      {
+        "record": "820",
+        "channel": "ECG1",
+        "beats": 2163,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "820",
+        "channel": "ECG2",
+        "beats": 2163,
+        "positive": 0.0,
+        "on_peak": 0.5857605177993528
+      },
+      {
+        "record": "821",
+        "channel": "ECG1",
+        "beats": 2482,
+        "positive": 0.0,
+        "on_peak": 0.9987912973408541
+      },
+      {
+        "record": "821",
+        "channel": "ECG2",
+        "beats": 2482,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "822",
+        "channel": "ECG1",
+        "beats": 1675,
+        "positive": 0.9994029850746269,
+        "on_peak": 1.0
+      },
+      {
+        "record": "822",
+        "channel": "ECG2",
+        "beats": 1675,
+        "positive": 0.001791044776119403,
+        "on_peak": 1.0
+      },
+      {
+        "record": "823",
+        "channel": "ECG1",
+        "beats": 2479,
+        "positive": 1.0,
+        "on_peak": 0.9983864461476402
+      },
+      {
+        "record": "823",
+        "channel": "ECG2",
+        "beats": 2479,
+        "positive": 1.0,
+        "on_peak": 0.99959661153691
+      },
+      {
+        "record": "824",
+        "channel": "ECG1",
+        "beats": 2216,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "824",
+        "channel": "ECG2",
+        "beats": 2216,
+        "positive": 0.9981949458483754,
+        "on_peak": 1.0
+      },
+      {
+        "record": "825",
+        "channel": "ECG1",
+        "beats": 2653,
+        "positive": 0.0,
+        "on_peak": 0.9992461364493027
+      },
+      {
+        "record": "825",
+        "channel": "ECG2",
+        "beats": 2653,
+        "positive": 0.998869204673954,
+        "on_peak": 0.0007538635506973238
+      },
+      {
+        "record": "826",
+        "channel": "ECG1",
+        "beats": 2581,
+        "positive": 0.07283998450213096,
+        "on_peak": 0.9992251065478497
+      },
+      {
+        "record": "826",
+        "channel": "ECG2",
+        "beats": 2581,
+        "positive": 0.9736536226268888,
+        "on_peak": 0.8519953506392871
+      },
+      {
+        "record": "827",
+        "channel": "ECG1",
+        "beats": 1844,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "827",
+        "channel": "ECG2",
+        "beats": 1844,
+        "positive": 0.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "828",
+        "channel": "ECG1",
+        "beats": 1757,
+        "positive": 0.0005691519635742744,
+        "on_peak": 0.665907797381901
+      },
+      {
+        "record": "828",
+        "channel": "ECG2",
+        "beats": 1757,
+        "positive": 0.9994308480364257,
+        "on_peak": 0.9982925441092771
+      },
+      {
+        "record": "829",
+        "channel": "ECG1",
+        "beats": 1887,
+        "positive": 0.0,
+        "on_peak": 0.9994700582935877
+      },
+      {
+        "record": "829",
+        "channel": "ECG2",
+        "beats": 1887,
+        "positive": 0.9994700582935877,
+        "on_peak": 0.7413884472708002
+      },
+      {
+        "record": "840",
+        "channel": "ECG1",
+        "beats": 2341,
+        "positive": 0.973088423750534,
+        "on_peak": 0.973088423750534
+      },
+      {
+        "record": "840",
+        "channel": "ECG2",
+        "beats": 2341,
+        "positive": 0.00042716787697565144,
+        "on_peak": 0.00042716787697565144
+      },
+      {
+        "record": "841",
+        "channel": "ECG1",
+        "beats": 1491,
+        "positive": 0.02481556002682763,
+        "on_peak": 0.9751844399731724
+      },
+      {
+        "record": "841",
+        "channel": "ECG2",
+        "beats": 1491,
+        "positive": 0.0006706908115358819,
+        "on_peak": 0.9993293091884641
+      },
+      {
+        "record": "842",
+        "channel": "ECG1",
+        "beats": 2394,
+        "positive": 0.9991645781119465,
+        "on_peak": 0.8629908103592314
+      },
+      {
+        "record": "842",
+        "channel": "ECG2",
+        "beats": 2394,
+        "positive": 0.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "843",
+        "channel": "ECG1",
+        "beats": 2649,
+        "positive": 0.9984899962249906,
+        "on_peak": 0.7599093997734995
+      },
+      {
+        "record": "843",
+        "channel": "ECG2",
+        "beats": 2649,
+        "positive": 0.003775009437523594,
+        "on_peak": 0.8822197055492639
+      },
+      {
+        "record": "844",
+        "channel": "ECG1",
+        "beats": 1650,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "844",
+        "channel": "ECG2",
+        "beats": 1650,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "845",
+        "channel": "ECG1",
+        "beats": 2828,
+        "positive": 0.0003536067892503536,
+        "on_peak": 0.998939179632249
+      },
+      {
+        "record": "845",
+        "channel": "ECG2",
+        "beats": 2828,
+        "positive": 0.9582743988684582,
+        "on_peak": 0.9992927864214993
+      },
+      {
+        "record": "846",
+        "channel": "ECG1",
+        "beats": 1661,
+        "positive": 0.9855508729680915,
+        "on_peak": 0.9843467790487658
+      },
+      {
+        "record": "846",
+        "channel": "ECG2",
+        "beats": 1661,
+        "positive": 0.0,
+        "on_peak": 0.4515352197471403
+      },
+      {
+        "record": "847",
+        "channel": "ECG1",
+        "beats": 1667,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "847",
+        "channel": "ECG2",
+        "beats": 1667,
+        "positive": 0.0,
+        "on_peak": 0.886622675464907
+      },
+      {
+        "record": "848",
+        "channel": "ECG1",
+        "beats": 4228,
+        "positive": 0.9581362346263008,
+        "on_peak": 0.9820245979186376
+      },
+      {
+        "record": "848",
+        "channel": "ECG2",
+        "beats": 4228,
+        "positive": 0.999763481551561,
+        "on_peak": 0.9931409649952696
+      },
+      {
+        "record": "849",
+        "channel": "ECG1",
+        "beats": 2060,
+        "positive": 0.9995145631067961,
+        "on_peak": 0.16067961165048544
+      },
+      {
+        "record": "849",
+        "channel": "ECG2",
+        "beats": 2060,
+        "positive": 0.9995145631067961,
+        "on_peak": 0.9116504854368932
+      },
+      {
+        "record": "850",
+        "channel": "ECG1",
+        "beats": 1830,
+        "positive": 0.2098360655737705,
+        "on_peak": 0.2081967213114754
+      },
+      {
+        "record": "850",
+        "channel": "ECG2",
+        "beats": 1830,
+        "positive": 0.9994535519125683,
+        "on_peak": 0.001092896174863388
+      },
+      {
+        "record": "851",
+        "channel": "ECG1",
+        "beats": 2169,
+        "positive": 1.0,
+        "on_peak": 0.9732595666205625
+      },
+      {
+        "record": "851",
+        "channel": "ECG2",
+        "beats": 2169,
+        "positive": 0.8865836791147994,
+        "on_peak": 0.8893499308437067
+      },
+      {
+        "record": "852",
+        "channel": "ECG1",
+        "beats": 2334,
+        "positive": 0.3718937446443873,
+        "on_peak": 0.9670094258783205
+      },
+      {
+        "record": "852",
+        "channel": "ECG2",
+        "beats": 2334,
+        "positive": 0.00856898029134533,
+        "on_peak": 0.9305912596401028
+      },
+      {
+        "record": "853",
+        "channel": "ECG1",
+        "beats": 2107,
+        "positive": 0.9943046986236355,
+        "on_peak": 0.9943046986236355
+      },
+      {
+        "record": "853",
+        "channel": "ECG2",
+        "beats": 2107,
+        "positive": 0.0,
+        "on_peak": 0.11675367821547224
+      },
+      {
+        "record": "854",
+        "channel": "ECG1",
+        "beats": 1790,
+        "positive": 0.9960893854748604,
+        "on_peak": 0.9966480446927374
+      },
+      {
+        "record": "854",
+        "channel": "ECG2",
+        "beats": 1790,
+        "positive": 0.0005586592178770949,
+        "on_peak": 0.7162011173184357
+      },
+      {
+        "record": "855",
+        "channel": "ECG1",
+        "beats": 2035,
+        "positive": 0.9886977886977887,
+        "on_peak": 0.9936117936117936
+      },
+      {
+        "record": "855",
+        "channel": "ECG2",
+        "beats": 2035,
+        "positive": 0.005405405405405406,
+        "on_peak": 0.8329238329238329
+      },
+      {
+        "record": "856",
+        "channel": "ECG1",
+        "beats": 2812,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "856",
+        "channel": "ECG2",
+        "beats": 2812,
+        "positive": 0.057610241820768134,
+        "on_peak": 0.9935988620199147
+      },
+      {
+        "record": "857",
+        "channel": "ECG1",
+        "beats": 2402,
+        "positive": 0.0016652789342214821,
+        "on_peak": 0.0016652789342214821
+      },
+      {
+        "record": "857",
+        "channel": "ECG2",
+        "beats": 2402,
+        "positive": 0.0,
+        "on_peak": 0.002497918401332223
+      },
+      {
+        "record": "858",
+        "channel": "ECG1",
+        "beats": 2169,
+        "positive": 1.0,
+        "on_peak": 0.9940064545873675
+      },
+      {
+        "record": "858",
+        "channel": "ECG2",
+        "beats": 2169,
+        "positive": 0.9995389580451821,
+        "on_peak": 0.9995389580451821
+      },
+      {
+        "record": "859",
+        "channel": "ECG1",
+        "beats": 3009,
+        "positive": 0.9993353273512795,
+        "on_peak": 0.998670654702559
+      },
+      {
+        "record": "859",
+        "channel": "ECG2",
+        "beats": 3009,
+        "positive": 0.0013293452974410102,
+        "on_peak": 0.3459621136590229
+      },
+      {
+        "record": "860",
+        "channel": "ECG1",
+        "beats": 1674,
+        "positive": 0.8727598566308243,
+        "on_peak": 0.9958183990442055
+      },
+      {
+        "record": "860",
+        "channel": "ECG2",
+        "beats": 1674,
+        "positive": 0.0005973715651135006,
+        "on_peak": 0.9767025089605734
+      },
+      {
+        "record": "861",
+        "channel": "ECG1",
+        "beats": 1875,
+        "positive": 0.9066666666666666,
+        "on_peak": 0.9093333333333333
+      },
+      {
+        "record": "861",
+        "channel": "ECG2",
+        "beats": 1875,
+        "positive": 0.0026666666666666666,
+        "on_peak": 0.7802666666666667
+      },
+      {
+        "record": "862",
+        "channel": "ECG1",
+        "beats": 2134,
+        "positive": 0.00046860356138706655,
+        "on_peak": 0.039831302717900655
+      },
+      {
+        "record": "862",
+        "channel": "ECG2",
+        "beats": 2134,
+        "positive": 0.00046860356138706655,
+        "on_peak": 0.004217432052483599
+      },
+      {
+        "record": "863",
+        "channel": "ECG1",
+        "beats": 2561,
+        "positive": 1.0,
+        "on_peak": 0.9902381882077314
+      },
+      {
+        "record": "863",
+        "channel": "ECG2",
+        "beats": 2561,
+        "positive": 0.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "864",
+        "channel": "ECG1",
+        "beats": 1744,
+        "positive": 0.8147935779816514,
+        "on_peak": 0.42775229357798167
+      },
+      {
+        "record": "864",
+        "channel": "ECG2",
+        "beats": 1744,
+        "positive": 0.0,
+        "on_peak": 0.4248853211009174
+      },
+      {
+        "record": "865",
+        "channel": "ECG1",
+        "beats": 1102,
+        "positive": 0.8784029038112523,
+        "on_peak": 0.868421052631579
+      },
+      {
+        "record": "865",
+        "channel": "ECG2",
+        "beats": 1102,
+        "positive": 0.0009074410163339383,
+        "on_peak": 0.9963702359346642
+      },
+      {
+        "record": "866",
+        "channel": "ECG1",
+        "beats": 2052,
+        "positive": 0.4444444444444444,
+        "on_peak": 0.5896686159844055
+      },
+      {
+        "record": "866",
+        "channel": "ECG2",
+        "beats": 2052,
+        "positive": 0.0009746588693957114,
+        "on_peak": 0.9990253411306043
+      },
+      {
+        "record": "867",
+        "channel": "ECG1",
+        "beats": 2789,
+        "positive": 0.0010756543564001434,
+        "on_peak": 0.9974901398350663
+      },
+      {
+        "record": "867",
+        "channel": "ECG2",
+        "beats": 2789,
+        "positive": 1.0,
+        "on_peak": 0.4854786661885981
+      },
+      {
+        "record": "868",
+        "channel": "ECG1",
+        "beats": 2554,
+        "positive": 0.9996084573218481,
+        "on_peak": 0.4436178543461237
+      },
+      {
+        "record": "868",
+        "channel": "ECG2",
+        "beats": 2554,
+        "positive": 0.007047768206734534,
+        "on_peak": 0.7721221613155834
+      },
+      {
+        "record": "869",
+        "channel": "ECG1",
+        "beats": 1507,
+        "positive": 1.0,
+        "on_peak": 0.9840743198407432
+      },
+      {
+        "record": "869",
+        "channel": "ECG2",
+        "beats": 1507,
+        "positive": 1.0,
+        "on_peak": 0.0
+      },
+      {
+        "record": "870",
+        "channel": "ECG1",
+        "beats": 1786,
+        "positive": 0.9977603583426652,
+        "on_peak": 0.8812989921612542
+      },
+      {
+        "record": "870",
+        "channel": "ECG2",
+        "beats": 1786,
+        "positive": 0.28163493840985443,
+        "on_peak": 0.2989921612541993
+      },
+      {
+        "record": "871",
+        "channel": "ECG1",
+        "beats": 1776,
+        "positive": 0.5731981981981982,
+        "on_peak": 0.8344594594594594
+      },
+      {
+        "record": "871",
+        "channel": "ECG2",
+        "beats": 1776,
+        "positive": 0.0,
+        "on_peak": 0.9634009009009009
+      },
+      {
+        "record": "872",
+        "channel": "ECG1",
+        "beats": 1898,
+        "positive": 0.9994731296101159,
+        "on_peak": 0.9994731296101159
+      },
+      {
+        "record": "872",
+        "channel": "ECG2",
+        "beats": 1898,
+        "positive": 0.0,
+        "on_peak": 0.0
+      },
+      {
+        "record": "873",
+        "channel": "ECG1",
+        "beats": 1626,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "873",
+        "channel": "ECG2",
+        "beats": 1626,
+        "positive": 0.0,
+        "on_peak": 0.06826568265682657
+      },
+      {
+        "record": "874",
+        "channel": "ECG1",
+        "beats": 2190,
+        "positive": 0.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "874",
+        "channel": "ECG2",
+        "beats": 2190,
+        "positive": 0.9995433789954338,
+        "on_peak": 0.182648401826484
+      },
+      {
+        "record": "875",
+        "channel": "ECG1",
+        "beats": 1946,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "875",
+        "channel": "ECG2",
+        "beats": 1946,
+        "positive": 0.0,
+        "on_peak": 0.6937307297019527
+      },
+      {
+        "record": "876",
+        "channel": "ECG1",
+        "beats": 2006,
+        "positive": 0.0019940179461615153,
+        "on_peak": 0.8698903290129611
+      },
+      {
+        "record": "876",
+        "channel": "ECG2",
+        "beats": 2006,
+        "positive": 0.9975074775672981,
+        "on_peak": 0.9685942173479561
+      },
+      {
+        "record": "877",
+        "channel": "ECG1",
+        "beats": 1841,
+        "positive": 0.0016295491580662683,
+        "on_peak": 0.9011406844106464
+      },
+      {
+        "record": "877",
+        "channel": "ECG2",
+        "beats": 1841,
+        "positive": 1.0,
+        "on_peak": 0.9234111895708854
+      },
+      {
+        "record": "878",
+        "channel": "ECG1",
+        "beats": 1591,
+        "positive": 0.35449402891263354,
+        "on_peak": 0.9321181646763043
+      },
+      {
+        "record": "878",
+        "channel": "ECG2",
+        "beats": 1591,
+        "positive": 0.0,
+        "on_peak": 0.9968573224387178
+      },
+      {
+        "record": "879",
+        "channel": "ECG1",
+        "beats": 1472,
+        "positive": 0.9714673913043478,
+        "on_peak": 0.9945652173913043
+      },
+      {
+        "record": "879",
+        "channel": "ECG2",
+        "beats": 1472,
+        "positive": 0.0,
+        "on_peak": 0.9952445652173914
+      },
+      {
+        "record": "880",
+        "channel": "ECG1",
+        "beats": 3105,
+        "positive": 0.9993558776167472,
+        "on_peak": 0.14396135265700483
+      },
+      {
+        "record": "880",
+        "channel": "ECG2",
+        "beats": 3105,
+        "positive": 0.000966183574879227,
+        "on_peak": 0.9996779388083736
+      },
+      {
+        "record": "881",
+        "channel": "ECG1",
+        "beats": 1324,
+        "positive": 0.9244712990936556,
+        "on_peak": 0.9305135951661632
+      },
+      {
+        "record": "881",
+        "channel": "ECG2",
+        "beats": 1324,
+        "positive": 0.022658610271903322,
+        "on_peak": 0.05891238670694864
+      },
+      {
+        "record": "882",
+        "channel": "ECG1",
+        "beats": 1889,
+        "positive": 1.0,
+        "on_peak": 0.9968237162519852
+      },
+      {
+        "record": "882",
+        "channel": "ECG2",
+        "beats": 1889,
+        "positive": 0.0,
+        "on_peak": 0.44256220222339865
+      },
+      {
+        "record": "883",
+        "channel": "ECG1",
+        "beats": 1773,
+        "positive": 1.0,
+        "on_peak": 0.9915397631133672
+      },
+      {
+        "record": "883",
+        "channel": "ECG2",
+        "beats": 1773,
+        "positive": 0.0,
+        "on_peak": 0.45234066553863506
+      },
+      {
+        "record": "884",
+        "channel": "ECG1",
+        "beats": 2485,
+        "positive": 0.9995975855130784,
+        "on_peak": 0.9826961770623742
+      },
+      {
+        "record": "884",
+        "channel": "ECG2",
+        "beats": 2485,
+        "positive": 0.7967806841046278,
+        "on_peak": 0.8012072434607646
+      },
+      {
+        "record": "885",
+        "channel": "ECG1",
+        "beats": 1506,
+        "positive": 0.99933598937583,
+        "on_peak": 0.9960159362549801
+      },
+      {
+        "record": "885",
+        "channel": "ECG2",
+        "beats": 1506,
+        "positive": 0.0,
+        "on_peak": 0.8705179282868526
+      },
+      {
+        "record": "886",
+        "channel": "ECG1",
+        "beats": 2169,
+        "positive": 0.003227293683725219,
+        "on_peak": 0.9963116643614569
+      },
+      {
+        "record": "886",
+        "channel": "ECG2",
+        "beats": 2169,
+        "positive": 0.0,
+        "on_peak": 0.9995389580451821
+      },
+      {
+        "record": "887",
+        "channel": "ECG1",
+        "beats": 2354,
+        "positive": 0.9995751911639762,
+        "on_peak": 0.9995751911639762
+      },
+      {
+        "record": "887",
+        "channel": "ECG2",
+        "beats": 2354,
+        "positive": 0.0,
+        "on_peak": 0.9834324553950722
+      },
+      {
+        "record": "888",
+        "channel": "ECG1",
+        "beats": 2191,
+        "positive": 0.998630762209037,
+        "on_peak": 0.7905066179826563
+      },
+      {
+        "record": "888",
+        "channel": "ECG2",
+        "beats": 2191,
+        "positive": 0.8877225011410315,
+        "on_peak": 0.8845276129621178
+      },
+      {
+        "record": "889",
+        "channel": "ECG1",
+        "beats": 1466,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "889",
+        "channel": "ECG2",
+        "beats": 1466,
+        "positive": 0.0,
+        "on_peak": 0.8628922237380627
+      },
+      {
+        "record": "890",
+        "channel": "ECG1",
+        "beats": 2003,
+        "positive": 0.02895656515227159,
+        "on_peak": 0.9740389415876186
+      },
+      {
+        "record": "890",
+        "channel": "ECG2",
+        "beats": 2003,
+        "positive": 0.07588617074388418,
+        "on_peak": 0.9800299550673989
+      },
+      {
+        "record": "891",
+        "channel": "ECG1",
+        "beats": 2122,
+        "positive": 0.9990574929311969,
+        "on_peak": 0.9934024505183789
+      },
+      {
+        "record": "891",
+        "channel": "ECG2",
+        "beats": 2122,
+        "positive": 0.000471253534401508,
+        "on_peak": 0.01932139491046183
+      },
+      {
+        "record": "892",
+        "channel": "ECG1",
+        "beats": 1742,
+        "positive": 1.0,
+        "on_peak": 0.9988518943742825
+      },
+      {
+        "record": "892",
+        "channel": "ECG2",
+        "beats": 1742,
+        "positive": 0.8030998851894374,
+        "on_peak": 0.8030998851894374
+      },
+      {
+        "record": "893",
+        "channel": "ECG1",
+        "beats": 2189,
+        "positive": 0.9977158519872088,
+        "on_peak": 1.0
+      },
+      {
+        "record": "893",
+        "channel": "ECG2",
+        "beats": 2189,
+        "positive": 0.003654636820465966,
+        "on_peak": 0.996345363179534
+      },
+      {
+        "record": "894",
+        "channel": "ECG1",
+        "beats": 2213,
+        "positive": 1.0,
+        "on_peak": 0.5779484862178039
+      },
+      {
+        "record": "894",
+        "channel": "ECG2",
+        "beats": 2213,
+        "positive": 0.011296882060551287,
+        "on_peak": 0.9941256213285133
+      }
+    ],
+    "incartdb": [
+      {
+        "record": "I01",
+        "channel": "II",
+        "beats": 2413,
+        "positive": 0.9328636552009946,
+        "on_peak": 0.9419809365934522
+      },
+      {
+        "record": "I02",
+        "channel": "II",
+        "beats": 2445,
+        "positive": 0.9922290388548057,
+        "on_peak": 0.9934560327198364
+      },
+      {
+        "record": "I03",
+        "channel": "II",
+        "beats": 2325,
+        "positive": 0.1329032258064516,
+        "on_peak": 0.6546236559139785
+      },
+      {
+        "record": "I04",
+        "channel": "II",
+        "beats": 2270,
+        "positive": 0.4713656387665198,
+        "on_peak": 0.885022026431718
+      },
+      {
+        "record": "I05",
+        "channel": "II",
+        "beats": 1520,
+        "positive": 0.5552631578947368,
+        "on_peak": 0.9986842105263158
+      },
+      {
+        "record": "I06",
+        "channel": "II",
+        "beats": 2436,
+        "positive": 0.9995894909688013,
+        "on_peak": 0.9995894909688013
+      },
+      {
+        "record": "I07",
+        "channel": "II",
+        "beats": 2640,
+        "positive": 0.9996212121212121,
+        "on_peak": 0.9992424242424243
+      },
+      {
+        "record": "I08",
+        "channel": "II",
+        "beats": 1777,
+        "positive": 0.9988745075970737,
+        "on_peak": 0.9977490151941475
+      },
+      {
+        "record": "I09",
+        "channel": "II",
+        "beats": 2948,
+        "positive": 0.921302578018996,
+        "on_peak": 0.9996607869742198
+      },
+      {
+        "record": "I10",
+        "channel": "II",
+        "beats": 3599,
+        "positive": 0.9591553209224785,
+        "on_peak": 0.9963878855237566
+      },
+      {
+        "record": "I11",
+        "channel": "II",
+        "beats": 2078,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I12",
+        "channel": "II",
+        "beats": 2800,
+        "positive": 1.0,
+        "on_peak": 0.9996428571428572
+      },
+      {
+        "record": "I13",
+        "channel": "II",
+        "beats": 1793,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I14",
+        "channel": "II",
+        "beats": 1802,
+        "positive": 0.9994450610432852,
+        "on_peak": 0.9994450610432852
+      },
+      {
+        "record": "I15",
+        "channel": "II",
+        "beats": 2632,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I16",
+        "channel": "II",
+        "beats": 1520,
+        "positive": 0.9980263157894737,
+        "on_peak": 0.8631578947368421
+      },
+      {
+        "record": "I17",
+        "channel": "II",
+        "beats": 1646,
+        "positive": 0.9993924665856622,
+        "on_peak": 0.39125151883353587
+      },
+      {
+        "record": "I18",
+        "channel": "II",
+        "beats": 2662,
+        "positive": 1.0,
+        "on_peak": 0.9996243425995492
+      },
+      {
+        "record": "I19",
+        "channel": "II",
+        "beats": 1212,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I20",
+        "channel": "II",
+        "beats": 2361,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I21",
+        "channel": "II",
+        "beats": 2072,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I22",
+        "channel": "II",
+        "beats": 2816,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I23",
+        "channel": "II",
+        "beats": 2192,
+        "positive": 0.853558394160584,
+        "on_peak": 0.9990875912408759
+      },
+      {
+        "record": "I24",
+        "channel": "II",
+        "beats": 2565,
+        "positive": 0.18167641325536063,
+        "on_peak": 0.9992202729044835
+      },
+      {
+        "record": "I25",
+        "channel": "II",
+        "beats": 1705,
+        "positive": 0.9994134897360704,
+        "on_peak": 0.9994134897360704
+      },
+      {
+        "record": "I26",
+        "channel": "II",
+        "beats": 1498,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I27",
+        "channel": "II",
+        "beats": 1885,
+        "positive": 0.9989389920424403,
+        "on_peak": 0.9994694960212201
+      },
+      {
+        "record": "I28",
+        "channel": "II",
+        "beats": 1713,
+        "positive": 1.0,
+        "on_peak": 0.9982486865148862
+      },
+      {
+        "record": "I29",
+        "channel": "II",
+        "beats": 1837,
+        "positive": 0.9961894393032118,
+        "on_peak": 0.9934676102340773
+      },
+      {
+        "record": "I30",
+        "channel": "II",
+        "beats": 1706,
+        "positive": 0.9994138335287222,
+        "on_peak": 0.9982415005861665
+      },
+      {
+        "record": "I31",
+        "channel": "II",
+        "beats": 1844,
+        "positive": 0.9956616052060737,
+        "on_peak": 0.9750542299349241
+      },
+      {
+        "record": "I32",
+        "channel": "II",
+        "beats": 1562,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I33",
+        "channel": "II",
+        "beats": 1245,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I34",
+        "channel": "II",
+        "beats": 1429,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I35",
+        "channel": "II",
+        "beats": 3200,
+        "positive": 1.0,
+        "on_peak": 0.999375
+      },
+      {
+        "record": "I36",
+        "channel": "II",
+        "beats": 3449,
+        "positive": 0.9997100608872137,
+        "on_peak": 0.9994201217744274
+      },
+      {
+        "record": "I37",
+        "channel": "II",
+        "beats": 2009,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I38",
+        "channel": "II",
+        "beats": 2153,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I39",
+        "channel": "II",
+        "beats": 1462,
+        "positive": 0.9993160054719562,
+        "on_peak": 0.9993160054719562
+      },
+      {
+        "record": "I40",
+        "channel": "II",
+        "beats": 2568,
+        "positive": 0.2908878504672897,
+        "on_peak": 0.992601246105919
+      },
+      {
+        "record": "I41",
+        "channel": "II",
+        "beats": 1624,
+        "positive": 0.19027093596059114,
+        "on_peak": 0.999384236453202
+      },
+      {
+        "record": "I42",
+        "channel": "II",
+        "beats": 1546,
+        "positive": 0.999353169469599,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I43",
+        "channel": "II",
+        "beats": 1087,
+        "positive": 0.9990800367985281,
+        "on_peak": 0.9981600735970562
+      },
+      {
+        "record": "I44",
+        "channel": "II",
+        "beats": 1803,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I45",
+        "channel": "II",
+        "beats": 1437,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I46",
+        "channel": "II",
+        "beats": 2232,
+        "positive": 0.9995519713261649,
+        "on_peak": 0.9991039426523297
+      },
+      {
+        "record": "I47",
+        "channel": "II",
+        "beats": 1859,
+        "positive": 0.9171597633136095,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I48",
+        "channel": "II",
+        "beats": 2119,
+        "positive": 0.7385559226050024,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I49",
+        "channel": "II",
+        "beats": 2120,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I50",
+        "channel": "II",
+        "beats": 2994,
+        "positive": 1.0,
+        "on_peak": 0.9996659986639946
+      },
+      {
+        "record": "I51",
+        "channel": "II",
+        "beats": 1970,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I52",
+        "channel": "II",
+        "beats": 1610,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I53",
+        "channel": "II",
+        "beats": 1151,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I54",
+        "channel": "II",
+        "beats": 2340,
+        "positive": 0.01752136752136752,
+        "on_peak": 0.9542735042735043
+      },
+      {
+        "record": "I55",
+        "channel": "II",
+        "beats": 2148,
+        "positive": 0.0,
+        "on_peak": 0.9934823091247672
+      },
+      {
+        "record": "I56",
+        "channel": "II",
+        "beats": 1672,
+        "positive": 0.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I57",
+        "channel": "II",
+        "beats": 2842,
+        "positive": 0.9992962702322308,
+        "on_peak": 0.9989444053483463
+      },
+      {
+        "record": "I58",
+        "channel": "II",
+        "beats": 2313,
+        "positive": 1.0,
+        "on_peak": 0.9987029831387808
+      },
+      {
+        "record": "I59",
+        "channel": "II",
+        "beats": 2067,
+        "positive": 0.9985486211901307,
+        "on_peak": 0.9975810353168844
+      },
+      {
+        "record": "I60",
+        "channel": "II",
+        "beats": 2475,
+        "positive": 0.9797979797979798,
+        "on_peak": 0.997979797979798
+      },
+      {
+        "record": "I61",
+        "channel": "II",
+        "beats": 1453,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I62",
+        "channel": "II",
+        "beats": 1453,
+        "positive": 0.9979353062629044,
+        "on_peak": 0.9986235375086029
+      },
+      {
+        "record": "I63",
+        "channel": "II",
+        "beats": 1847,
+        "positive": 0.9994585814834868,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I64",
+        "channel": "II",
+        "beats": 1887,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I65",
+        "channel": "II",
+        "beats": 2273,
+        "positive": 0.9995600527936648,
+        "on_peak": 0.9986801583809943
+      },
+      {
+        "record": "I66",
+        "channel": "II",
+        "beats": 2139,
+        "positive": 1.0,
+        "on_peak": 0.9995324918186068
+      },
+      {
+        "record": "I67",
+        "channel": "II",
+        "beats": 2438,
+        "positive": 0.9995898277276456,
+        "on_peak": 0.9995898277276456
+      },
+      {
+        "record": "I68",
+        "channel": "II",
+        "beats": 2481,
+        "positive": 0.23055219669488108,
+        "on_peak": 0.9012494961708988
+      },
+      {
+        "record": "I69",
+        "channel": "II",
+        "beats": 2000,
+        "positive": 0.1855,
+        "on_peak": 0.3755
+      },
+      {
+        "record": "I70",
+        "channel": "II",
+        "beats": 1540,
+        "positive": 1.0,
+        "on_peak": 0.8811688311688312
+      },
+      {
+        "record": "I71",
+        "channel": "II",
+        "beats": 1635,
+        "positive": 1.0,
+        "on_peak": 0.998165137614679
+      },
+      {
+        "record": "I72",
+        "channel": "II",
+        "beats": 1876,
+        "positive": 0.6332622601279317,
+        "on_peak": 0.9989339019189766
+      },
+      {
+        "record": "I73",
+        "channel": "II",
+        "beats": 1890,
+        "positive": 0.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "I74",
+        "channel": "II",
+        "beats": 2083,
+        "positive": 0.020643302928468554,
+        "on_peak": 0.09265482477196352
+      },
+      {
+        "record": "I75",
+        "channel": "II",
+        "beats": 1483,
+        "positive": 0.0,
+        "on_peak": 0.15374241402562375
+      }
+    ],
+    "mitdb": [
+      {
+        "record": "100",
+        "channel": "MLII",
+        "beats": 2239,
+        "positive": 0.9995533720410897,
+        "on_peak": 0.9995533720410897
+      },
+      {
+        "record": "101",
+        "channel": "MLII",
+        "beats": 1860,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "102",
+        "channel": "V5",
+        "beats": 99,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "103",
+        "channel": "MLII",
+        "beats": 2082,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "104",
+        "channel": "V5",
+        "beats": 163,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "105",
+        "channel": "MLII",
+        "beats": 2526,
+        "positive": 0.9837688044338876,
+        "on_peak": 0.9845605700712589
+      },
+      {
+        "record": "106",
+        "channel": "MLII",
+        "beats": 1507,
+        "positive": 1.0,
+        "on_peak": 0.9993364299933643
+      },
+      {
+        "record": "107",
+        "channel": "MLII",
+        "beats": 0,
+        "positive": 0.0,
+        "on_peak": 0.0
+      },
+      {
+        "record": "108",
+        "channel": "MLII",
+        "beats": 1740,
+        "positive": 0.735632183908046,
+        "on_peak": 0.7695402298850574
+      },
+      {
+        "record": "109",
+        "channel": "MLII",
+        "beats": 2492,
+        "positive": 1.0,
+        "on_peak": 0.9963884430176565
+      },
+      {
+        "record": "111",
+        "channel": "MLII",
+        "beats": 2123,
+        "positive": 0.9943476212906265,
+        "on_peak": 0.9806877060763071
+      },
+      {
+        "record": "112",
+        "channel": "MLII",
+        "beats": 2537,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "113",
+        "channel": "MLII",
+        "beats": 1789,
+        "positive": 0.9994410285075461,
+        "on_peak": 0.9994410285075461
+      },
+      {
+        "record": "114",
+        "channel": "V5",
+        "beats": 1820,
+        "positive": 0.42142857142857143,
+        "on_peak": 0.6862637362637363
+      },
+      {
+        "record": "115",
+        "channel": "MLII",
+        "beats": 1953,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "116",
+        "channel": "MLII",
+        "beats": 2302,
+        "positive": 0.9934839270199827,
+        "on_peak": 0.9947871416159861
+      },
+      {
+        "record": "117",
+        "channel": "MLII",
+        "beats": 1534,
+        "positive": 0.7007822685788787,
+        "on_peak": 0.9876140808344198
+      },
+      {
+        "record": "118",
+        "channel": "MLII",
+        "beats": 2166,
+        "positive": 0.933056325023084,
+        "on_peak": 0.9339796860572483
+      },
+      {
+        "record": "119",
+        "channel": "MLII",
+        "beats": 1543,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "121",
+        "channel": "MLII",
+        "beats": 1861,
+        "positive": 1.0,
+        "on_peak": 0.999462654486835
+      },
+      {
+        "record": "122",
+        "channel": "MLII",
+        "beats": 2476,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "123",
+        "channel": "MLII",
+        "beats": 1515,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "124",
+        "channel": "MLII",
+        "beats": 1536,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "200",
+        "channel": "MLII",
+        "beats": 1743,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "201",
+        "channel": "MLII",
+        "beats": 1635,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "202",
+        "channel": "MLII",
+        "beats": 2061,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "203",
+        "channel": "MLII",
+        "beats": 2529,
+        "positive": 0.9707394226967181,
+        "on_peak": 0.9944642151047846
+      },
+      {
+        "record": "205",
+        "channel": "MLII",
+        "beats": 2571,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "207",
+        "channel": "MLII",
+        "beats": 1543,
+        "positive": 0.056383668178872325,
+        "on_peak": 0.9993519118600129
+      },
+      {
+        "record": "208",
+        "channel": "MLII",
+        "beats": 1586,
+        "positive": 0.9974779319041615,
+        "on_peak": 0.9968474148802018
+      },
+      {
+        "record": "209",
+        "channel": "MLII",
+        "beats": 2621,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "210",
+        "channel": "MLII",
+        "beats": 2423,
+        "positive": 0.9995872884853487,
+        "on_peak": 0.9995872884853487
+      },
+      {
+        "record": "212",
+        "channel": "MLII",
+        "beats": 2748,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "213",
+        "channel": "MLII",
+        "beats": 2641,
+        "positive": 0.9996213555471413,
+        "on_peak": 0.9996213555471413
+      },
+      {
+        "record": "214",
+        "channel": "MLII",
+        "beats": 2003,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "215",
+        "channel": "MLII",
+        "beats": 3195,
+        "positive": 0.9996870109546165,
+        "on_peak": 1.0
+      },
+      {
+        "record": "217",
+        "channel": "MLII",
+        "beats": 244,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "219",
+        "channel": "MLII",
+        "beats": 2082,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "220",
+        "channel": "MLII",
+        "beats": 1954,
+        "positive": 0.9994882292732856,
+        "on_peak": 0.9994882292732856
+      },
+      {
+        "record": "221",
+        "channel": "MLII",
+        "beats": 2031,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "222",
+        "channel": "MLII",
+        "beats": 2274,
+        "positive": 1.0,
+        "on_peak": 0.9973614775725593
+      },
+      {
+        "record": "223",
+        "channel": "MLII",
+        "beats": 2045,
+        "positive": 0.9995110024449878,
+        "on_peak": 0.9995110024449878
+      },
+      {
+        "record": "228",
+        "channel": "MLII",
+        "beats": 1688,
+        "positive": 0.9982227488151659,
+        "on_peak": 0.9982227488151659
+      },
+      {
+        "record": "230",
+        "channel": "MLII",
+        "beats": 2255,
+        "positive": 0.998669623059867,
+        "on_peak": 0.998669623059867
+      },
+      {
+        "record": "231",
+        "channel": "MLII",
+        "beats": 1568,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "232",
+        "channel": "MLII",
+        "beats": 398,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "233",
+        "channel": "MLII",
+        "beats": 2230,
+        "positive": 1.0,
+        "on_peak": 1.0
+      },
+      {
+        "record": "234",
+        "channel": "MLII",
+        "beats": 2700,
+        "positive": 1.0,
+        "on_peak": 1.0
+      }
+    ]
+  },
+  "centring": {
+    "mitdb": {
+      "beats": 75033,
+      "median_ms": 0.0,
+      "p25_ms": 0.0,
+      "p75_ms": 2.7777777777777777,
+      "records": 40,
+      "records_within_10_ms": 0.975,
+      "record_median_min_ms": -2.7777777777777777,
+      "record_median_max_ms": 13.88888888888889
+    },
+    "svdb": {
+      "beats": 162294,
+      "median_ms": 16.666666666666668,
+      "p25_ms": 2.7777777777777777,
+      "p75_ms": 22.22222222222222,
+      "records": 78,
+      "records_within_10_ms": 0.21794871794871795,
+      "record_median_min_ms": -41.666666666666664,
+      "record_median_max_ms": 66.66666666666667
+    },
+    "incartdb": {
+      "beats": 150376,
+      "median_ms": 0.0,
+      "p25_ms": -5.555555555555555,
+      "p75_ms": 2.7777777777777777,
+      "records": 73,
+      "records_within_10_ms": 0.7397260273972602,
+      "record_median_min_ms": -27.77777777777778,
+      "record_median_max_ms": 27.77777777777778
+    }
+  }
+}

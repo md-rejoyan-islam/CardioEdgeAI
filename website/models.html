@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardioEdge — Trained Models Benchmark Lab</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-pulse" viewBox="0 0 48 24" aria-hidden="true">
+      <polyline points="0,12 10,12 14,4 20,20 25,8 29,12 48,12" fill="none"/>
+    </svg>
+    <div>
+      <h1>CardioEdge<span class="accent">AI</span></h1>
+      <p class="tagline">Wearable ECG arrhythmia analysis &amp; model benchmarks</p>
+    </div>
+  </div>
+  <nav>
+    <a href="index.html#analysis">Analysis</a>
+    <a href="index.html#report">Report</a>
+    <a href="models.html">Trained Models</a>
+  </nav>
+</header>
+
+<main>
+
+<div class="tabs-bar" role="tablist" aria-label="Model Benchmark Views">
+  <button type="button" class="tab-btn active" id="tabTrainedBtn" role="tab"
+          aria-selected="true" aria-controls="trained-lab" data-tab="trained">
+    <span class="tab-icon">★</span>
+    <span>Trained Models</span>
+    <span class="tab-count" id="tabTrainedCount">0</span>
+  </button>
+  <button type="button" class="tab-btn" id="tabOptimizedBtn" role="tab"
+          aria-selected="false" aria-controls="optimized-report" data-tab="optimized">
+    <span class="tab-icon">⚡</span>
+    <span>Optimized Models (ESP32-S3)</span>
+    <span class="tab-count" id="tabOptCount">0</span>
+  </button>
+  <button type="button" class="tab-btn" id="tabCompareBtn" role="tab"
+          aria-selected="false" aria-controls="compare-report" data-tab="compare">
+    <span class="tab-icon">⇄</span>
+    <span>Comparison (Trained vs Optimized)</span>
+    <span class="tab-count" id="tabCompareCount">0</span>
+  </button>
+</div>
+
+<section id="trained-lab" class="panel tab-panel" role="tabpanel" aria-labelledby="tabTrainedBtn">
+  <div class="panel-head">
+    <h2><span class="step">★</span> Trained Models &amp; Hardware Benchmarks
+        <span class="muted small">— real results from <code>models/trained_models/</code></span></h2>
+    <div class="actions">
+      <button type="button" id="exportCsvBtn" class="btn small ghost">Export CSV</button>
+    </div>
+  </div>
+
+  <div class="lab-controls">
+    <label>Run variant
+      <select id="runFilter">
+        <option value="all">All runs</option>
+      </select>
+    </label>
+    <label>Test set
+      <select id="testSetSelect">
+        <option value="mitbih" selected>Test A · MIT-BIH DS2</option>
+        <option value="common">Test B · Common (MIT+PTB+Chap)</option>
+        <option value="svdb_incart">Test C · SVDB + INCART</option>
+        <option value="cpsc_challenge">Test D · CPSC + Challenge 2017</option>
+      </select>
+    </label>
+    <label>Optimization stage
+      <select id="stageSelect">
+        <option value="after" selected>After optimization (INT8 / C-port)</option>
+        <option value="before">Before optimization (float32 / float64)</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="emptyDataNotice" class="empty-notice" hidden>
+    <strong>No trained model data found in <code>models/trained_models/</code>.</strong>
+    <span>No model JSON files are available yet. Download your Colab results and run
+      <code>./tools/colab_takeback.sh</code> (or <code>python3 models/optimize.py</code>) to display model benchmarks here.</span>
+  </div>
+
+  <div id="labSummary" class="lab-summary"></div>
+
+  <div class="lab-grid wide-lab">
+    <div class="card">
+      <h4>Macro-F1 comparison</h4>
+      <canvas id="modelChart" height="360"></canvas>
+      <p class="muted small">Measured Macro-F1 scores from <code>models/trained_models/</code>.</p>
+    </div>
+
+    <div class="card wide">
+      <h4>All trained architectures <span class="muted small" id="labSubtitle"></span></h4>
+      <div class="table-wrap">
+        <table id="modelTable">
+          <thead>
+            <tr>
+              <th>Model</th><th>Run</th><th>Accuracy</th><th>Macro-F1</th>
+              <th>N-F1</th><th>S-F1</th><th>V-F1</th>
+              <th>Latency</th><th>Size</th><th>Arena / RAM</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody><!-- filled by models-page.js --></tbody>
+        </table>
+      </div>
+      <p class="muted small">Click any row to inspect Before vs After optimization, Per-Class Precision/Recall, Training Epochs/Augmentation, Operators, and saved files inside <code>models/trained_models/</code>.</p>
+    </div>
+  </div>
+
+  <div class="card detail-card" id="modelDetail" hidden>
+    <h4 id="modelDetailName">—</h4>
+    <p id="modelDetailText" class="interpretation"></p>
+    <div id="modelDetailMeta" class="detail-meta"></div>
+  </div>
+</section>
+
+<!-- ══════════════════ ESP32-S3 OPTIMIZATION REPORT (models/optimized_models/) ══════════════════ -->
+<section id="optimized-report" class="panel tab-panel" role="tabpanel" aria-labelledby="tabOptimizedBtn" hidden>
+  <div class="panel-head">
+    <h2><span class="step">⚡</span> ESP32-S3 Optimization Report
+        <span class="muted small">— Full-INT8 &amp; C-port outputs saved in <code>models/optimized_models/</code></span></h2>
+    <div class="actions">
+      <button type="button" id="exportOptCsvBtn" class="btn small ghost">Export CSV</button>
+    </div>
+  </div>
+
+  <div class="lab-controls">
+    <label>Run variant
+      <select id="optRunFilter">
+        <option value="all">All runs</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="optSummary" class="lab-summary"></div>
+
+  <div class="card">
+    <h4>Before vs After Optimization (Test A · MIT-BIH DS2)</h4>
+    <div class="table-wrap">
+      <table id="optTable">
+        <thead>
+          <tr>
+            <th>Model</th><th>Run</th><th>Method</th>
+            <th>Size (Before → After)</th><th>Ratio</th>
+            <th>Acc (After)</th><th>Macro-F1 (Before → After)</th><th>Δ F1</th>
+            <th>Latency</th><th>Arena / RAM</th><th>ESP32-S3</th><th>Saved in <code>optimized_models/</code></th>
+          </tr>
+        </thead>
+        <tbody><!-- filled by models-page.js --></tbody>
+      </table>
+    </div>
+    <p class="muted small" id="optFooterNote">Ready C headers are saved in <code>models/optimized_models/headers/&lt;tag&gt;_&lt;key&gt;_model.h</code> and INT8 flatbuffers in <code>models/optimized_models/models/&lt;tag&gt;/&lt;key&gt;/int8.tflite</code>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ TRAINED vs OPTIMIZED COMPARISON ══════════════════ -->
+<section id="compare-report" class="panel tab-panel" role="tabpanel" aria-labelledby="tabCompareBtn" hidden>
+  <div class="panel-head">
+    <h2><span class="step">⇄</span> Trained vs Optimized Comparison
+        <span class="muted small">— Unoptimized (<code>float32/float64</code>) vs Optimized (<code>INT8/C-port</code>)</span></h2>
+    <div class="actions">
+      <button type="button" id="exportCmpCsvBtn" class="btn small ghost">Export CSV</button>
+    </div>
+  </div>
+
+  <div class="lab-controls">
+    <label>Run variant
+      <select id="cmpRunFilter">
+        <option value="all">All runs</option>
+      </select>
+    </label>
+    <label>Test set
+      <select id="cmpTestSetSelect">
+        <option value="mitbih" selected>Test A · MIT-BIH DS2</option>
+        <option value="common">Test B · Common (MIT+PTB+Chap)</option>
+        <option value="svdb_incart">Test C · SVDB + INCART</option>
+        <option value="cpsc_challenge">Test D · CPSC + Challenge 2017</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="cmpSummary" class="lab-summary"></div>
+
+  <div class="lab-grid wide-lab">
+    <div class="card">
+      <h4>Macro-F1 Comparison: Unoptimized vs Optimized <span class="muted small" id="cmpChartSubtitle"></span></h4>
+      <canvas id="cmpChart" height="320"></canvas>
+      <p class="muted small">Blue = Unoptimized (<code>float32 / float64</code>) · Green/Purple = Optimized (<code>INT8 / C-port</code>).</p>
+    </div>
+
+    <div class="card wide">
+      <h4>Full Side-by-Side Comparison Matrix</h4>
+      <div class="table-wrap">
+        <table id="cmpTable">
+          <thead>
+            <tr>
+              <th>Model</th><th>Run</th>
+              <th>Accuracy (Before → After)</th>
+              <th>Macro-F1 (Before → After &amp; Δ)</th>
+              <th>N-F1</th><th>S-F1</th><th>V-F1</th>
+              <th>Latency (Before → After)</th>
+              <th>Size &amp; Ratio</th>
+              <th>Arena / RAM</th>
+              <th>ESP32-S3</th>
+            </tr>
+          </thead>
+          <tbody><!-- filled by models-page.js --></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card wide">
+      <h4>Cross-Dataset Quantization Retention (All 4 Test Sets)</h4>
+      <div class="table-wrap">
+        <table id="cmpCrossTable">
+          <thead>
+            <tr>
+              <th>Test Set</th><th>Models Compared</th>
+              <th>Avg Accuracy (Before → After)</th>
+              <th>Avg Macro-F1 (Before → After)</th>
+              <th>Mean Δ F1</th>
+              <th>Best Optimized Model</th>
+            </tr>
+          </thead>
+          <tbody><!-- filled by models-page.js --></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script src="js/models-data.js"></script>
+<script src="js/models-page.js"></script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+{
+  "sample_rate": 360,
+  "sketch": "deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino",
+  "dataset": {
+    "kind": "Butterworth 4, 0.5-40 Hz, zero-phase",
+    "pass_band": {
+      "at_reference_db": 0.0,
+      "rises_db": 0.0,
+      "drops_db": 6.021,
+      "at_40_hz_db": -6.021
+    }
+  },
+  "firmware": {
+    "sections": [
+      {
+        "name": "g_notch",
+        "b": [
+          0.95125,
+          -1.221296,
+          0.95125
+        ],
+        "a": [
+          1.0,
+          -1.221296,
+          0.9025
+        ]
+      },
+      {
+        "name": "g_lp",
+        "b": [
+          0.080424,
+          0.160847,
+          0.080424
+        ],
+        "a": [
+          1.0,
+          -1.05333,
+          0.375025
+        ]
+      },
+      {
+        "name": "g_hp",
+        "b": [
+          0.993848,
+          -1.987697,
+          0.993848
+        ],
+        "a": [
+          1.0,
+          -1.987659,
+          0.987735
+        ]
+      }
+    ],
+    "pass_band": {
+      "at_reference_db": -0.001,
+      "rises_db": 0.001,
+      "drops_db": 3.303,
+      "at_40_hz_db": -3.305
+    }
+  },
+  "max_difference_db": {
+    "pass_band": 3.125,
+    "at_hz": 0.5
+  },
+  "table": {
+    "0.5": {
+      "dataset_db": -6.02,
+      "firmware_db": -2.9,
+      "band_pass_db": -2.9
+    },
+    "1.0": {
+      "dataset_db": -0.03,
+      "firmware_db": -0.23,
+      "band_pass_db": -0.23
+    },
+    "5.0": {
+      "dataset_db": 0.0,
+      "firmware_db": -0.0,
+      "band_pass_db": 0.0
+    },
+    "10.0": {
+      "dataset_db": -0.0,
+      "firmware_db": -0.02,
+      "band_pass_db": -0.01
+    },
+    "20.0": {
+      "dataset_db": -0.02,
+      "firmware_db": -0.25,
+      "band_pass_db": -0.23
+    },
+    "30.0": {
+      "dataset_db": -0.66,
+      "firmware_db": -1.17,
+      "band_pass_db": -1.12
+    },
+    "35.0": {
+      "dataset_db": -2.33,
+      "firmware_db": -2.06,
+      "band_pass_db": -1.94
+    },
+    "40.0": {
+      "dataset_db": -6.02,
+      "firmware_db": -3.31,
+      "band_pass_db": -3.01
+    },
+    "45.0": {
+      "dataset_db": -11.77,
+      "firmware_db": -5.45,
+      "band_pass_db": -4.28
+    },
+    "50.0": {
+      "dataset_db": -18.63,
+      "firmware_db": -39.02,
+      "band_pass_db": -5.68
+    },
+    "60.0": {
+      "dataset_db": -32.77,
+      "firmware_db": -9.06,
+      "band_pass_db": -8.65
+    },
+    "100.0": {
+      "dataset_db": -83.18,
+      "firmware_db": -20.66,
+      "band_pass_db": -20.64
+    },
+    "150.0": {
+      "dataset_db": -162.57,
+      "firmware_db": -40.44,
+      "band_pass_db": -40.44
+    }
+  },
+  "band_pass_without_notch": {
+    "pass_band": {
+      "at_reference_db": 0.0,
+      "rises_db": 0.001,
+      "drops_db": 3.009,
+      "at_40_hz_db": -3.01
+    }
+  }
+}

@@ -24,11 +24,12 @@ import tensorflow as tf
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
-from src.config import MODELS_DIR, SAMPLING_RATE_HZ, SEED  # noqa: E402
+from src.config import (MODELS_DIR, MITDB_VAL_RECORDS,  # noqa: E402
+                        SAMPLING_RATE_HZ, SEED)
 from src.evaluation.evaluate import evaluate, load_processed_dataset  # noqa: E402
 
 # Records held out of training for early stopping (patient-separated).
-VAL_RECORDS = ("215", "220", "223", "230")
+VAL_RECORDS = MITDB_VAL_RECORDS
 EPOCHS = 25
 PATIENCE = 8
 BATCH = 256

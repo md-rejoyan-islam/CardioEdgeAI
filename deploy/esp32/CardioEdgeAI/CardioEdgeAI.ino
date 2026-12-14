@@ -3,7 +3,7 @@
  * (TensorFlow Lite Micro, full-integer INT8 model from Phase 5)
  *
  * Pipeline on device (mirrors training exactly):
- *   ADC @ 360 Hz -> 0.5-40 Hz biquad bandpass -> z-score over 10 s rolling
+ *   ADC @ 360 Hz -> 0.5-40 Hz biquad bandpass -> 50 Hz notch -> z-score over 10 s rolling
  *   buffer -> derivative R-peak detector (adaptive threshold + refractory)
  *   -> on each new R peak: classify the PREVIOUS beat (its window is
  *   complete and post-RR is now known) -> class N/S/V on Serial.
@@ -40,6 +40,7 @@ constexpr int   kTensorArenaSize = 48 * 1024;
 constexpr float kRrMean = 0.8f, kRrStd = 0.3f;
 
 // ---------- TFLite Micro ----------
+const tflite::Model*      model       = nullptr;   // from model.h, set in setup()
 tflite::AllOpsResolver    resolver;
 tflite::MicroInterpreter* interpreter = nullptr;
 TfLiteTensor*             sig_input  = nullptr;
@@ -62,8 +63,19 @@ constexpr unsigned long kRefractoryMs = 250;
 
 // Band-pass state (biquads @ 360 Hz: 0.5 Hz HP + 40 Hz LP, Q ~ 0.707)
 struct Biquad { float b0, b1, b2, a1, a2, x1, x2, y1, y2; };
-Biquad g_hp = { 0.95871f, -1.91741f, 0.95871f, -1.95720f, 0.87737f, 0, 0, 0, 0 };
-Biquad g_lp = { 0.00554f, 0.01109f, 0.00554f, 1.77812f, 0.80036f, 0, 0, 0, 0 };
+// scipy.signal.butter(2, 0.5/40, fs=360) — a1/a2 stored for the
+// "y = b*x - a1*y1 - a2*y2" convention of runBiquad. The previous values
+// were internally inconsistent: the HP pair was unstable (pole 1.26) and
+// the LP pair was a ~9 Hz design with a1's sign flipped.
+Biquad g_hp = { 0.993848f, -1.987697f, 0.993848f, -1.987659f, 0.987735f, 0, 0, 0, 0 };
+Biquad g_lp = { 0.080424f, 0.160847f, 0.080424f, -1.053330f, 0.375025f, 0, 0, 0, 0 };
+// Mains: a notch at 50 Hz (the grid of Bangladesh; for a 60 Hz grid see
+// src/evaluation/frequency_response.py). The dataset removed 50 Hz by its
+// filter (-18.6 dB); the band-pass above keeps most of it (-5.7 dB), and the
+// networks have never seen a beat with it. Zeros on the unit circle at
+// 50 Hz, poles at r = 0.95: -3 dB from 47 to 53 Hz, so the grid may drift;
+// 0.3 dB at 40 Hz. Measured with the rest of the chain: -39 dB at 50 Hz.
+Biquad g_notch = { 0.951250f, -1.221296f, 0.951250f, -1.221296f, 0.902500f, 0, 0, 0, 0 };
 
 float runBiquad(Biquad& f, float x) {
   float y = f.b0 * x + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2;
@@ -148,7 +160,7 @@ void loop() {
   g_lastSampleMs = now;
 
   float raw = analogReadMilliVolts(kAdcPin) * 0.001f;
-  float filtered = runBiquad(g_lp, runBiquad(g_hp, raw));
+  float filtered = runBiquad(g_notch, runBiquad(g_lp, runBiquad(g_hp, raw)));
 
   if (g_hist_len < kZscoreLen) {
     g_hist[g_hist_len++] = filtered;

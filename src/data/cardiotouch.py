@@ -155,10 +155,26 @@ def classify_recording(path: Path, fs_override: float | None = None,
     RR = rr_feature_matrix(np.asarray(r_peaks, dtype=np.int64),
                            np.array(["ct"] * len(r_peaks)))
 
-    blob = (MODELS_DIR / "phase5_cnn_int8.tflite").read_bytes()
+    model_candidates = [
+        MODELS_DIR / "optimized_models" / "models" / "deploy" / "6" / "int8.tflite",
+        MODELS_DIR / "optimized_models" / "models" / "plain" / "6" / "int8.tflite",
+        MODELS_DIR / "trained_models" / "deploy" / "6" / "int8.tflite",
+        MODELS_DIR / "trained_models" / "6" / "int8.tflite",
+        MODELS_DIR / "phase5_cnn_int8.tflite",
+    ]
+    model_path = next((p for p in model_candidates if p.is_file()), None)
+    if model_path is None:
+        model_path = next((MODELS_DIR / "trained_models").rglob("int8.tflite"), None)
+    if model_path is None:
+        raise FileNotFoundError(
+            "No INT8 TFLite model found in models/optimized_models/ or models/trained_models/."
+        )
+    blob = model_path.read_bytes()
     interpreter = tf.lite.Interpreter(model_content=blob)
     interpreter.allocate_tensors()
-    sig_in, rr_in = interpreter.get_input_details()[:2]
+    dets = interpreter.get_input_details()
+    sig_in = max(dets, key=lambda d: int(np.prod(d["shape"])))
+    rr_in = next(d for d in dets if d["index"] != sig_in["index"])
     out = interpreter.get_output_details()[0]
 
     def q(details, value):

@@ -1,0 +1,1257 @@
+"""Real-time / upload ECG file parser and multi-model INT8 inference engine.
+
+Parses uploaded ECG recordings (.dat+.hea WFDB, .csv, .txt, .mat, .edf, .wav, .zip),
+preprocesses them with the exact training pipeline (resample -> 360 Hz, 0.5-40 Hz
+bandpass, Pan-Tompkins R-peak detection, per-record z-score, 360-sample windows,
+4 normalized RR features), and runs every available trained TFLite model from
+models/optimized_models/ and models/trained_models/.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import struct
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+
+import numpy as np
+import scipy.io as sio
+import scipy.signal as sps
+import wfdb
+
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from src.config import SAMPLING_RATE_HZ  # noqa: E402
+from src.data import common  # noqa: E402
+from src.data.cardiotouch import ScpNotDecodedError, read_scp_info  # noqa: E402
+from src.data.preprocess import bandpass, detect_r_peaks  # noqa: E402
+from src.models.cnn import RR_MEAN_S, RR_STD_S, rr_feature_matrix  # noqa: E402
+
+CLASSES_3 = ("N", "S", "V")
+CLASSES_5 = ("N", "S", "V", "F", "Q")
+CLASSES_7 = ("N", "L", "R", "S", "V", "F", "Q")
+CLASSES = CLASSES_3
+RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "BRADY", "TACHY", "OTHER")
+PREVIEW_FS = 200
+PREVIEW_MAX_SEC = 30
+RR_HIGH_S = 2.0
+RR_PAUSE_MS = 2000.0
+
+BEAT_LABELS = {
+    "N": "Normal Sinus (N)",
+    "L": "LBBB (L)",
+    "R": "RBBB (R)",
+    "S": "PAC / Supraventricular (S)",
+    "V": "PVC / Ventricular (V)",
+    "F": "Fusion Beat (F)",
+    "Q": "Paced / Unknown (Q)",
+}
+
+RHYTHM_LABELS = {
+    "SR":    "Sinus Rhythm",
+    "AFIB":  "Atrial Fibrillation (AFib)",
+    "AFL":   "Atrial Flutter",
+    "BRADY": "Sinus Bradycardia",
+    "TACHY": "Sinus Tachycardia",
+    "OTHER": "SVT / Other Rhythm",
+}
+
+CATEGORIES = [
+    {"id": "nsr",              "name": "Normal Sinus Rhythm",        "level": "Beat",    "layer": "Beat Model"},
+    {"id": "lbbb",             "name": "LBBB (Left Bundle Block)",   "level": "Beat",    "layer": "Beat Model"},
+    {"id": "rbbb",             "name": "RBBB (Right Bundle Block)",  "level": "Beat",    "layer": "Beat Model"},
+    {"id": "pac",              "name": "PAC / Supraventricular",     "level": "Beat",    "layer": "Beat Model"},
+    {"id": "pvc",              "name": "PVC / Ventricular",          "level": "Beat",    "layer": "Beat Model"},
+    {"id": "fusion",           "name": "Fusion Beat (F)",            "level": "Beat",    "layer": "Beat Model"},
+    {"id": "paced",            "name": "Paced / Unknown (Q)",        "level": "Beat",    "layer": "Beat Model"},
+    {"id": "afib",             "name": "Atrial Fibrillation",        "level": "Rhythm",  "layer": "Rhythm Layer"},
+    {"id": "afl",              "name": "Atrial Flutter",             "level": "Rhythm",  "layer": "Rhythm Layer"},
+    {"id": "brady",            "name": "Sinus Bradycardia",          "level": "Rate",    "layer": "Rhythm Layer"},
+    {"id": "tachy",            "name": "Sinus Tachycardia",          "level": "Rate",    "layer": "Rhythm Layer"},
+    {"id": "svt_other",        "name": "SVT / Other Rhythm",         "level": "Rhythm",  "layer": "Rhythm Layer"},
+    {"id": "vt",               "name": "Ventricular Tachycardia (VT)", "level": "Pattern", "layer": "Pattern Rule"},
+    {"id": "bigeminy_couplet", "name": "Ventricular Bigeminy / Couplet", "level": "Pattern", "layer": "Pattern Rule"},
+    {"id": "sinus_pause",      "name": "Sinus Pause / Arrest",       "level": "Pattern", "layer": "Pattern Rule"},
+    {"id": "bbb",              "name": "Wide QRS / Conduction Delay", "level": "Conduction", "layer": "QRS Rule"},
+]
+
+MODEL_NAMES = {
+    "5": "1D-CNN (Morphology-Only)",
+    "6": "Two-Branch 1D-CNN + RR",
+    "7": "Depthwise-Separable CNN + RR",
+    "8": "Tiny ResNet-1D + RR",
+    "9": "1D-CNN + Unrolled GRU",
+    "10": "Tiny Transformer (5-Beat)",
+    "10kd": "Distilled Student (CNN + RR)",
+}
+
+
+def _read_text_signal(path: Path, fs_override: float | None = None) -> tuple[np.ndarray, float]:
+    """Read 1-column (mV) or >=2-column (time_s/index, mV) CSV/TXT exports."""
+    rows_2: list[tuple[float, float]] = []
+    rows_1: list[float] = []
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            parts = [p.strip() for p in re.split(r"[,;\t ]+", s) if p.strip()]
+            nums: list[float] = []
+            for p in parts[:3]:
+                try:
+                    nums.append(float(p))
+                except ValueError:
+                    break
+            if len(nums) >= 2 and len(nums) == min(len(parts), 3):
+                rows_2.append((nums[0], nums[1]))
+            elif len(nums) == 1 and len(parts) == 1:
+                rows_1.append(nums[0])
+
+    if len(rows_2) >= 20:
+        arr = np.asarray(rows_2, dtype=np.float64)
+        col0, col1 = arr[:, 0], arr[:, 1]
+        diffs = np.diff(col0)
+        med = float(np.median(diffs)) if len(diffs) else 0.0
+        if fs_override:
+            return col1, float(fs_override)
+        # Heuristic: monotonic seconds yield 10..5000 Hz; integer sample indices give dt >= 1
+        if med > 0 and 10.0 <= (1.0 / med) <= 5000.0 and not np.allclose(diffs, 1.0):
+            return col1, float(1.0 / med)
+        return col1, float(SAMPLING_RATE_HZ)
+
+    if len(rows_1) >= 20:
+        return np.asarray(rows_1, dtype=np.float64), float(fs_override or SAMPLING_RATE_HZ)
+
+    raise ValueError(f"Could not parse numeric ECG samples from {path.name}")
+
+
+def _read_edf(path: Path) -> tuple[np.ndarray, float, str]:
+    """Minimal standard-library EDF/EDF+ reader returning (signal_mv, fs, channel_label)."""
+    with open(path, "rb") as fh:
+        hdr = fh.read(256)
+        if len(hdr) < 256:
+            raise ValueError(f"{path.name}: truncated EDF header")
+        num_records = int(hdr[236:244].decode("ascii", "replace").strip() or "-1")
+        rec_dur = float(hdr[244:252].decode("ascii", "replace").strip() or "1")
+        ns = int(hdr[252:256].decode("ascii", "replace").strip() or "0")
+        if ns <= 0 or rec_dur <= 0:
+            raise ValueError(f"{path.name}: invalid EDF signal count/duration")
+        sh = fh.read(ns * 256)
+        if len(sh) < ns * 256:
+            raise ValueError(f"{path.name}: truncated EDF signal header")
+
+        def field(offset: int, width: int) -> list[str]:
+            base = offset * ns
+            return [sh[base + i * width: base + (i + 1) * width].decode("ascii", "replace").strip()
+                    for i in range(ns)]
+
+        labels = field(0, 16)
+        # offsets in signal header table: label(16), transducer(80), phys_dim(8),
+        # phys_min(8), phys_max(8), dig_min(8), dig_max(8), prefilter(80), n_samp(8), reserved(32)
+        phys_dims = field(16 + 80, 8)
+        phys_min = [float(x) for x in field(16 + 80 + 8, 8)]
+        phys_max = [float(x) for x in field(16 + 80 + 16, 8)]
+        dig_min = [float(x) for x in field(16 + 80 + 24, 8)]
+        dig_max = [float(x) for x in field(16 + 80 + 32, 8)]
+        n_samp = [int(x) for x in field(16 + 80 + 40 + 80, 8)]
+
+        ch = 0
+        for idx, lbl in enumerate(labels):
+            up = lbl.upper()
+            if any(k in up for k in ("MLII", "ECG", "II", "V5", "LEAD")):
+                ch = idx
+                break
+
+        raw_bytes = fh.read()
+
+    rec_samples = sum(n_samp)
+    if rec_samples <= 0:
+        raise ValueError(f"{path.name}: zero samples per EDF record")
+    avail_records = len(raw_bytes) // (rec_samples * 2)
+    if num_records > 0:
+        avail_records = min(avail_records, num_records)
+    if avail_records <= 0:
+        raise ValueError(f"{path.name}: no data records found")
+
+    all_i16 = np.frombuffer(raw_bytes[: avail_records * rec_samples * 2], dtype="<i2")
+    blocks = all_i16.reshape(avail_records, rec_samples)
+    off = sum(n_samp[:ch])
+    sig_dig = blocks[:, off: off + n_samp[ch]].reshape(-1).astype(np.float64)
+    scale = (phys_max[ch] - phys_min[ch]) / ((dig_max[ch] - dig_min[ch]) or 1.0)
+    sig = (sig_dig - dig_min[ch]) * scale + phys_min[ch]
+    if phys_dims[ch].lower() in ("uv", "µv"):
+        sig = sig / 1000.0
+    fs = n_samp[ch] / rec_dur
+    return sig, float(fs), labels[ch]
+
+
+def _read_mat(path: Path, fs_override: float | None = None) -> tuple[np.ndarray, float]:
+    """Load 1D/2D ECG signal from a MATLAB .mat file (CPSC 2018 / MIT-BIH style)."""
+    mat = sio.loadmat(str(path), squeeze_me=True, struct_as_record=False)
+    fs = float(fs_override) if fs_override else None
+    for k in ("fs", "Fs", "FS", "sampling_rate", "sample_rate"):
+        if k in mat and np.isscalar(mat[k]):
+            fs = float(mat[k])
+            break
+
+    sig_arr = None
+    if "ECG" in mat and hasattr(mat["ECG"], "data"):
+        sig_arr = np.asarray(mat["ECG"].data, dtype=np.float64)
+        if fs is None:
+            fs = 500.0  # CPSC 2018 standard rate
+    else:
+        candidates = []
+        for k, v in mat.items():
+            if k.startswith("__"):
+                continue
+            if isinstance(v, np.ndarray) and np.issubdtype(v.dtype, np.number) and v.size >= 100:
+                candidates.append((v.size, k, v))
+        if not candidates:
+            raise ValueError(f"{path.name}: no numeric ECG array found inside .mat")
+        candidates.sort(reverse=True)
+        _, name, best = candidates[0]
+        sig_arr = np.asarray(best, dtype=np.float64)
+        if fs is None:
+            # 12-lead CPSC / Chapman .mat recordings default to 500 Hz; MIT-BIH val to 360 Hz
+            fs = 500.0 if (sig_arr.ndim == 2 and min(sig_arr.shape) == 12) else float(SAMPLING_RATE_HZ)
+
+    if sig_arr.ndim == 2:
+        # Shape (channels, samples) or (samples, channels); lead II is index 1 in 12-lead
+        if sig_arr.shape[0] <= 16 and sig_arr.shape[1] > sig_arr.shape[0]:
+            ch = 1 if sig_arr.shape[0] >= 12 else 0
+            sig = sig_arr[ch, :]
+        else:
+            ch = 1 if sig_arr.shape[1] >= 12 else 0
+            sig = sig_arr[:, ch]
+    else:
+        sig = sig_arr.reshape(-1)
+    return sig.astype(np.float64), float(fs)
+
+
+def _read_wfdb(hea_path: Path) -> tuple[np.ndarray, float, str]:
+    rec = wfdb.rdrecord(str(hea_path.with_suffix("")))
+    names = list(rec.sig_name or [])
+    ch = 0
+    for cand in ("MLII", "II", "ML2", "ECG", "V5"):
+        if cand in names:
+            ch = common.find_lead(names, cand)
+            break
+    sig = rec.p_signal[:, ch].astype(np.float64)
+    lead_name = names[ch] if names else f"ch{ch}"
+    return sig, float(rec.fs), lead_name
+
+
+def _extract_safe_zip(zip_path: Path, dst_dir: Path) -> None:
+    with zipfile.ZipFile(zip_path) as zf:
+        for member in zf.infolist():
+            if member.is_dir():
+                continue
+            target = (dst_dir / Path(member.filename).name).resolve()
+            if not str(target).startswith(str(dst_dir.resolve())):
+                continue
+            target.write_bytes(zf.read(member.filename))
+
+
+def load_uploaded_ecg(
+    files: list[tuple[str, bytes]], fs_override: float | None = None
+) -> dict:
+    """Save uploaded file(s) safely to a temp dir and decode the ECG signal."""
+    if not files:
+        raise ValueError("No files uploaded.")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        saved: list[Path] = []
+        for raw_name, blob in files:
+            clean_name = Path(raw_name).name
+            if not clean_name:
+                continue
+            p = tmp_dir / clean_name
+            p.write_bytes(blob)
+            saved.append(p)
+
+        for p in list(saved):
+            if p.suffix.lower() == ".zip":
+                _extract_safe_zip(p, tmp_dir)
+
+        all_files = sorted(tmp_dir.iterdir(), key=lambda x: x.name)
+        hea_files = [p for p in all_files if p.suffix.lower() == ".hea"]
+        dat_files = [p for p in all_files if p.suffix.lower() == ".dat"]
+
+        for hea in hea_files:
+            if (
+                hea.with_suffix(".dat").exists()
+                or hea.with_suffix(".mat").exists()
+                or any(d.stem == hea.stem for d in dat_files)
+            ):
+                sig, fs, lead = _read_wfdb(hea)
+                return {"signal": sig, "fs": fs, "label": hea.name, "format": f"WFDB ({lead})"}
+
+        if dat_files and not hea_files:
+            raise ValueError(
+                f"WFDB file '{dat_files[0].name}' needs its matching '.hea' header file. "
+                "Select both .dat and .hea together (or upload a .zip containing both)."
+            )
+
+        for p in all_files:
+            suf = p.suffix.lower()
+            if suf in (".scp", ".ecg") or p.read_bytes()[:6] == b"SCPECG":
+                info = read_scp_info(p)
+                raise ScpNotDecodedError(
+                    f"{p.name} is an SCP-ECG file ({info['sections']} sections) — export CSV or WFDB."
+                )
+            if suf == ".edf":
+                sig, fs, ch = _read_edf(p)
+                return {"signal": sig, "fs": fs, "label": p.name, "format": f"EDF ({ch})"}
+            if suf == ".mat":
+                sig, fs = _read_mat(p, fs_override)
+                return {"signal": sig, "fs": fs, "label": p.name, "format": "MATLAB .mat"}
+            if suf == ".wav":
+                from scipy.io import wavfile
+                fs_w, data = wavfile.read(p)
+                arr = data.astype(np.float64)
+                if arr.ndim > 1:
+                    arr = arr[:, 0]
+                peak = np.abs(arr).max() or 1.0
+                return {"signal": arr / peak * 2.0, "fs": float(fs_override or fs_w),
+                        "label": p.name, "format": "WAV audio"}
+            if suf in (".csv", ".txt"):
+                sig, fs = _read_text_signal(p, fs_override)
+                return {"signal": sig, "fs": fs, "label": p.name, "format": suf.upper().lstrip(".")}
+
+        raise ValueError(
+            "Unsupported file set. Upload .dat + .hea, .csv, .mat, .edf, .txt, .wav, or .zip."
+        )
+
+
+def _resolve_model_classes(n_out: int, explicit=None, task: str = "beat") -> tuple[str, ...]:
+    """Resolve output class tuple dynamically for 3/5/7-class beat models or 6-class rhythm models."""
+    if isinstance(explicit, (list, tuple)) and len(explicit) == n_out:
+        return tuple(str(x) for x in explicit)
+    if task == "rhythm":
+        if n_out == len(RHYTHM_CLASSES):
+            return RHYTHM_CLASSES
+        return tuple(f"R{i}" for i in range(n_out))
+    if n_out == 7:
+        return CLASSES_7
+    if n_out == 5:
+        return CLASSES_5
+    if n_out == 3:
+        return CLASSES_3
+    return tuple(f"C{i}" for i in range(n_out))
+
+
+def _scan_tflite_models(stage: str = "after", want_task: str = "beat") -> list[dict]:
+    """Discover trained TFLite models for `beat` (3/5/7 classes) or `rhythm` (6 classes)."""
+    found: dict[tuple[str, str], dict] = {}
+    search_roots = [REPO / "models" / "trained_models"]
+    if want_task == "rhythm":
+        search_roots.append(REPO / "models" / "rhythm_models")
+    opt_dir = REPO / "models" / "optimized_models" / "models"
+
+    for root in search_roots:
+        if not root.is_dir():
+            continue
+        for jpath in sorted(root.rglob("*.json")):
+            try:
+                meta = json.loads(jpath.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if not isinstance(meta, dict):
+                continue
+            stem = jpath.stem
+            task = str(meta.get("task") or "").lower()
+            is_rhythm = (
+                task == "rhythm"
+                or root.name == "rhythm_models"
+                or stem.startswith("rhythm")
+                or meta.get("classes") == list(RHYTHM_CLASSES)
+            )
+            if (want_task == "rhythm") != is_rhythm:
+                continue
+
+            tag = "plain"
+            key = stem
+            for cand in ("beat7_aug", "beat7_deploy", "beat7", "deploynoaug", "deploy", "aug"):
+                if stem.endswith(f"_{cand}"):
+                    key = stem[: -len(cand) - 1]
+                    tag = cand
+                    break
+            if want_task == "beat" and key not in MODEL_NAMES:
+                continue
+            # the folder tools/optimize_models.py keeps the INT8 copy of this run in
+            opt_tag = ("rhythm" if tag == "plain" else f"rhythm_{tag}") if is_rhythm else tag
+
+            mdir = jpath.parent
+            opt_int8 = opt_dir / opt_tag / key / "int8.tflite"
+            loc_int8 = mdir / "int8.tflite"
+            loc_f32 = mdir / "float32.tflite"
+            int8_path = opt_int8 if opt_int8.is_file() else (loc_int8 if loc_int8.is_file() else None)
+            f32_path = loc_f32 if loc_f32.is_file() else None
+
+            tflite_path = (f32_path or int8_path) if stage == "before" else (int8_path or f32_path)
+            if not tflite_path or not tflite_path.is_file():
+                continue
+
+            stage_key = "before" if stage == "before" else "after"
+            mit_metrics = ((meta.get(stage_key) or meta.get("after") or {}).get("accuracy") or {}).get("mitbih") or {}
+            found[(key, tag)] = {
+                "uid": f"{key}__{tag}",
+                "key": key,
+                "tag": tag,
+                "task": "rhythm" if is_rhythm else "beat",
+                "name": meta.get("name") or MODEL_NAMES.get(key, f"Model {key}"),
+                "classes": meta.get("classes"),
+                "path": tflite_path,
+                "int8_path": int8_path,
+                "float32_path": f32_path,
+                "quantized": tflite_path.name == "int8.tflite",
+                "mitbih_f1": float(mit_metrics.get("macro_f1") or 0.0),
+                "sequence": bool(meta.get("sequence", False)),
+            }
+
+    deployed_src = ""
+    hdr = REPO / "deploy" / "esp32" / "CardioEdgeAI" / "model.h"
+    if hdr.is_file():
+        for line in hdr.read_text(encoding="utf-8", errors="replace").splitlines()[:6]:
+            if line.startswith("// source:"):
+                deployed_src = line.split(":", 1)[1].strip()
+                break
+
+    items = list(found.values())
+    for it in items:
+        k, t = it["key"], it["tag"]
+        it["is_deployed"] = bool(deployed_src) and (
+            f"optimized_models/models/{t}/{k}/" in deployed_src
+            or (t == "plain" and f"trained_models/{k}/" in deployed_src)
+            or (t != "plain" and f"/{t}/{k}/" in deployed_src)
+        )
+    items.sort(key=lambda x: (not x["is_deployed"], x["tag"] != "plain", -x["mitbih_f1"], x["key"]))
+    return items
+
+
+def _discover_runnable_models(stage: str = "after") -> list[dict]:
+    """Find every trained Beat TFLite model (3/5/7 classes)."""
+    return _scan_tflite_models(stage=stage, want_task="beat")
+
+
+def _discover_rhythm_models(stage: str = "after") -> list[dict]:
+    """Find every trained Rhythm TFLite model (6 classes: SR/AFIB/AFL/BRADY/TACHY/OTHER)."""
+    return _scan_tflite_models(stage=stage, want_task="rhythm")
+
+
+def _quantize_for_tensor(details: dict, arr: np.ndarray) -> np.ndarray:
+    dtype = details["dtype"]
+    if dtype == np.int8:
+        scale, zp = details["quantization"]
+        scale = scale or 1.0
+        return np.clip(np.round(arr / scale) + zp, -128, 127).astype(np.int8)
+    if dtype == np.uint8:
+        scale, zp = details["quantization"]
+        scale = scale or 1.0
+        return np.clip(np.round(arr / scale) + zp, 0, 255).astype(np.uint8)
+    return arr.astype(np.float32)
+
+
+def _dequantize_output(details: dict, raw: np.ndarray) -> np.ndarray:
+    if details["dtype"] in (np.int8, np.uint8):
+        scale, zp = details["quantization"]
+        probs = (raw.astype(np.float32) - zp) * (scale or 1.0)
+    else:
+        probs = raw.astype(np.float32)
+    probs = np.nan_to_num(probs, nan=0.0, posinf=1.0, neginf=0.0)
+    probs = np.clip(probs, 0.0, None)
+    row_sums = probs.sum(axis=-1, keepdims=True)
+    bad = ~np.isfinite(row_sums[:, 0]) | (row_sums[:, 0] <= 1e-8)
+    if np.any(bad):
+        clean_raw = np.nan_to_num(raw[bad].astype(np.float32), nan=0.0, posinf=10.0, neginf=-10.0)
+        ex = np.exp(clean_raw - np.max(clean_raw, axis=-1, keepdims=True))
+        probs[bad] = ex / np.maximum(np.sum(ex, axis=-1, keepdims=True), 1e-8)
+        row_sums = probs.sum(axis=-1, keepdims=True)
+    return probs / np.maximum(row_sums, 1e-8)
+
+
+def _prepare_model_inputs(inputs: list[dict], X: np.ndarray, RR: np.ndarray) -> list[tuple[dict, np.ndarray]]:
+    """Bind every input tensor (single-beat, multi-beat beat_0..beat_4, or 4D sequence + RR)."""
+    n = len(X)
+    beat_tags = {}
+    for d in inputs:
+        m = re.search(r"beat_(\d+)", d.get("name", ""))
+        if m:
+            beat_tags[d["index"]] = int(m.group(1))
+    max_slot = max(beat_tags.values(), default=0)
+
+    bound: list[tuple[dict, np.ndarray]] = []
+    for d in inputs:
+        shp = tuple(int(s) for s in d["shape"])
+        if d["index"] in beat_tags:
+            slot = beat_tags[d["index"]]
+            idx = np.clip(np.arange(n) - (max_slot - slot), 0, n - 1)
+            arr = X[idx, :, None]
+        elif len(shp) == 4:
+            ctx = shp[1]
+            seq_idx = np.clip(np.arange(n)[:, None] - np.arange(ctx - 1, -1, -1), 0, n - 1)
+            arr = X[seq_idx, :, None]
+        elif len(shp) == 3 and shp[2] == 4:
+            ctx = shp[1]
+            seq_idx = np.clip(np.arange(n)[:, None] - np.arange(ctx - 1, -1, -1), 0, n - 1)
+            arr = RR[seq_idx]
+        elif shp[1:] == (4,):
+            arr = RR
+        else:
+            arr = X[:, :, None]
+        bound.append((d, arr))
+    return bound
+
+
+def _run_tflite_on_beats(model_info: dict, X: np.ndarray, RR: np.ndarray) -> dict:
+    """Run one TFLite model (3/5/7-class beat OR 6-class rhythm) over beats in the recording."""
+    import tensorflow as tf
+
+    interpreter = tf.lite.Interpreter(model_path=str(model_info["path"]), num_threads=2)
+    interpreter.allocate_tensors()
+    inputs = interpreter.get_input_details()
+    out_det = interpreter.get_output_details()[0]
+    bound = _prepare_model_inputs(inputs, X, RR)
+
+    task = model_info.get("task", "beat")
+    n_out = int(out_det["shape"][-1])
+    cls_tuple = _resolve_model_classes(n_out, model_info.get("classes"), task=task)
+
+    n = len(X)
+    probs = np.zeros((n, n_out), dtype=np.float32)
+    t0 = time.perf_counter()
+    for i in range(n):
+        for det, arr in bound:
+            interpreter.set_tensor(det["index"], _quantize_for_tensor(det, arr[i:i + 1]))
+        interpreter.invoke()
+        probs[i] = _dequantize_output(out_det, interpreter.get_tensor(out_det["index"]))[0]
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+
+    pred_idx = np.argmax(probs, axis=1)
+    confs = probs[np.arange(n), pred_idx]
+    raw_counts = {cls: int((pred_idx == ci).sum()) for ci, cls in enumerate(cls_tuple)}
+    all_keys = RHYTHM_CLASSES if task == "rhythm" else CLASSES_7
+    counts = {cls: int(raw_counts.get(cls, 0)) for cls in all_keys}
+    mean_probs = {cls: round(float(np.mean(probs[:, ci])) * 100.0, 2) for ci, cls in enumerate(cls_tuple)}
+    return {
+        "uid": model_info["uid"],
+        "key": model_info["key"],
+        "tag": model_info["tag"],
+        "task": task,
+        "name": model_info["name"],
+        "is_deployed": model_info["is_deployed"],
+        "quantized": model_info["quantized"],
+        "supported_classes": list(cls_tuple),
+        "per_beat": [cls_tuple[i] for i in pred_idx],
+        "beat_conf": [round(float(c), 4) for c in confs],
+        "counts": counts,
+        "mean_probs": mean_probs,
+        "mean_conf": round(float(np.mean(confs)) * 100.0, 1),
+        "total_ms": round(elapsed_ms, 2),
+        "ms_per_beat": round(elapsed_ms / max(n, 1), 3),
+    }
+
+
+def _estimate_qrs_ms(X: np.ndarray) -> float:
+    """Rough median QRS width (ms) around R-peak (sample 144 at 360 Hz)."""
+    if len(X) == 0:
+        return 90.0
+    widths = []
+    lo, hi = max(0, 144 - 36), min(X.shape[1], 144 + 36)
+    for w in X[:, lo:hi]:
+        peak = np.max(np.abs(w))
+        if peak <= 1e-6:
+            continue
+        above = np.flatnonzero(np.abs(w) >= 0.25 * peak)
+        if len(above) >= 2:
+            widths.append((above[-1] - above[0]) * (1000.0 / SAMPLING_RATE_HZ))
+    return float(np.median(widths)) if widths else 90.0
+
+
+def _detect_beat_patterns(per_beat: list[str], r_kept: np.ndarray, rr_ms: np.ndarray) -> dict:
+    """Layer 3 deterministic pattern rules on beat sequence + RR intervals.
+
+    - 3+ consecutive V beats -> Ventricular Tachycardia (VT)
+    - N-V-N-V alternating (4+ beats) OR 2 consecutive V beats -> Bigeminy / Couplet
+    - RR > 2.0 sec -> Sinus Pause / Arrest
+    - 3+ consecutive S beats -> PAC Run / SVT Trigger
+    """
+    n = len(per_beat)
+    vt_episodes = 0
+    max_v_run = 0
+    couplet_count = 0
+    svt_episodes = 0
+    max_s_run = 0
+
+    i = 0
+    while i < n:
+        lbl = per_beat[i]
+        j = i + 1
+        while j < n and per_beat[j] == lbl:
+            j += 1
+        run_len = j - i
+        if lbl == "V":
+            max_v_run = max(max_v_run, run_len)
+            if run_len >= 3:
+                vt_episodes += 1
+            elif run_len == 2:
+                couplet_count += 1
+        elif lbl == "S":
+            max_s_run = max(max_s_run, run_len)
+            if run_len >= 3:
+                svt_episodes += 1
+        i = j
+
+    # Bigeminy: alternating non-V supraventricular beat (N/L/R) and V: e.g. N-V-N-V (>= 4 beats)
+    base_n = {"N", "L", "R"}
+    bigeminy_episodes = 0
+    max_bigeminy_beats = 0
+    idx = 0
+    while idx + 3 < n:
+        if per_beat[idx] in base_n and per_beat[idx + 1] == "V":
+            end = idx + 2
+            while end + 1 < n and per_beat[end] in base_n and per_beat[end + 1] == "V":
+                end += 2
+            alt_len = end - idx
+            if alt_len >= 4:
+                bigeminy_episodes += 1
+                max_bigeminy_beats = max(max_bigeminy_beats, alt_len)
+                idx = end
+                continue
+        idx += 1
+
+    # Sinus pause / arrest: RR > 2.0 s
+    pauses = rr_ms[rr_ms > RR_PAUSE_MS] if len(rr_ms) else np.array([], dtype=np.float64)
+    pause_count = int(len(pauses))
+    max_rr_s = round(float(np.max(rr_ms)) / 1000.0, 2) if len(rr_ms) else 0.0
+
+    vt_score = min(97.0, 74.0 + vt_episodes * 8.0 + max_v_run * 3.0) if vt_episodes > 0 else (18.0 if couplet_count > 0 else 1.0)
+    big_score = min(94.0, 62.0 + bigeminy_episodes * 10.0 + couplet_count * 9.0) if (bigeminy_episodes > 0 or couplet_count > 0) else 1.0
+    pause_score = min(96.0, 72.0 + pause_count * 7.0 + max(0.0, (max_rr_s - 2.0) * 10.0)) if pause_count > 0 else 1.0
+
+    return {
+        "vt": {
+            "detected": vt_episodes > 0,
+            "episodes": vt_episodes,
+            "max_run": max_v_run,
+            "score": round(float(vt_score), 1),
+            "rule": "3+ consecutive V beats",
+            "detail": (f"{vt_episodes} episode(s), max {max_v_run} consecutive V beats"
+                       if vt_episodes > 0 else "No 3+ consecutive V run"),
+        },
+        "bigeminy_couplet": {
+            "detected": bigeminy_episodes > 0 or couplet_count > 0,
+            "bigeminy_episodes": bigeminy_episodes,
+            "max_bigeminy_beats": max_bigeminy_beats,
+            "couplet_count": couplet_count,
+            "score": round(float(big_score), 1),
+            "rule": "N-V-N-V alternating or 2 consecutive V beats",
+            "detail": (
+                ", ".join(
+                    p for p in (
+                        f"{bigeminy_episodes} bigeminy episode(s)" if bigeminy_episodes else "",
+                        f"{couplet_count} V couplet(s)" if couplet_count else "",
+                    ) if p
+                )
+                or "No bigeminy or V couplet pattern"
+            ),
+        },
+        "sinus_pause": {
+            "detected": pause_count > 0,
+            "count": pause_count,
+            "max_rr_s": max_rr_s,
+            "score": round(float(pause_score), 1),
+            "rule": "RR interval > 2.0 s",
+            "detail": (f"{pause_count} pause(s) > 2.0 s (longest RR {max_rr_s:.2f} s)"
+                       if pause_count > 0 else f"Max RR {max_rr_s:.2f} s (<= 2.0 s)"),
+        },
+        "svt_run": {
+            "detected": svt_episodes > 0,
+            "episodes": svt_episodes,
+            "max_run": max_s_run,
+            "detail": (f"{svt_episodes} atrial run(s), max {max_s_run} consecutive S beats"
+                       if svt_episodes > 0 else "No 3+ consecutive S run"),
+        },
+    }
+
+
+def _evaluate_rhythm_layer(
+    rhythm_out: dict | None,
+    rhythm_meta: dict | None,
+    counts: dict[str, int],
+    n_beats: int,
+    hr_mean: float,
+    rr_sd_ms: float,
+    rmssd_ms: float,
+    mean_conf: float,
+    patterns: dict,
+) -> dict:
+    """Layer 2: Run trained Rhythm AI model if present, else transparent RR/HR clinical screening."""
+    if rhythm_out is not None and rhythm_meta is not None:
+        probs = {r: float(rhythm_out["mean_probs"].get(r, 0.0)) for r in RHYTHM_CLASSES}
+        top_code = max(RHYTHM_CLASSES, key=lambda k: probs[k])
+        return {
+            "source": "ai_model",
+            "model_available": True,
+            "model_name": rhythm_meta["name"],
+            "model_uid": rhythm_meta["uid"],
+            "quantized": rhythm_meta["quantized"],
+            "ms_per_beat": rhythm_out["ms_per_beat"],
+            "primary_code": top_code,
+            "primary_name": RHYTHM_LABELS[top_code],
+            "scores": {r: round(probs[r], 1) for r in RHYTHM_CLASSES},
+        }
+
+    pct_n = 100.0 * (counts.get("N", 0) + counts.get("L", 0) + counts.get("R", 0)) / max(n_beats, 1)
+    pct_s = 100.0 * counts.get("S", 0) / max(n_beats, 1)
+    pct_v = 100.0 * counts.get("V", 0) / max(n_beats, 1)
+
+    afib_score = 0.0
+    if rr_sd_ms > 90 and rmssd_ms > 70 and pct_v < 25:
+        afib_score = min(96.0, 45.0 + (rr_sd_ms - 80.0) * 0.4 + (rmssd_ms - 60.0) * 0.25)
+    elif rr_sd_ms > 55:
+        afib_score = min(45.0, (rr_sd_ms - 45.0) * 0.8)
+
+    brady_score = min(97.0, 75.0 + (60.0 - hr_mean) * 1.1) if hr_mean < 60.0 else max(1.0, 20.0 - (hr_mean - 60.0) * 0.5)
+    tachy_score = min(97.0, 75.0 + (hr_mean - 100.0) * 0.9) if hr_mean > 100.0 else max(1.0, 20.0 - (100.0 - hr_mean) * 0.5)
+    afl_score = min(88.0, 35.0 + (hr_mean - 115.0) * 0.8) if (125.0 <= hr_mean <= 170.0 and rr_sd_ms < 25.0 and pct_n > 65.0) else 2.0
+
+    svt_run = patterns.get("svt_run", {})
+    svt_other_score = (
+        min(93.0, 62.0 + svt_run.get("episodes", 0) * 8.0 + (hr_mean > 100.0) * 12.0)
+        if svt_run.get("detected")
+        else min(68.0, 22.0 + pct_s * 1.4) if (hr_mean > 110.0 and pct_s >= 10.0) else 2.0
+    )
+
+    ab_max = max(afib_score, afl_score, brady_score, tachy_score, svt_other_score)
+    sr_score = max(4.0, min(98.5, pct_n * 0.98))
+    if ab_max >= 55.0:
+        sr_score = min(sr_score, max(5.0, 100.0 - ab_max * 0.8))
+    elif 60.0 <= hr_mean <= 100.0 and pct_s < 5.0 and pct_v < 5.0 and rr_sd_ms < 85.0:
+        sr_score = max(sr_score, min(98.0, mean_conf))
+
+    scores = {
+        "SR": round(sr_score, 1),
+        "AFIB": round(afib_score, 1),
+        "AFL": round(afl_score, 1),
+        "BRADY": round(brady_score, 1),
+        "TACHY": round(tachy_score, 1),
+        "OTHER": round(svt_other_score, 1),
+    }
+    top_code = max(RHYTHM_CLASSES, key=lambda k: scores[k])
+    return {
+        "source": "rr_screening",
+        "model_available": False,
+        "model_name": None,
+        "model_uid": None,
+        "quantized": None,
+        "ms_per_beat": None,
+        "primary_code": top_code,
+        "primary_name": RHYTHM_LABELS[top_code],
+        "scores": scores,
+    }
+
+
+def _score_categories(
+    counts: dict[str, int],
+    n_beats: int,
+    hr_mean: float,
+    rr_sd_ms: float,
+    rmssd_ms: float,
+    qrs_ms: float,
+    mean_conf: float,
+    supported_classes: list[str] | tuple[str, ...] = CLASSES_3,
+    patterns: dict | None = None,
+    rhythm_layer: dict | None = None,
+) -> tuple[dict, list[dict], str]:
+    """Combine all 3 layers (Beat Model, Rhythm Layer, Pattern Rules) into category scores."""
+    patterns = patterns or _detect_beat_patterns(["N"] * n_beats, np.arange(n_beats), np.array([], dtype=np.float64))
+    rhythm_layer = rhythm_layer or _evaluate_rhythm_layer(
+        None, None, counts, n_beats, hr_mean, rr_sd_ms, rmssd_ms, mean_conf, patterns
+    )
+    has_7 = set(supported_classes) >= {"L", "R", "F", "Q"}
+    has_fq = set(supported_classes) >= {"F", "Q"}
+
+    c_n = counts.get("N", 0)
+    c_l = counts.get("L", 0)
+    c_r = counts.get("R", 0)
+    c_s = counts.get("S", 0)
+    c_v = counts.get("V", 0)
+    c_f = counts.get("F", 0)
+    c_q = counts.get("Q", 0)
+
+    pct_n = 100.0 * c_n / max(n_beats, 1)
+    pct_l = 100.0 * c_l / max(n_beats, 1)
+    pct_r = 100.0 * c_r / max(n_beats, 1)
+    pct_s = 100.0 * c_s / max(n_beats, 1)
+    pct_v = 100.0 * c_v / max(n_beats, 1)
+    pct_f = 100.0 * c_f / max(n_beats, 1)
+    pct_q = 100.0 * c_q / max(n_beats, 1)
+
+    pac_score = min(96.0, pct_s * 2.2 + (22.0 if c_s >= 2 else 0.0)) if c_s > 0 else 1.5
+    pvc_score = min(96.0, pct_v * 2.2 + (24.0 if c_v >= 2 else 0.0)) if c_v > 0 else 1.5
+    lbbb_score = (min(96.0, pct_l * 2.2 + (22.0 if c_l >= 2 else 0.0)) if c_l > 0 else 1.0) if has_7 else 0.0
+    rbbb_score = (min(96.0, pct_r * 2.2 + (22.0 if c_r >= 2 else 0.0)) if c_r > 0 else 1.0) if has_7 else 0.0
+    fusion_score = (min(94.0, pct_f * 2.5 + (20.0 if c_f >= 2 else 0.0)) if c_f > 0 else 1.0) if has_fq else 0.0
+    paced_score = (min(95.0, pct_q * 2.2 + (22.0 if c_q >= 2 else 0.0)) if c_q > 0 else 1.0) if has_fq else 0.0
+
+    r_scores = rhythm_layer["scores"]
+    afib_score = r_scores["AFIB"]
+    afl_score = r_scores["AFL"]
+    brady_score = r_scores["BRADY"]
+    tachy_score = r_scores["TACHY"]
+    svt_other_score = r_scores["OTHER"]
+
+    vt_score = patterns["vt"]["score"]
+    big_score = patterns["bigeminy_couplet"]["score"]
+    pause_score = patterns["sinus_pause"]["score"]
+    bbb_score = min(93.0, 62.0 + (qrs_ms - 120.0) * 0.7) if qrs_ms >= 120.0 and pct_v < 30 else max(1.0, (qrs_ms - 95.0) * 0.4)
+
+    abnormal_max = max(
+        pac_score, pvc_score, lbbb_score, rbbb_score, fusion_score, paced_score,
+        afib_score, afl_score, brady_score, tachy_score, svt_other_score,
+        vt_score, big_score, pause_score, bbb_score,
+    )
+    nsr_base = max(pct_n, r_scores.get("SR", pct_n) if rhythm_layer["source"] == "ai_model" else pct_n)
+    nsr_score = max(3.0, min(98.5, nsr_base * 0.98))
+    if abnormal_max >= 55.0:
+        nsr_score = min(nsr_score, max(5.0, 100.0 - abnormal_max * 0.8))
+    elif 60.0 <= hr_mean <= 100.0 and pct_s < 5.0 and pct_v < 5.0 and rr_sd_ms < 85.0:
+        nsr_score = max(nsr_score, min(98.0, mean_conf))
+
+    raw_scores = {
+        "nsr": nsr_score,
+        "lbbb": lbbb_score,
+        "rbbb": rbbb_score,
+        "pac": pac_score,
+        "pvc": pvc_score,
+        "fusion": fusion_score,
+        "paced": paced_score,
+        "afib": afib_score,
+        "afl": afl_score,
+        "brady": brady_score,
+        "tachy": tachy_score,
+        "svt_other": svt_other_score,
+        "vt": vt_score,
+        "bigeminy_couplet": big_score,
+        "sinus_pause": pause_score,
+        "bbb": bbb_score,
+    }
+
+    def _status(cid: str) -> str:
+        if cid in ("lbbb", "rbbb") and not has_7:
+            return "needs_7class"
+        if cid in ("fusion", "paced") and not has_fq:
+            return "needs_7class"
+        if cid == "vt":
+            return "detected" if patterns["vt"]["detected"] else "clear"
+        if cid == "bigeminy_couplet":
+            return "detected" if patterns["bigeminy_couplet"]["detected"] else "clear"
+        if cid == "sinus_pause":
+            return "detected" if patterns["sinus_pause"]["detected"] else "clear"
+        return "detected" if raw_scores[cid] >= 45.0 else "clear"
+
+    risk_list = sorted(
+        [
+            {
+                "id": c["id"],
+                "name": c["name"],
+                "level": c["level"],
+                "layer": (
+                    "Rhythm AI" if (c["layer"] == "Rhythm Layer" and rhythm_layer["source"] == "ai_model")
+                    else ("RR Screening" if c["layer"] == "Rhythm Layer" else c["layer"])
+                ),
+                "status": _status(c["id"]),
+                "score": round(float(raw_scores[c["id"]]), 1),
+            }
+            for c in CATEGORIES
+        ],
+        key=lambda x: (-x["score"], x["status"] == "needs_7class"),
+    )
+    top = risk_list[0]
+    cat_id = top["id"]
+
+    if cat_id == "vt":
+        note = f"Pattern Rule alert — {patterns['vt']['detail']} (PVC {c_v}/{n_beats}, mean HR {hr_mean:.0f} BPM)."
+    elif cat_id == "sinus_pause":
+        note = f"Pattern Rule alert — {patterns['sinus_pause']['detail']} across {n_beats} beats."
+    elif cat_id == "bigeminy_couplet":
+        note = f"Pattern Rule alert — {patterns['bigeminy_couplet']['detail']} (PVC {c_v}/{n_beats}, mean HR {hr_mean:.0f} BPM)."
+    elif cat_id == "nsr":
+        note = (
+            f"Classified {c_n} of {n_beats} beats ({pct_n:.1f}%) as normal sinus (N) "
+            f"with regular RR intervals (mean HR {hr_mean:.0f} BPM, SDNN {rr_sd_ms:.0f} ms)."
+        )
+    elif cat_id == "pac":
+        note = (
+            f"Detected {c_s} supraventricular/PAC beats ({pct_s:.1f}%) among {n_beats} beats "
+            f"with {c_n} normal and {c_v} ventricular beats (mean HR {hr_mean:.0f} BPM)."
+        )
+    elif cat_id == "pvc":
+        note = (
+            f"Detected {c_v} ventricular/PVC beats ({pct_v:.1f}%) among {n_beats} beats "
+            f"(mean HR {hr_mean:.0f} BPM, SDNN {rr_sd_ms:.0f} ms)."
+        )
+    elif cat_id in ("lbbb", "rbbb"):
+        lbl = "LBBB" if cat_id == "lbbb" else "RBBB"
+        cnt = c_l if cat_id == "lbbb" else c_r
+        note = f"Beat Model detected {cnt} {lbl} beats ({(100.0 * cnt / max(n_beats, 1)):.1f}%) among {n_beats} beats at {hr_mean:.0f} BPM."
+    elif cat_id in ("fusion", "paced"):
+        lbl = "Fusion (F)" if cat_id == "fusion" else "Paced/Unknown (Q)"
+        cnt = c_f if cat_id == "fusion" else c_q
+        note = f"Beat Model detected {cnt} {lbl} beats ({(100.0 * cnt / max(n_beats, 1)):.1f}%) among {n_beats} beats."
+    elif cat_id == "afib":
+        note = (
+            f"High RR-interval variability detected (SDNN {rr_sd_ms:.0f} ms, RMSSD {rmssd_ms:.0f} ms) "
+            f"across {n_beats} beats — consistent with irregular rhythm / AFib."
+        )
+    elif cat_id == "brady":
+        note = (
+            f"Mean resting heart rate is {hr_mean:.0f} BPM (below 60 BPM bradycardia threshold); "
+            f"beat distribution: N {pct_n:.1f}%, S {pct_s:.1f}%, V {pct_v:.1f}%."
+        )
+    elif cat_id == "tachy":
+        note = (
+            f"Mean heart rate is {hr_mean:.0f} BPM (above 100 BPM tachycardia threshold); "
+            f"beat distribution: N {pct_n:.1f}%, S {pct_s:.1f}%, V {pct_v:.1f}%."
+        )
+    elif cat_id == "bbb":
+        note = (
+            f"Estimated QRS width is widened (~{qrs_ms:.0f} ms >= 120 ms) across {n_beats} beats "
+            f"at {hr_mean:.0f} BPM — suggestive of conduction delay / bundle branch block."
+        )
+    else:
+        note = (
+            f"Primary rhythm assessment: {top['name']} (HR {hr_mean:.0f} BPM, SDNN {rr_sd_ms:.0f} ms) "
+            f"across {n_beats} beats."
+        )
+
+    return top, risk_list, note
+
+
+def analyze_uploaded_ecg(
+    files: list[tuple[str, bytes]],
+    primary_uid: str | None = None,
+    fs_override: float | None = None,
+    stage: str = "after",
+) -> dict:
+    """Full end-to-end real ECG analysis using the trained models on disk."""
+    stage = "before" if stage == "before" else "after"
+    models = _discover_runnable_models(stage=stage)
+    if not models:
+        raise RuntimeError(
+            "No trained TFLite models found in models/trained_models/ or models/optimized_models/."
+        )
+
+    loaded = load_uploaded_ecg(files, fs_override=fs_override)
+    raw_sig = np.asarray(loaded["signal"], dtype=np.float64)
+    src_fs = float(loaded["fs"])
+    if len(raw_sig) < int(src_fs * 1.5):
+        raise ValueError("Recording is too short (< 1.5 seconds) for beat classification.")
+
+    sig_360, _ = common.to_model_rate(raw_sig, src_fs)
+    filtered = bandpass(sig_360, SAMPLING_RATE_HZ)
+    norm = common.zscore(filtered)
+    r_peaks = np.asarray(detect_r_peaks(filtered, SAMPLING_RATE_HZ), dtype=np.int64)
+    if len(r_peaks) < 2:
+        raise ValueError(
+            "Fewer than 2 R peaks detected — check ECG signal quality, units, or sampling rate."
+        )
+
+    X, r_kept, _ = common.cut_beats(norm, r_peaks)
+    if len(X) < 1:
+        raise ValueError("No complete 1.0 s beat windows inside recording bounds.")
+
+    RR = rr_feature_matrix(r_kept, np.array(["upload"] * len(r_kept)))
+
+    # Pick primary model (explicit -> deployed -> highest F1)
+    primary = None
+    if primary_uid:
+        for m in models:
+            if m["uid"] == primary_uid:
+                primary = m
+                break
+    if primary is None:
+        primary = models[0]
+
+    model_results: list[dict] = []
+    primary_out = None
+    primary_before_out = None
+    primary_after_out = None
+    for m in models:
+        after_res = (
+            _run_tflite_on_beats({**m, "path": m["int8_path"], "quantized": True}, X, RR)
+            if m.get("int8_path") else None
+        )
+        before_res = (
+            _run_tflite_on_beats({**m, "path": m["float32_path"], "quantized": False}, X, RR)
+            if m.get("float32_path") else None
+        )
+        res = after_res or before_res
+        res["before_out"] = before_res
+        res["after_out"] = after_res
+        res["model_meta"] = m
+        model_results.append(res)
+        if m["uid"] == primary["uid"]:
+            primary_out = res
+            primary_before_out = before_res
+            primary_after_out = after_res
+
+    assert primary_out is not None
+    before_out = primary_before_out
+    after_out = primary_after_out
+
+    n_beats = len(X)
+    # Build preview strip (first PREVIEW_MAX_SEC seconds at PREVIEW_FS Hz)
+    total_sec = len(norm) / SAMPLING_RATE_HZ
+    preview_sec = min(total_sec, float(PREVIEW_MAX_SEC))
+    n_360_preview = min(len(norm), int(round(preview_sec * SAMPLING_RATE_HZ)))
+    preview_samples = int(round(preview_sec * PREVIEW_FS))
+    sig_preview = sps.resample(norm[:n_360_preview], max(preview_samples, 2)).astype(np.float32)
+
+    beat_markers = []
+    for r_idx, cls, conf in zip(r_kept, primary_out["per_beat"], primary_out["beat_conf"]):
+        t_s = float(r_idx) / SAMPLING_RATE_HZ
+        if t_s <= preview_sec:
+            beat_markers.append({"t": round(t_s, 4), "cls": cls, "conf": conf})
+
+    # Real heart-rate and RR statistics over all detected R peaks
+    rr_ms = np.diff(r_peaks) * (1000.0 / SAMPLING_RATE_HZ)
+    rr_valid = rr_ms[(rr_ms >= 240.0) & (rr_ms <= 2500.0)]
+    if len(rr_valid) == 0:
+        rr_valid = rr_ms
+    rr_mean = float(np.mean(rr_valid))
+    rr_sd = float(np.std(rr_valid))
+    rmssd = float(np.sqrt(np.mean(np.diff(rr_valid) ** 2))) if len(rr_valid) >= 2 else 0.0
+    hrs = 60000.0 / np.maximum(rr_valid, 200.0)
+    hr_mean = 60000.0 / max(rr_mean, 200.0)
+    qrs_ms = _estimate_qrs_ms(X)
+
+    rhythm_models = _discover_rhythm_models(stage=stage)
+    rhythm_meta = rhythm_models[0] if rhythm_models else None
+    rhythm_out = _run_tflite_on_beats(rhythm_meta, X, RR) if rhythm_meta else None
+
+    def score_for(out_dict: dict):
+        pat = _detect_beat_patterns(out_dict["per_beat"], r_kept, rr_ms)
+        rhy = _evaluate_rhythm_layer(
+            rhythm_out, rhythm_meta, out_dict["counts"], n_beats,
+            hr_mean, rr_sd, rmssd, out_dict["mean_conf"], pat,
+        )
+        sup = out_dict.get("supported_classes") or list(CLASSES_3)
+        top, rlist, note = _score_categories(
+            out_dict["counts"], n_beats, hr_mean, rr_sd, rmssd, qrs_ms,
+            out_dict["mean_conf"], supported_classes=sup, patterns=pat, rhythm_layer=rhy,
+        )
+        return top, rlist, note, pat, rhy, sup
+
+    counts = primary_out["counts"]
+    finding, risk_list, interp_text, primary_patterns, primary_rhythm, supported_classes = score_for(primary_out)
+
+    stage_compare = {}
+    if before_out:
+        b_find, _, _, b_pat, _, b_sup = score_for(before_out)
+        stage_compare["before"] = {
+            "label": "Unoptimized (float32)",
+            "finding_name": b_find["name"],
+            "counts": before_out["counts"],
+            "supported_classes": b_sup,
+            "patterns": b_pat,
+            "mean_conf": before_out["mean_conf"],
+            "ms_per_beat": before_out["ms_per_beat"],
+            "size_kb": round(primary["float32_path"].stat().st_size / 1024.0, 1) if primary.get("float32_path") else None,
+        }
+    if after_out:
+        a_find, _, _, a_pat, _, a_sup = score_for(after_out)
+        stage_compare["after"] = {
+            "label": "Optimized (INT8)",
+            "finding_name": a_find["name"],
+            "counts": after_out["counts"],
+            "supported_classes": a_sup,
+            "patterns": a_pat,
+            "mean_conf": after_out["mean_conf"],
+            "ms_per_beat": after_out["ms_per_beat"],
+            "size_kb": round(primary["int8_path"].stat().st_size / 1024.0, 1) if primary.get("int8_path") else None,
+        }
+    if before_out and after_out and len(before_out["per_beat"]) == len(after_out["per_beat"]):
+        agree = sum(a == b for a, b in zip(before_out["per_beat"], after_out["per_beat"]))
+        stage_compare["agreement_pct"] = round(100.0 * agree / len(before_out["per_beat"]), 1)
+
+    per_model_verdicts = []
+    for mr in model_results:
+        c = mr["counts"]
+        meta_m = mr["model_meta"]
+        m_find, _, _, m_pat, _, m_sup = score_for(mr)
+        b_o = mr.get("before_out")
+        a_o = mr.get("after_out")
+        b_find = score_for(b_o)[0] if b_o else None
+        a_find = score_for(a_o)[0] if a_o else None
+        agree_pct = None
+        if b_o and a_o and len(b_o["per_beat"]) == len(a_o["per_beat"]):
+            agree_pct = round(100.0 * sum(x == y for x, y in zip(b_o["per_beat"], a_o["per_beat"])) / len(b_o["per_beat"]), 1)
+        f32_kb = round(meta_m["float32_path"].stat().st_size / 1024.0, 1) if meta_m.get("float32_path") else None
+        i8_kb = round(meta_m["int8_path"].stat().st_size / 1024.0, 1) if meta_m.get("int8_path") else None
+        summary_counts = " ".join(f"{cls}:{c.get(cls, 0)}" for cls in m_sup)
+        per_model_verdicts.append({
+            "uid": mr["uid"],
+            "key": mr["key"],
+            "tag": mr["tag"],
+            "name": mr["name"],
+            "is_deployed": bool(meta_m.get("is_deployed")),
+            "supported_classes": m_sup,
+            "finding_name": m_find["name"],
+            "counts": c,
+            "patterns": m_pat,
+            "mean_conf": mr["mean_conf"],
+            "ms_per_beat": mr["ms_per_beat"],
+            "total_ms": mr["total_ms"],
+            "before": {
+                "finding_name": b_find["name"],
+                "counts": b_o["counts"],
+                "supported_classes": b_o.get("supported_classes") or m_sup,
+                "mean_conf": b_o["mean_conf"],
+                "ms_per_beat": b_o["ms_per_beat"],
+                "size_kb": f32_kb,
+            } if b_o else None,
+            "after": {
+                "finding_name": a_find["name"],
+                "counts": a_o["counts"],
+                "supported_classes": a_o.get("supported_classes") or m_sup,
+                "mean_conf": a_o["mean_conf"],
+                "ms_per_beat": a_o["ms_per_beat"],
+                "size_kb": i8_kb,
+            } if a_o else None,
+            "agreement_pct": agree_pct,
+            "verdict": f"{m_find['name']} · {summary_counts} ({mr['mean_conf']:.1f}%)",
+        })
+
+    same_finding = sum(1 for mv in per_model_verdicts if mv["finding_name"] == finding["name"])
+    consensus = {"agree": same_finding, "total": len(per_model_verdicts), "finding": finding["name"]}
+
+    return {
+        "real_inference": True,
+        "file_label": loaded["label"],
+        "format": loaded["format"],
+        "source_fs": round(src_fs, 2),
+        "duration_s": round(total_sec, 2),
+        "preview_fs": PREVIEW_FS,
+        "preview_sec": round(preview_sec, 2),
+        "signal": [round(float(v), 4) for v in sig_preview],
+        "beats": beat_markers,
+        "n_beats": n_beats,
+        "n_r_peaks": int(len(r_peaks)),
+        "supported_beat_classes": supported_classes,
+        "primary_model": {
+            "uid": primary["uid"],
+            "key": primary["key"],
+            "tag": primary["tag"],
+            "name": primary["name"],
+            "stage": stage,
+            "quantized": primary["quantized"],
+            "is_deployed": primary["is_deployed"],
+            "ms_per_beat": primary_out["ms_per_beat"],
+            "supported_classes": supported_classes,
+        },
+        "stage_compare": stage_compare,
+        "distribution": {
+            cls: {
+                "label": BEAT_LABELS[cls],
+                "count": counts[cls],
+                "pct": round(100.0 * counts[cls] / n_beats, 1),
+                "supported": cls in supported_classes,
+            }
+            for cls in CLASSES_7
+        },
+        "layers": {
+            "beat": {
+                "model_name": primary["name"],
+                "supported_classes": supported_classes,
+                "is_7class": len(supported_classes) >= 7,
+                "classes": {
+                    cls: {
+                        "label": BEAT_LABELS[cls],
+                        "count": counts[cls],
+                        "pct": round(100.0 * counts[cls] / n_beats, 1),
+                        "supported": cls in supported_classes,
+                    }
+                    for cls in CLASSES_7
+                },
+            },
+            "rhythm": {
+                **primary_rhythm,
+                "labels": RHYTHM_LABELS,
+            },
+            "patterns": primary_patterns,
+        },
+        "stats": {
+            "hr_mean": round(hr_mean, 1),
+            "hr_min": round(float(np.min(hrs)), 1),
+            "hr_max": round(float(np.max(hrs)), 1),
+            "rr_mean_ms": round(rr_mean, 1),
+            "rr_sd_ms": round(rr_sd, 1),
+            "rmssd_ms": round(rmssd, 1),
+            "qrs_ms": round(qrs_ms, 1),
+        },
+        "finding": {
+            "id": finding["id"],
+            "name": finding["name"],
+            "level": finding["level"],
+            "layer": finding.get("layer", "Beat Model"),
+            "confidence": round(primary_out["mean_conf"], 1),
+        },
+        "risk": risk_list,
+        "interpretation": interp_text,
+        "consensus": consensus,
+        "model_verdicts": per_model_verdicts,
+    }
+
+
+REAL_SAMPLE_DEFS = [
+    ("mitdb/100", "MIT-BIH 100 · Normal Sinus (360 Hz)",
+     ("data/raw/mitdb/100.hea", "data/raw/mitdb/100.dat")),
+    ("mitdb/200", "MIT-BIH 200 · PVC / Ventricular (360 Hz)",
+     ("data/raw/mitdb/200.hea", "data/raw/mitdb/200.dat")),
+    ("mitdb/209", "MIT-BIH 209 · PAC / Supraventricular (360 Hz)",
+     ("data/raw/mitdb/209.hea", "data/raw/mitdb/209.dat")),
+    ("mitdb/221", "MIT-BIH 221 · Atrial Fibrillation (360 Hz)",
+     ("data/raw/mitdb/221.hea", "data/raw/mitdb/221.dat")),
+    ("svdb/800", "SVDB 800 · Supraventricular / AF (128 Hz)",
+     ("data/raw/svdb/800.hea", "data/raw/svdb/800.dat")),
+    ("cpsc2018/A0001", "CPSC 2018 A0001 · Tachycardia (500 Hz)",
+     ("data/raw/cpsc2018/Training_WFDB/A0001.hea", "data/raw/cpsc2018/Training_WFDB/A0001.mat")),
+    ("challenge2017/A00001", "Challenge 2017 A00001 · Handheld (300 Hz)",
+     ("data/raw/challenge2017/training2017/A00001.hea", "data/raw/challenge2017/training2017/A00001.mat")),
+    ("ptbxl/08037_hr", "PTB-XL 08037_hr · Clinical Lead II (500 Hz)",
+     ("data/raw/ptbxl/records500/08000/08037_hr.hea", "data/raw/ptbxl/records500/08000/08037_hr.dat")),
+]
+
+
+def list_real_samples() -> list[dict]:
+    """Return real dataset recordings currently available in data/raw/."""
+    out = []
+    for sid, label, rel_paths in REAL_SAMPLE_DEFS:
+        if all((REPO / p).is_file() for p in rel_paths):
+            out.append({"id": sid, "label": label, "files": [Path(p).name for p in rel_paths]})
+    return out
+
+
+def analyze_real_sample(
+    sample_id: str,
+    primary_uid: str | None = None,
+    fs_override: float | None = None,
+    stage: str = "after",
+) -> dict:
+    """Load one real recording from data/raw/ and run the full live inference pipeline."""
+    for sid, _, rel_paths in REAL_SAMPLE_DEFS:
+        if sid == sample_id:
+            files = [(Path(p).name, (REPO / p).read_bytes()) for p in rel_paths]
+            return analyze_uploaded_ecg(files, primary_uid=primary_uid, fs_override=fs_override, stage=stage)
+    raise ValueError(f"Unknown dataset sample ID: {sample_id}")

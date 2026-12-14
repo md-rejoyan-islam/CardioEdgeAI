@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardioEdgeAI — ECG Arrhythmia Analysis</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<!-- ══════════════════ HEADER ══════════════════ -->
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-pulse" viewBox="0 0 48 24" aria-hidden="true">
+      <polyline points="0,12 10,12 14,4 20,20 25,8 29,12 48,12" fill="none"/>
+    </svg>
+    <div>
+      <h1>CardioEdge<span class="accent">AI</span></h1>
+      <p class="tagline">Wearable ECG arrhythmia analysis &amp; model benchmarks</p>
+    </div>
+  </div>
+  <nav>
+    <a href="index.html#analysis">Analysis</a>
+    <a href="index.html#report">Report</a>
+    <a href="models.html">Trained Models</a>
+  </nav>
+</header>
+
+<main>
+
+<!-- ══════════════════ 1 · UPLOAD ══════════════════ -->
+<section id="analysis" class="panel">
+  <div class="panel-head">
+    <h2>Upload ECG recording</h2>
+    <p>Drop a single-lead ECG file — <code>.dat/.hea</code> (WFDB), <code>.csv</code>,
+       <code>.mat</code>, <code>.edf</code> or a vendor export.</p>
+  </div>
+
+  <div class="upload-grid">
+    <div id="dropzone" class="dropzone" tabindex="0" role="button"
+         aria-label="Upload ECG file">
+      <svg viewBox="0 0 24 24" class="dz-icon" aria-hidden="true">
+        <path d="M12 16V4m0 0l-4 4m4-4l4 4" fill="none" stroke-width="1.6"/>
+        <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke-width="1.6"/>
+      </svg>
+      <p><strong>Drag &amp; drop</strong> the ECG file here</p>
+      <p class="muted">or <span class="link">browse files</span></p>
+      <p id="fileName" class="file-name muted"></p>
+      <input type="file" id="fileInput" hidden multiple
+             accept=".dat,.hea,.csv,.mat,.edf,.txt,.wav,.zip">
+    </div>
+
+    <div class="meta-card">
+      <h3>Recording info <span class="muted small">(optional)</span></h3>
+      <div class="field-row">
+        <label>Patient ID <input id="patientId" type="text" autocomplete="off" placeholder="e.g. P-0142"></label>
+        <label>Age <input id="patientAge" type="number" min="0" max="120" autocomplete="off" placeholder="—"></label>
+        <label>Sex
+          <select id="patientSex" autocomplete="off">
+            <option value="">—</option><option>Male</option><option>Female</option>
+          </select>
+        </label>
+        <label>Sample rate Fs (Hz)
+          <input id="sampleRateInput" type="number" min="50" max="5000" autocomplete="off" placeholder="auto">
+        </label>
+      </div>
+      <div id="analysisError" class="empty-notice" hidden style="margin-top:4px;margin-bottom:4px">
+        <strong id="analysisErrorTitle">Upload error</strong>
+        <span id="analysisErrorText"></span>
+      </div>
+      <div class="meta-actions">
+        <button id="analyzeBtn" class="btn primary" disabled>Analyze ECG (All Models) →</button>
+        <button type="button" id="resetBtn" class="btn ghost">↺ Reset</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 2 · SIGNAL + PROGRESS ══════════════════ -->
+<section id="signalSection" class="panel" hidden>
+  <div class="panel-head">
+    <h2>Signal &amp; beats</h2>
+    <div class="legend">
+      <span><i class="dot n"></i>N</span>
+      <span><i class="dot l"></i>L (LBBB)</span>
+      <span><i class="dot r"></i>R (RBBB)</span>
+      <span><i class="dot s"></i>S (PAC)</span>
+      <span><i class="dot v"></i>V (PVC)</span>
+      <span><i class="dot f"></i>F (Fusion)</span>
+      <span><i class="dot q"></i>Q (Paced)</span>
+    </div>
+  </div>
+
+  <div class="ecg-frame">
+    <canvas id="ecgCanvas" height="270"></canvas>
+    <div class="ecg-sweep"></div>
+  </div>
+
+  <div id="progressOverlay" class="progress-overlay" hidden>
+    <ul id="progressSteps">
+      <li data-step="read">Reading signal</li>
+      <li data-step="filter">Band-pass filter 0.5–40 Hz</li>
+      <li data-step="peaks">Detecting R peaks</li>
+      <li data-step="rr">Extracting RR-interval features</li>
+      <li data-step="classify">Classifying beats (INT8 model)</li>
+    </ul>
+  </div>
+
+  <div class="signal-stats" hidden>
+    <div class="stat"><b id="stDuration">—</b><span>Duration</span></div>
+    <div class="stat"><b id="stBeats">—</b><span>Beats</span></div>
+    <div class="stat"><b id="stRate">—</b><span>Mean HR</span></div>
+    <div class="stat"><b id="stRr">—</b><span>RR ± SD</span></div>
+  </div>
+</section>
+
+<!-- ══════════════════ 3 · REPORT ══════════════════ -->
+<section id="report" class="panel" hidden>
+  <div class="panel-head">
+    <h2>Analysis report</h2>
+    <div class="actions">
+      <button id="downloadReportBtn" class="btn ghost">🖨 ECG printout report</button>
+      <button id="newAnalysisBtn" class="btn ghost">↺ New analysis</button>
+    </div>
+  </div>
+
+  <div class="finding-card" id="findingCard">
+    <div>
+      <p class="muted small">Primary finding</p>
+      <h3 id="findingName">—</h3>
+      <p id="findingLevel" class="finding-level">—</p>
+    </div>
+    <div class="confidence-ring" id="confidenceRing">
+      <svg viewBox="0 0 120 120">
+        <circle class="ring-bg"  cx="60" cy="60" r="52"/>
+        <circle class="ring-fg"  cx="60" cy="60" r="52" id="confidenceArc"/>
+      </svg>
+      <b id="confidenceText">—</b>
+      <span>confidence</span>
+    </div>
+  </div>
+
+  <div class="report-grid">
+    <div class="card wide" id="layersCard">
+      <div class="layers-head">
+        <h4>3-Layer Arrhythmia Detection</h4>
+        <span class="muted small" id="layersModeHint"></span>
+      </div>
+      <div class="layers-grid" id="layersGrid"><!-- filled by app.js --></div>
+    </div>
+
+    <div class="card">
+      <h4>Beat-class distribution <span class="muted small" id="beatClassModeBadge"></span></h4>
+      <div id="beatDistribution" class="dist-bars">
+        <div class="dist-row" data-cls="N"><span>N — normal</span>
+          <div class="bar"><i></i></div><b></b></div>
+        <div class="dist-row" data-cls="L"><span>L — LBBB</span>
+          <div class="bar"><i></i></div><b></b></div>
+        <div class="dist-row" data-cls="R"><span>R — RBBB</span>
+          <div class="bar"><i></i></div><b></b></div>
+        <div class="dist-row" data-cls="S"><span>S — PAC / supraven.</span>
+          <div class="bar"><i></i></div><b></b></div>
+        <div class="dist-row" data-cls="V"><span>V — PVC / ventricular</span>
+          <div class="bar"><i></i></div><b></b></div>
+        <div class="dist-row" data-cls="F"><span>F — fusion</span>
+          <div class="bar"><i></i></div><b></b></div>
+        <div class="dist-row" data-cls="Q"><span>Q — paced / unknown</span>
+          <div class="bar"><i></i></div><b></b></div>
+      </div>
+      <p class="muted small" id="beatDistNote"></p>
+    </div>
+
+    <div class="card">
+      <h4>All category scores <span class="muted small">(3 layers)</span></h4>
+      <div id="riskList"></div>
+    </div>
+
+    <div class="card wide">
+      <h4>Interpretation &amp; Optimization Check</h4>
+      <p id="interpretationText" class="interpretation">—</p>
+      <div id="stageCompareBox" class="stage-compare" hidden></div>
+      <div class="hr-strip">
+        <div><span>Min HR</span><b id="hrMin">—</b></div>
+        <div><span>Mean HR</span><b id="hrMean">—</b></div>
+        <div><span>Max HR</span><b id="hrMax">—</b></div>
+        <div><span>RR irregularity</span><b id="rrIrregularity">—</b></div>
+      </div>
+    </div>
+
+    <div class="card wide" id="allModelsReportCard" hidden>
+      <h4>Per-model diagnosis report <span class="muted small" id="consensusBadge"></span></h4>
+      <div class="table-wrap">
+        <table id="reportModelsTable">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Unoptimized (float32)</th>
+              <th>Optimized (INT8)</th>
+              <th>Speed &amp; Size</th>
+              <th>f32 vs INT8 Match</th>
+            </tr>
+          </thead>
+          <tbody><!-- filled by app.js --></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ══════════════════ ECG PRINTOUT OVERLAY ══════════════════ -->
+<div id="ecgReportOverlay" class="overlay" hidden>
+  <div class="overlay-panel">
+    <div class="overlay-head">
+      <h3>ECG printout report</h3>
+      <div class="actions">
+        <button id="reportPngBtn" class="btn primary small">⬇ Download PNG</button>
+        <button id="reportPrintBtn" class="btn ghost small">🖨 Print</button>
+        <button id="reportCloseBtn" class="btn ghost small">✕ Close</button>
+      </div>
+    </div>
+    <div class="overlay-scroll">
+      <canvas id="ecgReportCanvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<script src="js/ecg-report.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

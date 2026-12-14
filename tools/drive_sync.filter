@@ -1,0 +1,21 @@
+# Filter rules for tools/drive_sync.sh (rclone --filter-from)
+# Excludes local Python venv, build caches, and the 8 already-zipped extracted
+# raw dataset folders (~18 GB of 150k+ small files), while keeping:
+#   - All source code, docs, notebooks, models, deploy firmware, tools, tests
+#   - data/raw/*.zip (7.0 GB archives), data/raw/*.md, data/raw/incartdb/ (no zip)
+#   - data/processed/ (master_common.npz, nstdb_noise.npz, nstdb_stress.npz)
+
+- /.venv/**
+- /data/.cache/**
+- /data/raw/afdb/**
+- /data/raw/challenge2017/**
+- /data/raw/chapman/**
+- /data/raw/cpsc2018/**
+- /data/raw/mitdb/**
+- /data/raw/nstdb/**
+- /data/raw/ptbxl/**
+- /data/raw/svdb/**
+- **/__pycache__/**
+- *.pyc
+- **/.pytest_cache/**
+- **/.ipynb_checkpoints/**
