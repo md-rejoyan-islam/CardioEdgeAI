@@ -63,7 +63,7 @@ CardioEdgeAI/
 ├── deploy/            # esp32/CardioEdgeAI/ (ফার্মওয়্যার) ও tflite/ (export_model_header.py)
 ├── models/            # trained_models/ (beat/beat7*), rhythm_models/ (rhythm) এবং optimized_models/ (.tflite, _model.h, রিপোর্ট)
 ├── tests/             # ইউনিট ও এন্ড-টু-এন্ড টেস্ট (test_common_format/models/tasks, test_live_pipeline)
-├── docs/              # common_results/ (tflm/filters.json), থিসিস .docx ও ডায়াগ্রাম
+├── docs/              # common_results/ (tflm/filters.json), কারিগরি নথি (.docx) ও ডায়াগ্রাম
 ├── website/           # লাইভ ECG ফাইল অ্যানালাইজার (index.html) ও ৩-ট্যাব মডেল ল্যাব (models.html)
 └── requirements.txt   # পিন করা Python প্যাকেজ তালিকা
 ```

@@ -98,7 +98,7 @@ flowchart TD
       <td style="text-align: center;"><strong>১১</strong></td>
       <td style="text-align: left;"><strong>চূড়ান্ত হার্ডওয়্যার ও ল্যাব ভ্যালিডেশন</strong></td>
       <td style="text-align: left;">বাস্তব ESP32-S3 বোর্ডে <strong>Inference Latency (<code>ms/beat</code>)</strong>, <strong>SRAM/Flash Footprint (<code>KB</code>)</strong> এবং <strong>Power Consumption (<code>mW</code>)</strong> পরিমাপ করা এবং ল্যাবে <code>Bionet CardioTouch 3000</code> (<code>.ekg/.pdf</code>)-এর বিপরীতে ক্লিনিক্যাল অ্যাকুরেসি ক্রস-চেক করা।</td>
-      <td style="text-align: left;">থিসিস বেঞ্চমার্ক টেবিল ও ক্লিনিক্যাল ভ্যালিডেশন</td>
+      <td style="text-align: left;">মডেল বেঞ্চমার্ক মূল্যায়ন ও ক্লিনিক্যাল ভ্যালিডেশন</td>
     </tr>
   </tbody>
 </table>

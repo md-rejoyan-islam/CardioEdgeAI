@@ -50,19 +50,19 @@
 
 ### নির্বাহ ক্রম ও অভিন্ন মানদণ্ড
 
-- **নির্বাহ ক্রম:** প্রসেস ১ → প্রসেস ২ ও প্রসেস ৪ (`Train_Common_Colab.ipynb`-এ `beat7 + rhythm` একসাথে বা আলাদা টাস্কে চালানো যায়) → প্রসেস ৩ (ওয়েব ৩-লেয়ার লাইভ অ্যানালাইসিস ও `ESP32-S3` ফার্মওয়্যার)।
+- **নির্বাহ ক্রম:** প্রসেস ১ → প্রসেস ২ ও প্রসেস ৪ ([`Train_Common_Colab.ipynb`](../notebooks/Train_Common_Colab.ipynb)-এ `beat7 + rhythm` একত্রে অথবা পৃথক টাস্ক হিসেবে নির্বাহযোগ্য) → প্রসেস ৩ (ওয়েব ৩-লেয়ার লাইভ অ্যানালাইসিস ও `ESP32-S3` ফার্মওয়্যার সমন্বয়)।
 - **অভিন্ন স্প্লিট ও ক্লাস ওয়েট (`SEED = 42`, `patient_id` বিভাজন):**
-  - `--task beat`: ফিক্সড ফর্মুলা ওয়েট (`N 0.046`, `S 0.585`, `V 0.24`)
-  - `--task beat7`: স্মুদড ইনভার্স-ফ্রিকোয়েন্সি ওয়েট (`^0.65`, সীমা `0.25..15.0`) + `val_macro_f1` আর্লি-স্টপিং
-  - `--task rhythm`: ব্যালান্সড ইনভার্স-ফ্রিকোয়েন্সি ওয়েট (সীমা `0.25..5.0`) + `val_macro_f1` আর্লি-স্টপিং
-- **চূড়ান্ত ফরম্যাট ও ল্যাটেন্সি:** MCU-তে প্রেরণযোগ্য প্রতিটি নেটওয়ার্ক `Full-INT8` ফরম্যাটে রূপান্তরিত হয় এবং মডেলের ল্যাটেন্সি স্থানীয় পিসি ও `tflm_arena.py` পরিবেশে পরিমাপ করা হয়।
+  - `--task beat`: নির্ধারিত ফর্মুলা ওয়েট (`N 0.046`, `S 0.585`, `V 0.24`)
+  - `--task beat7`: স্মুদড ইনভার্স-ফ্রিকোয়েন্সি ওয়েট (`^0.65`, সীমা `0.25..15.0`) এবং `val_macro_f1` ভিত্তিক আর্লি-স্টপিং
+  - `--task rhythm`: ব্যালান্সড ইনভার্স-ফ্রিকোয়েন্সি ওয়েট (সীমা `0.25..5.0`) এবং `val_macro_f1` ভিত্তিক আর্লি-স্টপিং
+- **মডেল কোয়ান্টাইজেশন ও ল্যাটেন্সি:** MCU-তে স্থাপনযোগ্য প্রতিটি নিউরাল নেটওয়ার্ক `Full-INT8` ফরম্যাটে রূপান্তরিত হয় এবং মডেলের ইনফারেন্স ল্যাটেন্সি স্থানীয় কম্পিউটার ও `tflm_arena.py` পরিবেশে পরিমাপ করা হয়।
 
 ---
 
-## প্রসেস ১ — ১৩-মডেল তুলনা (`beat` / `beat7` / `rhythm`) ও রোবাস্টনেস
+## প্রসেস ১ — ১৩-মডেল তুলনা (`beat` / `beat7` / `rhythm`) ও রোবাস্টনেস মূল্যায়ন
 
 ### ১.১ লক্ষ্য ও পরিধি
-থিসিসের প্রধান তুলনামূলক টেবিলের জন্য মোট **১৩টি মডেল** — ৭টি Neural মডেল (`5, 6, 7, 8, 9, 10, 10kd`) এবং ৬টি Classical বেসলাইন (`1, 2, 3x, 3l, 4l, 4r`) — অভিন্ন ডেটায় দুটি মোডে ট্রেইন ও মূল্যায়ন করা হয়: **(ক) Plain** এবং **(খ) Augmentation (`--augment all`: NSTDB noise + 128 Hz rate + polarity flip)**। Neural (`train_common_nn.py`) ও Classical (`train_common_classical.py`) উভয় স্ক্রিপ্টেই `--task beat|beat7|rhythm` সমর্থিত।
+আর্কিটেকচারসমূহের তুলনামূলক বেঞ্চমার্ক মূল্যায়নের জন্য মোট **১৩টি মডেল** — ৭টি Neural মডেল (`5, 6, 7, 8, 9, 10, 10kd`) এবং ৬টি Classical বেসলাইন (`1, 2, 3x, 3l, 4l, 4r`) — অভিন্ন ডেটাসেটে দুটি মোডে প্রশিক্ষিত ও মূল্যায়িত হয়: **(ক) Plain** এবং **(খ) Augmentation (`--augment all`: NSTDB noise + 128 Hz rate + polarity flip)**। Neural (`train_common_nn.py`) ও Classical (`train_common_classical.py`) উভয় স্ক্রিপ্টেই `--task beat|beat7|rhythm` সমর্থিত।
 
 ### ১.২ ধাপে ধাপে নির্বাহ প্রক্রিয়া
 
@@ -109,34 +109,34 @@
   </tbody>
 </table>
 
-### ১.৩ Google Colab-এ GPU ট্রেইনিং ও পুনরুদ্ধার
+### ১.৩ Google Colab-এ GPU ট্রেইনিং ও ফলাফল পুনরুদ্ধার
 
-ল্যাপটপের পরিবর্তে Google Colab T4 GPU-তে ট্রেইনিং করতে চাইলে ([`notebooks/Train_Common_Colab.ipynb`](../notebooks/Train_Common_Colab.ipynb)-এ ১৩টি মডেলের সবই `beat`, `beat7`, `rhythm` এবং `beat7 + rhythm` একসাথে চালানোর `#@param` টগল, `MAX_MODELS_PER_SESSION`, ও প্রতিটি মডেল শেষে Drive `live/`-এ অটো-সিঙ্ক যুক্ত রয়েছে):
+স্থানীয় কম্পিউটারের পরিবর্তে Google Colab T4 GPU পরিবেশে প্রশিক্ষণ সম্পাদনের জন্য [`notebooks/Train_Common_Colab.ipynb`](../notebooks/Train_Common_Colab.ipynb) ব্যবহৃত হয়, যেখানে ১৩টি মডেলের জন্য `beat`, `beat7`, `rhythm` এবং যৌথ `beat7 + rhythm` নির্বাহের `#@param` কনফিগারেশন, `MAX_MODELS_PER_SESSION`, এবং প্রতিটি মডেল শেষে Google Drive-এর `live/` ডিরেক্টরিতে স্বয়ংক্রিয় সিঙ্ক সুবিধা অন্তর্ভুক্ত রয়েছে:
 
 ```bash
 # ১. কোড ও Slim ডেটাসেট বান্ডেল তৈরি (code.zip + master_train.npz + master_rhythm.npz + NSTDB)
 tools/colab_bundle.sh
 
-# ২. Colab থেকে ডাউনলোডকৃত আর্কাইভ বা live-*.zip লোকাল প্রজেক্টে সমন্বয় ও ওয়েব আপডেট
+# ২. Colab থেকে প্রাপ্ত আর্কাইভ বা live-*.zip স্থানীয় প্রজেক্টে সমন্বয় ও ওয়েব রিপোর্ট হালনাগাদ
 tools/colab_takeback.sh ~/Downloads/cardio_results_plain.zip
 tools/colab_takeback.sh ~/Downloads/live-*.zip
 ```
 
-*(নোট: `train_common_all.sh` এবং Colab-এর `live/` সিঙ্ক সম্পন্ন মডেলগুলো স্বয়ংক্রিয়ভাবে স্কিপ করে রিজিউম করে; পুনরায় চালাতে `--force` ব্যবহৃত হয় এবং লগ `data/.cache/train/`-এ সংরক্ষিত থাকে।)*
+*(দ্রষ্টব্য: `train_common_all.sh` এবং Colab-এর `live/` সিঙ্ক ইতিমধ্যে সম্পন্ন মডেলসমূহ স্বয়ংক্রিয়ভাবে পরিহার করে অবশিষ্ট অংশ থেকে পুনরায় শুরু করে; পুনঃপ্রশিক্ষণের জন্য `--force` ফ্ল্যাগ ব্যবহৃত হয় এবং কার্যবিবরণী `data/.cache/train/`-এ সংরক্ষিত থাকে।)*
 
 ### ১.৪ যাচাই মানদণ্ড (Process 1 Verification)
 
 - ট্রেইনিং লগে `class weights:` লাইনে টাস্কভেদে সঠিক ওয়েট নিশ্চিত করা (যেমন `beat`-এ `V ≈ 0.24`; ভুলক্রমে `~0.0002` হলে মডেল `V` শেখে না; `beat7`-এ `^0.65` ও `rhythm`-এ ব্যালান্সড ওয়েট)।
 - প্রতিটি JSON-এর `after` অংশে `INT8` মেট্রিক্স বিদ্যমান এবং তা `float32`-এর নিকটবর্তী।
 - মডেল বা টাস্ক কোড পরিবর্তনের পর `python -m pytest tests/test_common_models.py tests/test_common_tasks.py tests/test_live_pipeline.py` উত্তীর্ণ হওয়া।
-- `noise_robustness` পরীক্ষায় `--tag aug` চালের বিপরীত-পোলারিটি `macro-F1` Plain চালের চেয়ে উল্লেখযোগ্যভাবে উন্নত।
+- `noise_robustness` পরীক্ষায় `--tag aug` মডেলের বিপরীত-পোলারিটি `macro-F1` Plain মডেলের চেয়ে উল্লেখযোগ্যভাবে উন্নত।
 
 ---
 
 ## প্রসেস ২ — ফাইনাল ডিভাইস Beat মডেল ও ৫০ Hz ফিল্টার সামঞ্জস্য
 
 ### ২.১ প্রসেস ১ থেকে পার্থক্যের কারণ
-তুলনামূলক চালে `EarlyStopping` মনিটর করে `val_accuracy` এবং ভ্যালিডেশন সেটে থাকে কেবল `MIT-BIH`-এর ৪টি রেকর্ড (`10,250` বিট, যার মাত্র `170`টি `S` বিট = `1.7%`)। ফলে সংখ্যাগরিষ্ঠ `N` বিটের কারণে প্রাথমিক ইপকেই ট্রেনিং থেমে যেতে পারে। প্রসেস ২-এ তুলনামূলক ফলাফল অপরিবর্তিত রেখে নিচের দুটি উন্নয়ন পৃথক `--tag deploy` ফ্ল্যাগে যাচাই করা হয়:
+বেসলাইন প্রশিক্ষণে `EarlyStopping` মনিটর করে `val_accuracy` এবং ভ্যালিডেশন সেটে থাকে কেবল `MIT-BIH`-এর ৪টি রেকর্ড (`10,250` বিট, যার মাত্র `170`টি `S` বিট = `1.7%`)। ফলে সংখ্যাগরিষ্ঠ `N` বিটের কারণে প্রাথমিক ইপকেই প্রশিক্ষণ সমাপ্ত হতে পারে। প্রসেস ২-এ তুলনামূলক ফলাফল অপরিবর্তিত রেখে নিচের দুটি উন্নয়ন পৃথক `--tag deploy` ফ্ল্যাগে যাচাই করা হয়:
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
@@ -181,7 +181,7 @@ tools/colab_takeback.sh ~/Downloads/live-*.zip
 
 ```bash
 python deploy/tflite/export_model_header.py --model models/trained_models/deploy/<model>/int8.tflite
-# অথবা optimization পাইপলাইন থেকে:
+# অথবা অপ্টিমাইজেশন পাইপলাইন থেকে:
 python tools/optimize_models.py
 cp models/optimized_models/headers/<selected>_model.h deploy/esp32/CardioEdgeAI/model.h
 ```
@@ -287,7 +287,7 @@ cp models/optimized_models/headers/<selected>_model.h deploy/esp32/CardioEdgeAI/
 
 - **অন-ডিভাইস হার্ডওয়্যার মূল্যায়ন:** নির্বাচিত `model.h` (`ESP32-S3`-এ ফ্ল্যাশ) এবং রিয়েল-টাইম Inference Latency (`ms/beat`), SRAM/Flash Footprint ও Power Consumption (`mW`) পরিমাপ।
 - **ক্লিনিক্যাল রেফারেন্স পরীক্ষা:** `Bionet CardioTouch 3000` থেকে সংগৃহীত রেকর্ডে (`machine/data-collection/`) মডেলের অফলাইন ও অন-ডিভাইস পারফরম্যান্স যাচাই।
-- **ভবিষ্যৎ সম্প্রসারণ:** `Paced` বিট, `WPW`, `1AVB` ও `ST-T` পরিবর্তন (`MAX30003 @ 0.05 Hz` মোড)।
+- **ভবিষ্যৎ সম্প্রসারণ:** `WPW`, `1AVB` ও `ST-T` পরিবর্তন (`MAX30003 @ 0.05 Hz` মোড)।
 
 ---
 
@@ -307,11 +307,11 @@ cp models/optimized_models/headers/<selected>_model.h deploy/esp32/CardioEdgeAI/
     </tr>
     <tr>
       <td style="text-align: left;">ফলাফল JSON-এ <code>after</code> (<code>INT8</code>) অনুপস্থিত বা এরর</td>
-      <td style="text-align: left;"><code>python -I src/models/train_common_nn.py --quantize --bench --models &lt;model&gt;</code> অথবা <code>python tools/optimize_models.py</code> রান করা</td>
+      <td style="text-align: left;"><code>python -I src/models/train_common_nn.py --quantize --bench --models &lt;model&gt;</code> অথবা <code>python tools/optimize_models.py</code> নির্বাহ করা</td>
     </tr>
     <tr>
-      <td style="text-align: left;">ট্রেইনিং বা Colab সেশন মাঝপথে বিচ্ছিন্ন হওয়া</td>
-      <td style="text-align: left;"><code>live/</code> ফোল্ডার বা সম্পন্ন JSON রেখে একই কমান্ড পুনরায় চালালে বাকি মডেল থেকে রিজিউম হয়</td>
+      <td style="text-align: left;">প্রশিক্ষণ বা Colab সেশন মাঝপথে বিচ্ছিন্ন হওয়া</td>
+      <td style="text-align: left;"><code>live/</code> ডিরেক্টরি বা সম্পন্ন JSON সংরক্ষিত রেখে একই কমান্ড পুনরায় নির্বাহ করলে অবশিষ্ট মডেল থেকে পুনঃপ্রশিক্ষণ শুরু হয়</td>
     </tr>
   </tbody>
 </table>
