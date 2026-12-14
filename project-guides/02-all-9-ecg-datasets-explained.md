@@ -141,7 +141,17 @@ Canonical inventory of the nine open-access ECG databases stored in `data/raw/`,
     <tr>
       <td style="text-align: left;"><code>data/processed/master_common.npz</code></td>
       <td style="text-align: left;"><code>mitdb</code>, <code>ptbxl</code>, <code>afdb</code>, <code>chapman</code>, <code>svdb</code>, <code>incartdb</code>, <code>challenge2017</code>, <code>cpsc2018</code></td>
-      <td style="text-align: left;">Harmonized single-lead beat windows (<code>360 Hz</code>), RR context, and multi-task labels</td>
+      <td style="text-align: left;">Harmonized single-lead beat windows (<code>360 Hz</code>, <code>2,868,545</code> beats), RR context, and multi-task labels</td>
+    </tr>
+    <tr>
+      <td style="text-align: left;"><code>data/.cache/colab/master_train.npz</code></td>
+      <td style="text-align: left;">Labelled beat subset of <code>master_common.npz</code> (<code>src/data/slim_master.py</code>)</td>
+      <td style="text-align: left;"><code>770,441</code> labelled beat rows (<code>N, S, V, F, Q</code> + <code>beat_sym</code> <code>L/R</code>) feeding <code>beat</code> (3-class) and <code>beat7</code> (7-class) training</td>
+    </tr>
+    <tr>
+      <td style="text-align: left;"><code>data/processed/master_rhythm.npz</code></td>
+      <td style="text-align: left;">Balanced rhythm blocks from <code>master_common.npz</code> (<code>src/data/slim_master.py --rhythm</code>)</td>
+      <td style="text-align: left;"><code>546,348</code> balanced 20-beat block rows across 6 rhythm classes (<code>SR, AFIB, AFL, BRADY, TACHY, OTHER</code>) feeding <code>rhythm</code> training</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>data/processed/nstdb_noise.npz</code></td>
