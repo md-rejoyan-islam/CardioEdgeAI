@@ -1,26 +1,26 @@
-# বর্তমান Colab সংযোগ ব্যবস্থা (ল্যাপটপ ↔ Google Drive ↔ Google Colab)
+# বর্তমান Colab সংযোগ ব্যবস্থা (স্থানীয় কম্পিউটার ↔ Google Drive ↔ Google Colab)
 
-*ল্যাপটপ, Google Drive (`My Drive/cardio_colab/`), এবং Google Colab রানটাইমের (`/content/CardioEdgeAI/`) মধ্যে কোড, ডেটাসেট এবং ট্রেইন্ড মডেল কীভাবে সংযুক্ত থাকে ও আদান-প্রদান হয় তার কারিগরি আর্কিটেকচার।*
+*স্থানীয় কম্পিউটার (`CardioEdgeAI/`), Google Drive (`My Drive/cardio_colab/`), এবং Google Colab রানটাইমের (`/content/CardioEdgeAI/`) মধ্যে কোড, মাল্টি-টাস্ক ডেটাসেট (`beat`, `beat7`, `rhythm`) এবং প্রশিক্ষিত মডেলসমূহ কীভাবে সংযুক্ত থাকে ও আদান-প্রদান হয় তার কারিগরি আর্কিটেকচার।*
 
 ---
 
 ## সামগ্রিক সংযোগ প্রবাহ
 
 ```text
-[ ল্যাপটপ: CardioEdgeAI/ ]
+[ স্থানীয় কম্পিউটার: CardioEdgeAI/ ]
         │
-        ├── tools/colab_bundle.sh ──► code.zip + master_train.npz + nstdb_*.npz
+        ├── tools/colab_bundle.sh ──► code.zip + master_train.npz + master_rhythm.npz + nstdb_*.npz
         │                                       │
         ▼                                       ▼
 [ Google Drive: My Drive/cardio_colab/ ] ◄──────┘  (বা ফলব্যাক: Colab /content/)
         │                                       ▲
-        │ (সেল ১–২: /content/CardioEdgeAI/-এ     │ (প্রতি মডেল শেষে live/ ব্যাকআপ
-        │  আনপ্যাক ও কপি, sha256 যাচাই)         │  এবং শেষে ৩টি result .zip)
+        │ (সেল ৩–৪: /content/CardioEdgeAI/-এ     │ (প্রতি মডেল শেষে live/ অটো-সিঙ্ক
+        │  আনপ্যাক, কপি ও sha256 যাচাই)         │  এবং টাস্কশেষে result .zip তৈরি)
         ▼                                       │
 [ Google Colab GPU: /content/CardioEdgeAI/ ] ───┘
         │
-        ▼  (৩টি .zip ডাউনলোড → ল্যাপটপে tools/colab_takeback.sh)
-[ ল্যাপটপ: models/trained_models/ (মডেল ও .json একসাথে) ]
+        ▼  (.zip অথবা live-*.zip ডাউনলোড → tools/colab_takeback.sh)
+[ স্থানীয় কম্পিউটার: models/trained_models/, models/rhythm_models/, models/optimized_models/ ]
 ```
 
 ---
@@ -29,36 +29,41 @@
 
 ### ১. কোড ও ডেটা যাওয়ার লিংক (`tools/colab_bundle.sh` → `My Drive/cardio_colab/`)
 
-- ল্যাপটপে `tools/colab_bundle.sh` চালালে `src`, `tools`, `tests`, `notebooks/Train_Common_Colab.ipynb` ও ডকুমেন্টেশন জিপ হয়ে `code.zip` তৈরি হয় এবং সাথে `master_train.npz` (`N/S/V` বিট), `nstdb_noise.npz` ও `nstdb_stress.npz` ফাইল `data/.cache/colab/`-এ প্রস্তুত হয়।
-- Colab নোটবুকের **সেল ১** প্রথমে Google Drive মাউন্ট করে **`/content/drive/MyDrive/cardio_colab/`** থেকে এই ৪টি ফাইল নিয়ে `/content/CardioEdgeAI/` ডিরেক্টরিতে সেটআপ করে (`code.zip` আনপ্যাক এবং `.npz` ফাইলগুলো `data/processed/`-এ কপি)।
-- **বিকল্প ফলব্যাক ও কোড আপডেট:**
-  - ব্রাউজারে Google Drive মাউন্ট ব্যর্থ হলে সেল ১ স্বয়ংক্রিয়ভাবে Colab-এর **`/content/`** (Files → Upload to session storage) থেকে ওই ৪টি ফাইল গ্রহণ করে।
-  - **সেল ২**-এ `/content/code.zip` পাওয়া গেলে সেটি `/content/CardioEdgeAI/`-এ আনপ্যাক করে Drive-এর পুরনো `code.zip`-কেও নতুন কপি দিয়ে আপডেট করে, এবং `sha256` মিলিয়ে `master_train.npz`-এর অখণ্ডতা যাচাই করে।
+- স্থানীয় কম্পিউটারে `tools/colab_bundle.sh` নির্বাহ করলে `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, `docs/DATASETS.md` ও `notebooks/Train_Common_Colab.ipynb` জিপ হয়ে `code.zip` তৈরি হয় এবং সাথে ৪টি ডেটা ফাইল `data/.cache/colab/`-এ (`~1.4 GB`) প্রস্তুত হয়:
+  - `master_train.npz` (`~771 MB`, `770,441` রো: `N, S, V, F, Q` ও `beat_sym` `L/R`)
+  - `master_rhythm.npz` (`~525 MB`, `546,348` রো: `SR, AFIB, AFL, BRADY, TACHY, OTHER`)
+  - `nstdb_noise.npz` (`~14 MB`) ও `nstdb_stress.npz` (`~54 MB`)
+- Colab নোটবুকের **সেল ৩** Google Drive মাউন্ট করে **`/content/drive/MyDrive/cardio_colab/`** থেকে নির্বাচিত `TASK` (`beat7+rhythm`, `all`, `beat`, `beat7`, বা `rhythm`) অনুযায়ী প্রয়োজনীয় ফাইলসমূহ `/content/CardioEdgeAI/` ডিরেক্টরিতে সেটআপ করে (`code.zip` আনপ্যাক এবং `.npz` ফাইল `data/processed/`-এ কপি — `master_train.npz` → `master_common.npz`, এবং `rhythm` প্রয়োজন হলে `master_rhythm.npz`)।
+- **বিকল্প ফলব্যাক ও কোড হালনাগাদ:**
+  - ব্রাউজারে Google Drive মাউন্ট ব্যর্থ হলে সেল ৩ স্বয়ংক্রিয়ভাবে Colab-এর **`/content/`** (Files → Upload to session storage) থেকে ফাইলসমূহ গ্রহণ করে।
+  - **সেল ৪**-এ `/content/code.zip` পাওয়া গেলে সেটি `/content/CardioEdgeAI/`-এ আনপ্যাক করে Drive-এর পুরনো `code.zip`-কেও নতুন কপি দিয়ে হালনাগাদ করে এবং `sha256` হ্যাশ মিলিয়ে `master_common.npz`-এর অখণ্ডতা যাচাই করে।
 
-### ২. ট্রেইনিং চলাকালে লাইভ সেভ লিংক (`live/`)
+### ২. প্রশিক্ষণ চলাকালে লাইভ সেভ লিংক (`live/`)
 
-- নোটবুকের ব্যাকগ্রাউন্ড সেশন (`run.sh` ও `deploy.sh`) চলাকালে প্রতিটি মডেল (`6, 7, 8, 9, 10, 10kd`, `--tag aug`, `--deploy`, `--tag deploynoaug`) সম্পন্ন হওয়া মাত্রই Colab-এই `tools/optimize_models.py --no-web` চলে এবং সরাসরি Drive-এর `live/`-এ ২টি ফোল্ডারে সেভ হয়:
-  - **`/content/drive/MyDrive/cardio_colab/live/trained_models/[<tag>/]<key>/`** (ওয়েট ফাইল + `<key>[_<tag>].json` একসাথে)
+- নোটবুকের ব্যাকগ্রাউন্ড সেশন (`run.sh` ও `deploy.sh`) চলাকালে `12.7 GB` RAM পরিষ্কার রাখতে প্রতিটি টাস্ক ও প্রতিটি মডেল (১৩টি মডেল: Neural `6, 7, 8, 5, 10, 10kd, 9` এবং Classical `1, 4l, 3l, 3x, 4r, 2`) **পৃথক প্রসেসে** চলে।
+- প্রতিটি মডেল সম্পন্ন হওয়া মাত্রই `tools/optimize_models.py --no-web` চলে এবং `save_live()` (`rsync -rt --size-only --inplace` + `command sync`) সরাসরি Drive-এর `live/` ডিরেক্টরিতে **৩টি ফোল্ডার** সিঙ্ক করে:
+  - **`/content/drive/MyDrive/cardio_colab/live/trained_models/[<tag>/]<key>/`** (`beat` ও `beat7` ওয়েট + `<key>[_<tag>].json`)
+  - **`/content/drive/MyDrive/cardio_colab/live/rhythm_models/[<tag>/]<key>/`** (`rhythm` ওয়েট + `rhythm_<key>[_<tag>].json`)
   - **`/content/drive/MyDrive/cardio_colab/live/optimized_models/`** (`headers/`, `models/`, `reports/optimization_summary.json`)
-- Colab রানটাইম ডিসকানেক্ট হলে পুনরায় সংযোগ করে চালু করলে `live/` থেকে পূর্বের ফলাফল পুনরুদ্ধার হয় এবং সম্পন্ন মডেলগুলো স্কিপ করে বাকি অংশ থেকে ট্রেইনিং চলতে থাকে।
+- Colab রানটাইম বিচ্ছিন্ন হলে বা `MAX_MODELS_PER_SESSION` পূরণ হয়ে থামলে পুনরায় সংযোগ করে চালালে `live/` থেকে পূর্ববর্তী ফলাফল পুনরুদ্ধার হয় এবং সম্পন্ন মডেলসমূহ স্কিপ করে অবশিষ্ট অংশ থেকে প্রশিক্ষণ চলতে থাকে।
 
-### ৩. ফলাফল ল্যাপটপে ফিরে আসার লিংক (`tools/colab_takeback.sh`)
+### ৩. ফলাফল স্থানীয় কম্পিউটারে ফিরে আসার লিংক (`tools/colab_takeback.sh`)
 
-- সবশেষে নোটবুকটি তিনটি আউটপুট আর্কাইভ তৈরি করে **`/content/`** এবং **`My Drive/cardio_colab/`**-এ সংরক্ষণ করে:
-  - `cardio_results_plain.zip`
-  - `cardio_results_aug.zip`
-  - `cardio_results_deploy.zip`
-- এই জিপগুলো ল্যাপটপে ডাউনলোড করে `tools/colab_takeback.sh` চালালে (`--tag aug` ও `--tag deploy`-সহ) ফাইলগুলো ল্যাপটপের `models/trained_models/[<tag>/]<key>/` ডিরেক্টরিতে (মডেল ও `.json` একসাথে) আনপ্যাক হয় এবং ল্যাপটপে চূড়ান্ত INT8 যাচাই ও Latency পুনঃপরিমাপ সম্পন্ন হয়।
+- প্রতিটি টাস্ক ও মোড শেষে নোটবুকটি আউটপুট আর্কাইভ তৈরি করে **`/content/`** এবং **`My Drive/cardio_colab/`**-এ সংরক্ষণ করে:
+  - ডিফল্ট `beat7+rhythm` (বা `all`) চালে টাস্ক প্রিফিক্সসহ: `cardio_results_beat7_plain.zip`, `cardio_results_beat7_aug.zip`, `cardio_results_rhythm_plain.zip`, `cardio_results_rhythm_aug.zip` (এবং `RUN_DEPLOY` চালু থাকলে `*_deploy.zip`)
+  - একক টাস্ক চালে প্রিফিক্স ছাড়া: `cardio_results_plain.zip`, `cardio_results_aug.zip`, `cardio_results_deploy.zip`
+  - অথবা যেকোনো সময় Drive-এর `live/` ফোল্ডারটি `live-*.zip` হিসেবে ডাউনলোড করা যায়।
+- এই Zip ফাইলসমূহ স্থানীয় কম্পিউটারে ডাউনলোড করে `tools/colab_takeback.sh` নির্বাহ করলে ফাইলগুলো `models/trained_models/`, `models/rhythm_models/` এবং `models/optimized_models/` ডিরেক্টরিতে সমন্বিত হয়, চূড়ান্ত INT8 যাচাই ও স্থানীয় CPU Latency পুনঃপরিমাপ সম্পন্ন হয় এবং `website/`-এর বেঞ্চমার্ক ডেটা হালনাগাদ হয়।
 
 ---
 
 ## কোথায় কোন ফাইল থাকে (লোকেশন ম্যাপিং)
 
-| উপাদান                                | ল্যাপটপ (`CardioEdgeAI/`)                                                                                         | Google Drive (`My Drive/cardio_colab/`)                                               | Colab সেশন (`/content/`)                                                |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **কোড ও স্ক্রিপ্ট**      | `src/`, `tools/`, `tests/`, `notebooks/`                                                                           | `code.zip`                                                                            | `/content/CardioEdgeAI/` (আনপ্যাক করা)                            |
-| **ট্রেইনিং ডেটা**         | `data/processed/master_common.npz` (`2.7 GB`) → স্লিম হয়ে `data/.cache/colab/master_train.npz` (`762 MB`) | `master_train.npz`, `nstdb_noise.npz`, `nstdb_stress.npz`                         | `/content/CardioEdgeAI/data/processed/master_common.npz` ও `nstdb_*.npz` |
-| **চলমান ব্যাকআপ**         | —                                                                                                                         | `live/trained_models/[<tag>/]<key>/` ও `live/optimized_models/`                        | `/content/run.log`, `/content/deploy.log`                                 |
-| **চূড়ান্ত রেজাল্ট Zip** | `tools/colab_takeback.sh` দিয়ে আনপ্যাক হয়ে `models/trained_models/[<tag>/]<key>/`                        | `cardio_results_plain.zip`, `cardio_results_aug.zip`, `cardio_results_deploy.zip` | `/content/cardio_results_*.zip`                                             |
+| উপাদান | স্থানীয় কম্পিউটার (`CardioEdgeAI/`) | Google Drive (`My Drive/cardio_colab/`) | Colab সেশন (`/content/`) |
+|---|---|---|---|
+| **কোড ও স্ক্রিপ্ট** | `src/`, `tools/`, `tests/`, `notebooks/` | `code.zip` | `/content/CardioEdgeAI/` (আনপ্যাককৃত) |
+| **প্রশিক্ষণ ডেটা** | `master_common.npz` (`2.7 GB`) → `data/.cache/colab/`-এ `master_train.npz` (`~771 MB`) ও `master_rhythm.npz` (`~525 MB`) | `master_train.npz`, `master_rhythm.npz`, `nstdb_noise.npz`, `nstdb_stress.npz` | `/content/CardioEdgeAI/data/processed/` (`master_common.npz`, `master_rhythm.npz`, `nstdb_*.npz`) |
+| **চলমান লাইভ ব্যাকআপ** | — | `live/trained_models/`, `live/rhythm_models/`, `live/optimized_models/` | `/content/run.log`, `/content/deploy.log` |
+| **চূড়ান্ত ফলাফল Zip** | `tools/colab_takeback.sh` দ্বারা আনপ্যাক হয়ে `models/trained_models/`, `models/rhythm_models/`, `models/optimized_models/` | `cardio_results_[<task>_]plain/aug/deploy.zip` ও `live/` | `/content/cardio_results_*.zip` |
 
-*(দ্রষ্টব্য: বর্তমান সংযোগ ব্যবস্থা সম্পূর্ণরূপে `code.zip` ও `My Drive/cardio_colab/`-ভিত্তিক; সরাসরি GitHub `git clone/pull` সংযোগ এতে ব্যবহৃত হয়নি।)*
+*(দ্রষ্টব্য: বর্তমান সংযোগ ব্যবস্থা সম্পূর্ণরূপে `code.zip` ও `My Drive/cardio_colab/`-ভিত্তিক; Colab রানটাইমের ভেতর সরাসরি `git pull` ব্যবহৃত হয়নি।)*
