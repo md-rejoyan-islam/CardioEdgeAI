@@ -4,7 +4,7 @@ Complete end-to-end guides and technical READMEs explaining how every part of **
 
 | # | Guide File | Topics Covered |
 |---|---|---|
-| `00` | [00-how-the-whole-project-works.md](00-how-the-whole-project-works.md) | End-to-end flowchart & 10-step project pipeline |
+| `00` | [00-how-the-whole-project-works.md](00-how-the-whole-project-works.md) | End-to-end flowchart & 11-step project pipeline |
 | `01` | [01-how-to-setup-python-and-tools.md](01-how-to-setup-python-and-tools.md) | Python environment, directory layout & dependencies |
 | `02` | [02-all-9-ecg-datasets-explained.md](02-all-9-ecg-datasets-explained.md) | All 9 public ECG databases, counts & sources |
 | `03` | [03-how-to-read-raw-ecg-files-and-labels.md](03-how-to-read-raw-ecg-files-and-labels.md) | Reading WFDB `.dat/.hea/.atr` & `.mat` ECG files |
