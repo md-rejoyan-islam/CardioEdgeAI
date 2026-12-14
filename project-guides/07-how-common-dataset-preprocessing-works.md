@@ -20,7 +20,7 @@
 ### প্রসেসিং ও যাচাইয়ের সংক্ষিপ্ত কর্মপদ্ধতি
 1. **আর্কাইভ এক্সট্র্যাকশন:** `python src/data/extract_archives.py` দ্বারা প্রতিটি আর্কাইভ থেকে `data/raw/<name>/`-এ কাঁচা ফাইল বিন্যাস।
 2. **একীভূত কনভার্শন:** প্রতিটি ডেটাবেসের `python -I src/data/convert_<name>.py` স্ক্রিপ্টের মাধ্যমে লিড নির্বাচন (`Lead II` / একক লিড) → `360 Hz` রিস্যাম্পলিং → `0.5–40 Hz` ফিল্টারিং → R-peak শনাক্তকরণ → Z-score নরমালাইজেশন → `360`-স্যাম্পল (`144 + 216`) উইন্ডো কর্তন ও লেবেলিং (`data/.cache/common/<name>/`)।
-3. **মাস্টার ও NSTDB সংযোজন:** `python src/data/build_master.py` ও `python -I src/data/duplicates.py` দ্বারা সমস্ত অংশ একত্র করে রোগী-ভিত্তিক `fit / val / test` বিভাজনসহ `data/processed/master_common.npz` (`8`টি ডেটাবেস) এবং `python -I src/data/convert_nstdb.py` দ্বারা `nstdb_noise.npz` ও `nstdb_stress.npz` নির্মাণ।
+3. **মাস্টার, স্লিম-টাস্ক ও NSTDB সংযোজন:** `python src/data/build_master.py` ও `python -I src/data/duplicates.py` দ্বারা সমস্ত অংশ একত্র করে রোগী-ভিত্তিক `fit / val / test` বিভাজনসহ `data/processed/master_common.npz` (`8`টি ডেটাবেস), `python -I src/data/slim_master.py` দ্বারা `master_train.npz` (`beat` / `beat7`) ও `--rhythm` দ্বারা `data/processed/master_rhythm.npz` (`6`-ক্লাস রিদম), এবং `python -I src/data/convert_nstdb.py` দ্বারা `nstdb_noise.npz` ও `nstdb_stress.npz` নির্মাণ।
 4. **ভ্যালিডেশন ও স্বাধীন অডিট:** `validate_master.py`, `audit_master.py` এবং `audit_all_records.py` দ্বারা প্রতিটি উইন্ডো, লেবেল ও বিভাজনের পূর্ণ নির্ভুলতা যাচাই (যার পরই মডেল ট্রেইনিং ও অপ্টিমাইজেশন ধাপ পরিচালিত হয়)।
 
 ---
@@ -809,7 +809,9 @@ python -I src/data/convert_nstdb.py        # নয়েজ ব্যাংক ও
 python src/data/build_master.py
 ```
 
-স্ক্রিপ্টটি `data/.cache/common/<name>/`-এর সমস্ত অংশ একত্রিত করে `data/processed/master_common.npz` নির্মাণ করে এবং পূর্ণসংখ্যার ডিকশনারি এনকোডিং প্রয়োগ করে (`master["rhythm_grp_values"][master["rhythm_grp"]]`)। নির্মাণের সময় `data/.cache/common/master_X.npy` নামে একটি memory-mapped বাফার সৃষ্টি হয়, যা **`common.load_master(mmap_x=True)`**-এর মাধ্যমে সম্পূর্ণ `2.7 GB` RAM-এ লোড না করেই দ্রুত পঠনের জন্য সংরক্ষণ করা জরুরি।
+স্ক্রিপ্টটি `data/.cache/common/<name>/`-এর সমস্ত অংশ একত্রিত করে `data/processed/master_common.npz` নির্মাণ করে এবং পূর্ণসংখ্যার ডিকশনারি এনকোডিং প্রয়োগ করে (`master["rhythm_grp_values"][master["rhythm_grp"]]`)। নির্মাণের সময় `data/.cache/common/master_X.npy` নামে একটি memory-mapped বাফার সৃষ্টি হয়, যা **`common.load_master(mmap_x=True)`**-এর মাধ্যমে সম্পূর্ণ `2.7 GB` RAM-এ লোড না করেই দ্রুত পঠনের জন্য সংরক্ষণ করা জরুরি। এরপর `src/data/slim_master.py` দিয়ে ট্রেনিং ও Colab-এর জন্য দুটি স্লিমড ফাইল তৈরি হয়:
+- **`master_train.npz` (`770,441` রো):** লেবেলযুক্ত বিট (`N, S, V, F, Q` + `beat_sym` `L/R`) — `beat` ও `beat7` টাস্কের জন্য।
+- **`master_rhythm.npz` (`546,348` রো):** প্রতিটি রিদম ক্লাসের (`SR, AFIB, AFL, BRADY, TACHY, OTHER`) ব্যালান্সড ২০-বিট ব্লক — `rhythm` টাস্কের জন্য।
 
 ### ৪.২ রোগী-ভিত্তিক ডেটা বিভাজন (`Fit / Val / Test`)
 
@@ -1110,7 +1112,7 @@ rr_next = np.r_[np.where(same, gap, np.nan), np.nan]
 
 ### ৬.৩ মডেল ট্রেইনিং, অগমেন্টেশন ও Google Colab পাইপলাইন
 
-- **ক্লাস ওয়েট (`common_data.class_weights()`):** `N 0.046`, `S 0.585`, `V 0.24` (ট্রেইনিং লগে `class weights:` লাইন দিয়ে যাচাইযোগ্য)।
+- **মাল্টি-টাস্ক ও ক্লাস ওয়েট (`common_data.class_weights()`):** `beat` (`3`-ক্লাস: `N 0.046`, `S 0.585`, `V 0.24`), `beat7` (`7`-ক্লাস `N, L, R, S, V, F, Q`: smoothed inverse-frequency weights), এবং `rhythm` (`6`-ক্লাস `SR, AFIB, AFL, BRADY, TACHY, OTHER`)—এই তিনটি টাস্কেই `train_common_nn.py` ও `train_common_classical.py` (`--task beat|beat7|rhythm`) কাজ করে।
 - **ইনপুট অর্ডার ও ব্যাচ জেনারেশন:** TFLite গ্রাফে ইনপুট ক্রম (`rr` পূর্বে, `window` পরে) অনুযায়ী `common_bench.convert` ক্যালিব্রেশন স্যাম্পল সাজিয়ে দেয় এবং সিকোয়েন্স মডেল (`9, 10`) মেমোরি সীমার মধ্যে রাখতে `batches()` জেনারেটর ব্যবহৃত হয়।
 
 ```bash
@@ -1123,15 +1125,16 @@ python -I src/evaluation/noise_robustness.py --tag aug
 python -I src/evaluation/test_c_by_database.py --tag aug
 ```
 
-**Google Colab (`notebooks/Train_Common_Colab.ipynb`):**
+**Google Colab (`notebooks/Train_Common_Colab.ipynb`, ডিফল্ট `TASK = "beat7+rhythm"` — সব ১৩টি মডেল `1-by-1` Drive `live/`-এ সিঙ্ক হয়):**
 ```bash
-tools/colab_bundle.sh                                # code.zip + master_train.npz (762 MB) + NSTDB বান্ডেল
-tools/colab_takeback.sh cardio_results_plain.zip     # ডাউনলোডকৃত ফলাফল সমন্বয় ও ল্যাপটপ লেটেন্সি পরিমাপ
+tools/colab_bundle.sh                                # code.zip + master_train.npz + master_rhythm.npz + NSTDB (~1.4 GB)
+tools/colab_takeback.sh cardio_results_plain.zip     # ডাউনলোডকৃত ফলাফল সমন্বয়, অপ্টিমাইজ ও ল্যাপটপ লেটেন্সি পরিমাপ
 ```
 
-**মডেল ইউনিট টেস্ট:**
+**মডেল ও মাল্টি-টাস্ক ইউনিট টেস্ট:**
 ```bash
 python tests/test_common_models.py                   # int8 port, RBF নমুনা ও সিকোয়েন্স ব্যাচ (৮টি টেস্ট)
+python tests/test_common_tasks.py                    # beat7, rhythm, classical multi-task ও live_analyze টেস্ট
 ```
 
 ### ৬.৪ চার-স্তরের মাল্টি-অ্যারিদমিয়া পাইপলাইন
@@ -1153,22 +1156,22 @@ python tests/test_common_models.py                   # int8 port, RBF নমু�
       <td style="text-align: left;"><code>1–2 s</code> সিগন্যাল; যাচাই: <code>Challenge 2017 ~</code> (<code>9,577</code> বিট) ও <code>nstdb_stress.npz</code></td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>২. Rate Engine</strong></td>
-      <td style="text-align: left;">Bradycardia (<code>&lt; 60 bpm</code>), Tachycardia (<code>&gt; 100 bpm</code>), ঐচ্ছিক Sinus Arrhythmia</td>
-      <td style="text-align: left;"><code>RR</code> ইন্টারভ্যাল ও HRV গাণিতিক নিয়ম (<code>0 KB</code>)</td>
-      <td style="text-align: left;">শেষ <code>8–16</code> <code>RR</code> ইন্টারভ্যাল; যাচাই: <code>BRADY</code> (<code>145,640</code>), <code>TACHY</code> (<code>161,149</code>)</td>
+      <td style="text-align: left;"><strong>২. Rate Engine ও প্যাটার্ন রুল</strong></td>
+      <td style="text-align: left;">Bradycardia (<code>&lt; 60 bpm</code>), Tachycardia (<code>&gt; 100 bpm</code>), HRV এবং <strong><code>VT (&gt;=3 V)</code>, <code>Bigeminy / Couplet</code>, <code>Sinus Pause (RR &gt; 2.0 s)</code>, <code>SVT Run</code></strong></td>
+      <td style="text-align: left;"><code>RR</code> ইন্টারভ্যাল, বিট সিকোয়েন্স ও HRV গাণিতিক নিয়ম (<code>0 KB</code>)</td>
+      <td style="text-align: left;">ধারাবাহিক বিট ও <code>RR</code> ইন্টারভ্যাল (<code>live_analyze.py</code> ও ফার্মওয়্যার থ্রেশহোল্ড)</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>৩. Beat Classifier</strong></td>
-      <td style="text-align: left;"><code>N</code>, <code>S</code>, <code>V</code></td>
-      <td style="text-align: left;">Quantized <code>INT8</code> নেটওয়ার্ক</td>
-      <td style="text-align: left;"><code>360</code>-স্যাম্পল উইন্ডো + <code>4</code> <code>RR</code> ফিচার (<code>y == N/S/V</code>)</td>
+      <td style="text-align: left;"><strong>৩. Beat Classifier (<code>beat</code> / <code>beat7</code>)</strong></td>
+      <td style="text-align: left;"><code>N, S, V</code> (<code>beat</code>) এবং <code>N, L, R, S, V, F, Q</code> (<code>beat7</code>)</td>
+      <td style="text-align: left;">Quantized <code>INT8</code> ও <code>Classical</code> মডেল</td>
+      <td style="text-align: left;"><code>360 Hz</code>, <code>360</code>-স্যাম্পল বিট উইন্ডো + <code>4</code> <code>RR</code> ফিচার (<code>master_train.npz</code>)</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>৪. Rhythm Strip Model</strong></td>
-      <td style="text-align: left;"><code>SR</code> / <code>AFib</code> / <code>AFL</code>, পরবর্তীতে রেকর্ড-লেভেল <code>LBBB</code>/<code>RBBB</code></td>
-      <td style="text-align: left;">RR-বেসলাইন ও ডাউনস্যাম্পলকৃত <code>5–10 s</code> <code>INT8</code> নেটওয়ার্ক</td>
-      <td style="text-align: left;"><code>180 Hz</code> (<code>1800</code> স্যাম্পল) বা <code>120 Hz</code> (<code>1200</code> স্যাম্পল) স্ট্রিপ (<code>master_rhythm.npz</code>)</td>
+      <td style="text-align: left;"><strong>৪. Rhythm Classifier (<code>rhythm</code>)</strong></td>
+      <td style="text-align: left;"><code>SR</code>, <code>AFIB</code>, <code>AFL</code>, <code>BRADY</code>, <code>TACHY</code>, <code>OTHER</code> (<code>SVT/WPW</code>)</td>
+      <td style="text-align: left;"><code>master_rhythm.npz</code>-এ <code>1..10kd</code> মাল্টি-টাস্ক মডেল ও রেকর্ডিং-গড় প্রেডিকশন</td>
+      <td style="text-align: left;"><code>360 Hz</code> ব্যালান্সড ২০-বিট ব্লকের <code>360</code>-স্যাম্পল উইন্ডো + <code>4</code> <code>RR</code> / ৫-বিট কনটেক্সট</td>
     </tr>
   </tbody>
 </table>
@@ -1397,7 +1400,7 @@ python tests/test_common_models.py                   # int8 port, RBF নমু�
       <td style="text-align: left;">LBBB / RBBB</td>
       <td style="text-align: left;"><code>beat_sym</code> (<code>L</code>/<code>R</code>) ও <code>dx</code></td>
       <td style="text-align: left;">Beat-level <code>18,499</code> (<code>mitdb</code>+<code>incart</code>); Record-level <code>LBBB 1,012</code>, <code>RBBB 3,047</code> রেকর্ড</td>
-      <td style="text-align: left;"><code>SYMBOL_TO_GROUP</code> (<code>N</code>) অপরিবর্তিত; <code>dx</code> দিয়ে প্রসেস ৪-এ রিদম/স্ট্রিপ মডেল</td>
+      <td style="text-align: left;">৩-ক্লাস <code>beat</code> টাস্কে <code>SYMBOL_TO_GROUP</code> (<code>N</code>) অপরিবর্তিত; <strong>৭-ক্লাস <code>beat7</code> টাস্কে</strong> <code>L</code> ও <code>R</code> সরাসরি আলাদা ক্লাস হিসেবে ট্রেইন হয়</td>
     </tr>
   </tbody>
 </table>
