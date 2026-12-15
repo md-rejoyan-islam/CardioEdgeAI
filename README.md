@@ -430,14 +430,14 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 | [`docs/COMMON_MODELS.md`](docs/COMMON_MODELS.md) | 🧪 Common-dataset 13-model benchmark report (`common_report.py`) |
 | [`docs/DATASETS.md`](docs/DATASETS.md) | 📦 All 9 databases, common format schema, split & audit details |
 | [`docs/LIVE_DEMO.md`](docs/LIVE_DEMO.md) | 🔴 CardioTouch 3000 watch-folder & capture guide |
-| [`docs/MARKET_ECG_DEVICES_COMPARISON.md`](docs/MARKET_ECG_DEVICES_COMPARISON.md) | 🏥 Market comparison of commercial portable/wearable ECG devices vs CardioEdgeAI |
 | [`docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx`](docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx) | 🇧🇩 Thesis master plan (Bengali, 15 chapters) |
-| [`project-guides/00-how-the-whole-project-works.md`](project-guides/00-how-the-whole-project-works.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`20`) |
+| [`project-guides/00-how-the-whole-project-works.md`](project-guides/00-how-the-whole-project-works.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`21`) |
 | [`project-guides/08-all-models-and-architectures-compared.md`](project-guides/08-all-models-and-architectures-compared.md) | 🧠 Detailed model comparison (`1..10kd`, complementary modules & `S1–S5`) |
 | [`project-guides/12-colab-notebook-cells-and-toggles-guide.md`](project-guides/12-colab-notebook-cells-and-toggles-guide.md) | 📓 Colab notebook internals, toggles & resume workflow |
 | [`project-guides/14-how-int8-quantization-and-esp32-headers-work.md`](project-guides/14-how-int8-quantization-and-esp32-headers-work.md) | ⚡ INT8 quantization, TFLM arena & C-header pipeline |
 | [`project-guides/19-how-to-test-models-live-with-ecg-uploads.md`](project-guides/19-how-to-test-models-live-with-ecg-uploads.md) | 🌐 Step-by-step web live upload & dataset testing guide |
 | [`project-guides/20-how-website-shows-benchmarks-and-all-arrhythmia-reports.md`](project-guides/20-how-website-shows-benchmarks-and-all-arrhythmia-reports.md) | 📊 Web 3-tab benchmarks, live report inspection & 3-layer arrhythmia detection note |
+| [`project-guides/21-market-ecg-devices-comparison.md`](project-guides/21-market-ecg-devices-comparison.md) | 🏥 Market comparison of commercial portable/wearable ECG devices vs CardioEdgeAI |
 | [`website/README.md`](website/README.md) | 🖥️ Web dashboard & supported ECG formats documentation |
 | [`machine/README.md`](machine/README.md) | 🫀 Lab CardioTouch 3000 machine & protocol |
 | [`deploy/esp32/README.md`](deploy/esp32/README.md) | 🚀 ESP32-S3 firmware setup, BOM & memory budget |
