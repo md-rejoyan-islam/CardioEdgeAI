@@ -289,7 +289,7 @@ CardioEdgeAI/
 │   └── 📂 esp32/           # ESP32-S3 TFLite Micro firmware (CardioEdgeAI.ino + model.h)
 ├── 📂 website/             # Live ECG upload analyzer (index.html) & 3-tab Model Lab (models.html)
 ├── 📂 tools/               # launch_web.sh, web_server.py, optimize_models.py, export_web_models.py,
-│                           # colab_bundle.sh, colab_takeback.sh, train_common_all.sh, tflm_arena.cc, drive_sync.sh
+│                           # build_common_all.sh, colab_bundle.sh, colab_takeback.sh, train_common_all.sh, tflm_arena.cc, drive_sync.sh
 ├── 📂 tests/               # test_common_format.py, test_common_models.py, test_common_tasks.py,
 │                           # test_live_pipeline.py, check_docs.py
 ├── 📂 notebooks/           # Colab previews + Train_Common_Colab.ipynb
@@ -328,21 +328,13 @@ python tests/test_live_pipeline.py            # end-to-end live-path check
 <summary>📦 B — 9-database common format, Colab training & MCU optimization</summary>
 
 ```bash
-# 1) Extract & convert all 9 databases -> master_common.npz + NSTDB
-python src/data/extract_archives.py
-python src/data/convert_mitdb.py --workers 4
-python src/data/convert_ptbxl.py
-python src/data/convert_chapman.py
-python src/data/convert_afdb.py
-python src/data/convert_svdb.py --workers 4
-python src/data/convert_incartdb.py --workers 4
-python src/data/convert_cpsc2018.py
-python src/data/convert_challenge2017.py
-python src/data/convert_nstdb.py
-python src/data/build_master.py
-python -I src/data/duplicates.py
-python src/data/validate_master.py            # 20/20 checks
-python src/data/audit_master.py               # 25/25 checks
+# 1) One-command full common dataset build (extract, convert all 9 DBs, master_common, master_rhythm, NSTDB & validate):
+./tools/build_common_all.sh --extract
+
+# Or run individual steps manually:
+# python src/data/extract_archives.py
+# python src/data/convert_mitdb.py --workers 4   # (+ svdb, incartdb, ptbxl, chapman, cpsc2018, challenge2017, afdb, nstdb)
+# python src/data/build_master.py && python -I src/data/duplicates.py && python src/data/validate_master.py
 
 # 2) Build Colab bundle (code.zip, master_train.npz, master_rhythm.npz, nstdb_*.npz)
 bash tools/colab_bundle.sh
