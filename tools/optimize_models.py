@@ -109,10 +109,13 @@ def find_int8_tflite(key: str, tag: str) -> Path | None:
 
 
 def load_tflm_map() -> dict:
-    p = REPO / "docs" / "common_results" / "tflm.json"
-    if not p.is_file():
-        return {}
-    return json.loads(p.read_text(encoding="utf-8")).get("models", {})
+    for p in (
+        REPO / "models" / "optimized_models" / "reports" / "tflm.json",
+        REPO / "docs" / "common_results" / "tflm.json",
+    ):
+        if p.is_file():
+            return json.loads(p.read_text(encoding="utf-8")).get("models", {})
+    return {}
 
 
 def collect_jsons() -> dict[tuple[str, str], Path]:

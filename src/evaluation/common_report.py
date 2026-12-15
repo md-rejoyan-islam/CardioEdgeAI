@@ -24,7 +24,7 @@ from src.data import common  # noqa: E402
 from src.models import common_data  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-RESULTS_DIR = ROOT / "docs" / "common_results"
+RESULTS_DIR = ROOT / "models" / "optimized_models" / "reports"
 TRAINED_DIR = ROOT / "models" / "trained_models"
 KB = 1024
 
@@ -184,7 +184,9 @@ def later(before: dict, after: dict, test: str, kind: str) -> str:
 
 def main() -> None:
     records = {key: load(key) for key, _ in ORDER}
-    tflm, v1 = load("tflm"), json.loads((ROOT / "docs" / "results.json").read_text(encoding="utf-8"))
+    v1_path = ROOT / "docs" / "results.json"
+    tflm = load("tflm")
+    v1 = json.loads(v1_path.read_text(encoding="utf-8")) if v1_path.is_file() else {}
     master = common.load_master(mmap_x=True)
     letters = master["y_values"][master["y"]]
     counts = {cls: int((letters == cls).sum()) for cls in "NSVFQU"}

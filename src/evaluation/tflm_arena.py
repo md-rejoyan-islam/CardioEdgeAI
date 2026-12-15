@@ -23,7 +23,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from src.config import MODELS_DIR  # noqa: E402
 
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "docs" / "common_results"
+RESULTS_DIR = Path(__file__).resolve().parents[2] / "models" / "optimized_models" / "reports"
 FILES = {"int8": "int8.tflite", "float32": "float32.tflite"}
 INVOKES = 2000
 
