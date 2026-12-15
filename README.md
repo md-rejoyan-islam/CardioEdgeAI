@@ -430,6 +430,7 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 | [`docs/COMMON_MODELS.md`](docs/COMMON_MODELS.md) | 🧪 Common-dataset 13-model benchmark report (`common_report.py`) |
 | [`docs/DATASETS.md`](docs/DATASETS.md) | 📦 All 9 databases, common format schema, split & audit details |
 | [`docs/LIVE_DEMO.md`](docs/LIVE_DEMO.md) | 🔴 CardioTouch 3000 watch-folder & capture guide |
+| [`docs/MARKET_ECG_DEVICES_COMPARISON.md`](docs/MARKET_ECG_DEVICES_COMPARISON.md) | 🏥 Market comparison of commercial portable/wearable ECG devices vs CardioEdgeAI |
 | [`docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx`](docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx) | 🇧🇩 Thesis master plan (Bengali, 15 chapters) |
 | [`project-guides/00-how-the-whole-project-works.md`](project-guides/00-how-the-whole-project-works.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`20`) |
 | [`project-guides/08-all-models-and-architectures-compared.md`](project-guides/08-all-models-and-architectures-compared.md) | 🧠 Detailed model comparison (`1..10kd`, complementary modules & `S1–S5`) |
