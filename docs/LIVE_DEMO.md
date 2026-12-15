@@ -64,7 +64,7 @@ Bionet support for the CardioTouch 3000 communication protocol
 The thesis' continuous real-time pipeline is the ESP32 firmware in
 `deploy/esp32/` (AD8232 front end, beat-by-beat output on serial). The
 CardioTouch is the *reference/validation* device; the AD8232 rig is the
-*wearable* being demonstrated. See `docs/PHASE6.md`.
+*wearable* being demonstrated. See [`deploy/esp32/README.md`](../deploy/esp32/README.md).
 
 ## What was verified without hardware
 

@@ -47,12 +47,11 @@ Follow it top-to-bottom every time so every recording is usable.
 
 ## 4. After the session
 
-- Copy the whole export folder into `data/external/` (git-ignored) for
+- Copy the whole export folder into `captures/` (git-ignored) for
   analysis; keep the raw originals on a backup drive.
 - Any arrhythmia findings a clinician labels beat-by-beat become the
-  only ground truth for external S/V performance (see
-  [`../../docs/PHASE7.md`](../../docs/PHASE7.md)).
-- Update `docs/PHASE7.md` results tables as the collection grows.
+  only ground truth for external S/V performance.
+- Update [`../../docs/RESULTS.md`](../../docs/RESULTS.md) (or evaluation logs) as the collection grows.
 
 ## Quick command reference
 

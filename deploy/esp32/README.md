@@ -55,7 +55,7 @@ scale/zero-point (same path as `src/models/quantize.py`).
 
 One deliberate difference: the on-device R detector is a derivative +
 adaptive threshold (training used gold-standard annotations). Its quality
-must be reported separately — see `docs/PHASE6.md`.
+must be evaluated separately — see `project-guides/en/16-how-to-flash-esp32-firmware-and-run-tests.md`.
 
 ## Safety
 

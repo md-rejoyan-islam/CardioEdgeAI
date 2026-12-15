@@ -249,10 +249,10 @@ Launch the interactive dashboard and Python inference backend locally:
 
 | # | Finding | Evidence |
 |---|---|---|
-| 1️⃣ | **Morphology alone cannot detect S beats inter-patient** — supraventricular ectopy is defined by *premature timing*. Adding 4 cheap RR scalars tripled S-F1 (`0.10 → 0.30`) | [`docs/PHASE4.md`](docs/PHASE4.md) |
+| 1️⃣ | **Morphology alone cannot detect S beats inter-patient** — supraventricular ectopy is defined by *premature timing*. Adding 4 cheap RR scalars tripled S-F1 (`0.10 → 0.30`) | [`docs/RESULTS.md`](docs/RESULTS.md) |
 | 2️⃣ | **The textbook R-detector default is a trap**: Pan-Tompkins scored `F1 = 0.63` on filtered signals (missed ~⅓ of beats); NeuroKit's scored `0.93` — the largest end-to-end accuracy fix | [`docs/RESULTS.md`](docs/RESULTS.md) |
 | 3️⃣ | **Oversampling buys float accuracy and sells quantization robustness** — v2 hit `0.718` float but collapsed under INT8 PTQ under *every* calibration strategy | [`docs/RESULTS.md`](docs/RESULTS.md) |
-| 4️⃣ | **TFLite cannot integer-quantize `Conv1D`-first graphs** (`conv.cc input->dims->size != 4`) — the `Conv2D((1,k))` pattern fixes it cleanly | [`docs/PHASE5.md`](docs/PHASE5.md) |
+| 4️⃣ | **TFLite cannot integer-quantize `Conv1D`-first graphs** (`conv.cc input->dims->size != 4`) — the `Conv2D((1,k))` pattern fixes it cleanly | [`project-guides/en/14-how-int8-quantization-and-esp32-headers-work.md`](project-guides/en/14-how-int8-quantization-and-esp32-headers-work.md) |
 | 5️⃣ | **Quantization acted as a mild regularizer** — INT8 marginally outperformed float on both v1 and common-DB Model 6 (`0.7381 → 0.7389` Macro-F1) | [`docs/RESULTS.md`](docs/RESULTS.md) |
 | 6️⃣ | **The inference-time R detector is the wrong tool for labelling a database.** On 10-s strips `neurokit` loses fast SVT rhythms (`0.75` sensitivity `> 167 bpm`). A 3-detector consensus reaches `F1 = 0.9948` | [`src/evaluation/peak_detector_eval.py`](src/evaluation/peak_detector_eval.py) |
 | 7️⃣ | **A record-level diagnosis is not a beat label.** "PVC" on a 10-s record does not locate the beat — so only confirmed-normal records contribute `N` beats, keeping others as `U` with diagnosis metadata | [`src/data/convert_ptbxl.py`](src/data/convert_ptbxl.py) |
@@ -369,7 +369,7 @@ python -I src/evaluation/common_report.py
 
 Software: Arduino IDE + **esp32** board package + **TensorFlowLite_ESP32**. Upload [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) (with generated `_model.h` headers from `models/optimized_models/headers/`), open Serial Monitor @ `115200` to stream beat verdicts.
 
-> Full firmware guide & bring-up checklist: [`docs/PHASE6.md`](docs/PHASE6.md) · [`deploy/esp32/README.md`](deploy/esp32/README.md) · [`project-guides/16-how-to-flash-esp32-firmware-and-run-tests.md`](project-guides/16-how-to-flash-esp32-firmware-and-run-tests.md)
+> Full firmware guide & bring-up checklist: [`deploy/esp32/README.md`](deploy/esp32/README.md) · [`project-guides/16-how-to-flash-esp32-firmware-and-run-tests.md`](project-guides/16-how-to-flash-esp32-firmware-and-run-tests.md) · [`project-guides/en/16-how-to-flash-esp32-firmware-and-run-tests.md`](project-guides/en/16-how-to-flash-esp32-firmware-and-run-tests.md)
 
 ## 🔌 Wearable hardware plan
 
@@ -425,7 +425,6 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 
 | 📄 Document | Contents |
 |---|---|
-| [`PHASE1`](docs/PHASE1.md) · [`PHASE2`](docs/PHASE2.md) · [`PHASE3`](docs/PHASE3.md) · [`PHASE4`](docs/PHASE4.md) · [`PHASE5`](docs/PHASE5.md) · [`PHASE6`](docs/PHASE6.md) · [`PHASE7`](docs/PHASE7.md) | 1️⃣–7️⃣ Phase-by-phase engineering logs (setup → preprocessing → baselines → CNN → INT8 → ESP32 → clinical plan) |
 | [`docs/RESULTS.md`](docs/RESULTS.md) | 📊 v1 consolidated results, ablations, R-detector evaluation |
 | [`docs/COMMON_MODELS.md`](docs/COMMON_MODELS.md) | 🧪 Common-dataset 13-model benchmark report (`common_report.py`) |
 | [`docs/DATASETS.md`](docs/DATASETS.md) | 📦 All 9 databases, common format schema, split & audit details |
