@@ -14,7 +14,7 @@
 #
 # A model whose result file exists is skipped, so an interrupted run resumes
 # where it stopped. Everything a step prints is kept in
-# data/.cache/train/<tag>.log (plain.log without a tag). Results go to
+# data/.cache/train_logs/<tag>.log (plain.log without a tag). Results go to
 # <model>[_<tag>].json & trained weights go together in models/trained_models/[<tag>/]<model>/.
 #
 # On this machine the classical models take a few minutes and the networks
@@ -45,7 +45,7 @@ for ((i = 0; i < ${#pass[@]}; i++)); do
   [ "${pass[$i]}" = "--tag" ] && tag="${pass[$((i + 1))]}"
 done
 suffix=""; [ -n "$tag" ] && suffix="_$tag"
-log="data/.cache/train/${tag:-plain}.log"
+log="data/.cache/train_logs/${tag:-plain}.log"
 mkdir -p "$(dirname "$log")"
 
 wanted() { [ -z "$only" ] || [[ "$only" == *",$1,"* ]]; }

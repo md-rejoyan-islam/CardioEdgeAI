@@ -122,7 +122,7 @@ tools/colab_takeback.sh ~/Downloads/cardio_results_plain.zip
 tools/colab_takeback.sh ~/Downloads/live-*.zip
 ```
 
-*(Note: `train_common_all.sh` and Colab's `live/` sync automatically skip already completed models and resume from the remaining ones; the `--force` flag is used for retraining, and execution logs are stored in `data/.cache/train/`.)*
+*(Note: `train_common_all.sh` and Colab's `live/` sync automatically skip already completed models and resume from the remaining ones; the `--force` flag is used for retraining, and execution logs are stored in `data/.cache/train_logs/`.)*
 
 ### 1.4 Verification Criteria (Process 1 Verification)
 

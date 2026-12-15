@@ -122,7 +122,7 @@ tools/colab_takeback.sh ~/Downloads/cardio_results_plain.zip
 tools/colab_takeback.sh ~/Downloads/live-*.zip
 ```
 
-*(দ্রষ্টব্য: `train_common_all.sh` এবং Colab-এর `live/` সিঙ্ক ইতিমধ্যে সম্পন্ন মডেলসমূহ স্বয়ংক্রিয়ভাবে পরিহার করে অবশিষ্ট অংশ থেকে পুনরায় শুরু করে; পুনঃপ্রশিক্ষণের জন্য `--force` ফ্ল্যাগ ব্যবহৃত হয় এবং কার্যবিবরণী `data/.cache/train/`-এ সংরক্ষিত থাকে।)*
+*(দ্রষ্টব্য: `train_common_all.sh` এবং Colab-এর `live/` সিঙ্ক ইতিমধ্যে সম্পন্ন মডেলসমূহ স্বয়ংক্রিয়ভাবে পরিহার করে অবশিষ্ট অংশ থেকে পুনরায় শুরু করে; পুনঃপ্রশিক্ষণের জন্য `--force` ফ্ল্যাগ ব্যবহৃত হয় এবং কার্যবিবরণী `data/.cache/train_logs/`-এ সংরক্ষিত থাকে।)*
 
 ### ১.৪ যাচাই মানদণ্ড (Process 1 Verification)
 
