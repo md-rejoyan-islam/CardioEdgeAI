@@ -51,7 +51,7 @@ Follow it top-to-bottom every time so every recording is usable.
   analysis; keep the raw originals on a backup drive.
 - Any arrhythmia findings a clinician labels beat-by-beat become the
   only ground truth for external S/V performance.
-- Update [`../../project-guides/en/08-all-models-and-architectures-compared.md`](../../project-guides/en/08-all-models-and-architectures-compared.md) or benchmark JSONs as the collection grows.
+- Update [`../../project-guides/10-all-models-and-architectures-compared.md`](../../project-guides/10-all-models-and-architectures-compared.md) or benchmark JSONs as the collection grows.
 
 ## Quick command reference
 

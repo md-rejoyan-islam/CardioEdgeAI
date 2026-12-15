@@ -1,104 +1,104 @@
-# CardioEdgeAI — সম্পূর্ণ প্রজেক্ট ওয়ার্কফ্লো (End-to-End Flowchart & Steps)
+# CardioEdgeAI — Complete Project Workflow (End-to-End Flowchart & Steps)
 
-*হার্ডওয়্যার ও সেন্সর নির্বাচন থেকে শুরু করে ৯টি ডেটাসেট প্রসেসিং (`beat`, `beat7`, `rhythm`), ১৩টি মডেলের মাল্টি-টাস্ক ট্রেইনিং, MCU অপ্টিমাইজেশন (`TFLM Arena <= 48 KB`), ওয়েব ড্যাশবোর্ডে লাইভ ECG ফাইল আপলোড ও ৩-লেয়ার অ্যারিদমিয়া টেস্ট, পূর্ণাঙ্গ ESP32-S3 ফার্মওয়্যার (`Beat + Rhythm + SQI + Rate + Pattern Rules + OLED/Wi-Fi`) এবং চূড়ান্ত হার্ডওয়্যার/ল্যাব ভ্যালিডেশন পর্যন্ত সম্পূর্ণ প্রজেক্টের ধাপভিত্তিক প্রক্রিয়া।*
+*Step-by-step end-to-end pipeline of the entire project: from hardware and sensor selection through 9-dataset processing (`beat`, `beat7`, `rhythm`), multi-task training of 13 models, MCU optimization (`TFLM Arena <= 48 KB`), live ECG file upload and 3-layer arrhythmia testing on the web dashboard, full ESP32-S3 firmware (`Beat + Rhythm + SQI + Rate + Pattern Rules + OLED/Wi-Fi`), and final hardware/lab validation.*
 
 ---
 
-## ১. প্রজেক্টের সম্পূর্ণ ফ্লোচার্ট (End-to-End Flowchart)
+## 1. End-to-End Project Flowchart
 
 ```mermaid
 flowchart TD
-    S1["1. Single-Lead ECG Sensor নির্বাচন (AD8232 অথবা MAX30003)"] --> S2["2. MCU, ডিসপ্লে ও পাওয়ার সার্কিট (ESP32-S3 + Battery, Fixed 5V/3.3V, OLED)"]
-    S2 --> S3["3. ৯টি Raw ECG ডেটাসেট সংগ্রহ (MITDB, PTB-XL, AFDB, Chapman, SVDB, INCART, CPSC2018, CinC2017, NSTDB)"]
-    S3 --> S4["4. Common Format ও Multi-Task ডেটা (360 Hz, 0.5-40 Hz -> master_common.npz [beat/beat7], master_rhythm.npz [rhythm], NSTDB)"]
-    S4 --> S5["5. মডেল ট্রেইনিং (১৩টি মডেল: ৭ Neural + ৬ Classical/Benchmark · Plain/Aug -> Laptop / Colab 1-by-1 Save)"]
-    S5 --> S6["6. প্রাথমিক পারফরম্যান্স ও বেঞ্চমার্ক যাচাই (Tests A-D Macro-F1, Per-Class F1, Before vs After)"]
-    S6 --> S7["7. MCU Optimization ও Arena চেক (Full-INT8 .tflite, C-Port, _model.h, TFLM Arena <= 48 KB)"]
-    S7 --> S8["8. ওয়েব ড্যাশবোর্ড ও লাইভ ECG আপলোড টেস্ট (৩-ট্যাব মডেল ল্যাব + ৩-লেয়ার Beat/Rhythm/Pattern Rules + Report)"]
-    S8 --> S9["9. পূর্ণ ESP32-S3 ফার্মওয়্যার ফ্ল্যাশ (Beat + Rhythm _model.h, SQI Gate, Rate Engine, Pattern Rules, OLED ও Wi-Fi)"]
-    S9 --> S10["10. লাইভ ডিভাইস মনিটরিং ও রিপোর্ট (OLED + Wi-Fi ওয়েবপেজ, Category Alert, Battery % ও Report Download)"]
-    S10 --> S11["11. চূড়ান্ত হার্ডওয়্যার ও ল্যাব ভ্যালিডেশন (On-Board Latency ms, RAM/Flash KB, Power mW ও Bionet CardioTouch 3000)"]
+    S1["1. Select Single-Lead ECG Sensor (AD8232 or MAX30003)"] --> S2["2. MCU, Display & Power Circuit (ESP32-S3 + Battery, Fixed 5V/3.3V, OLED)"]
+    S2 --> S3["3. Acquire 9 Raw ECG Datasets (MITDB, PTB-XL, AFDB, Chapman, SVDB, INCART, CPSC2018, CinC2017, NSTDB)"]
+    S3 --> S4["4. Common Format & Multi-Task Data (360 Hz, 0.5-40 Hz -> master_common.npz [beat/beat7], master_rhythm.npz [rhythm], NSTDB)"]
+    S4 --> S5["5. Model Training (13 Models: 7 Neural + 6 Classical/Benchmark · Plain/Aug -> Laptop / Colab 1-by-1 Save)"]
+    S5 --> S6["6. Pre-Optimization Performance & Benchmark Check (Tests A-D Macro-F1, Per-Class F1, Before vs After)"]
+    S6 --> S7["7. MCU Optimization & Arena Check (Full-INT8 .tflite, C-Port, _model.h, TFLM Arena <= 48 KB)"]
+    S7 --> S8["8. Web Dashboard & Live ECG Upload Test (3-Tab Model Lab + 3-Layer Beat/Rhythm/Pattern Rules + Report)"]
+    S8 --> S9["9. Flash Full ESP32-S3 Firmware (Beat + Rhythm _model.h, SQI Gate, Rate Engine, Pattern Rules, OLED & Wi-Fi)"]
+    S9 --> S10["10. Live Device Monitoring & Report (OLED + Wi-Fi Webpage, Category Alert, Battery % & Report Download)"]
+    S10 --> S11["11. Final Hardware & Lab Validation (On-Board Latency ms, RAM/Flash KB, Power mW & Bionet CardioTouch 3000)"]
 ```
 
 ---
 
-## ২. ধাপে ধাপে সম্পূর্ণ প্রক্রিয়া (Step-by-Step Pipeline)
+## 2. Step-by-Step Pipeline
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
     <tr>
-      <th style="text-align: center;">ধাপ</th>
-      <th style="text-align: left;">পর্যায়</th>
-      <th style="text-align: left;">মূল কার্যক্রম</th>
-      <th style="text-align: left;">ইনপুট → আউটপুট</th>
+      <th style="text-align: center;">Step</th>
+      <th style="text-align: left;">Phase</th>
+      <th style="text-align: left;">Key Activities</th>
+      <th style="text-align: left;">Input → Output</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td style="text-align: center;"><strong>১</strong></td>
-      <td style="text-align: left;"><strong>Single-Lead ECG সেন্সর ও লিড নির্বাচন</strong></td>
-      <td style="text-align: left;">লক্ষ্য ক্যাটাগরি অনুযায়ী <strong><code>AD8232</code></strong> (<code>Analog 0.5–40 Hz</code>, ৩-ইলেকট্রোড) অথবা <strong><code>MAX30003</code></strong> (<code>18-bit SPI</code>, <code>0.05/0.5 Hz</code>) সেন্সর এবং Modified Lead II ইলেকট্রোড স্থাপন নির্ধারণ।</td>
-      <td style="text-align: left;">বায়োমেডিক্যাল সিগন্যাল ও লিড নির্বাচন</td>
+      <td style="text-align: center;"><strong>1</strong></td>
+      <td style="text-align: left;"><strong>Single-Lead ECG Sensor & Lead Selection</strong></td>
+      <td style="text-align: left;">Select <strong><code>AD8232</code></strong> (<code>Analog 0.5–40 Hz</code>, 3-electrode) or <strong><code>MAX30003</code></strong> (<code>18-bit SPI</code>, <code>0.05/0.5 Hz</code>) sensor and Modified Lead II electrode placement based on target categories.</td>
+      <td style="text-align: left;">Biomedical signal & lead selection</td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>২</strong></td>
-      <td style="text-align: left;"><strong>MCU, পাওয়ার ও পূর্ণ সার্কিট সেটআপ</strong></td>
-      <td style="text-align: left;"><code>ESP32-S3</code> / সমমান MCU, <code>I2C OLED</code>, <code>Active Buzzer</code>, <code>Push Button</code>, ব্যাটারি % ডিভাইডার এবং স্থির পাওয়ার চেইন (<code>LiPo/18650 → TP4056 → SPDT → MT3608 Fixed 5.00V → VIN</code>) ওয়্যারিং।</td>
-      <td style="text-align: left;">পূর্ণ পোর্টেবল হার্ডওয়্যার প্ল্যাটফর্ম</td>
+      <td style="text-align: center;"><strong>2</strong></td>
+      <td style="text-align: left;"><strong>MCU, Power & Full Circuit Setup</strong></td>
+      <td style="text-align: left;">Wire <code>ESP32-S3</code> / equivalent MCU, <code>I2C OLED</code>, <code>Active Buzzer</code>, <code>Push Button</code>, battery % divider, and regulated power chain (<code>LiPo/18650 → TP4056 → SPDT → MT3608 Fixed 5.00V → VIN</code>).</td>
+      <td style="text-align: left;">Complete portable hardware platform</td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>৩</strong></td>
-      <td style="text-align: left;"><strong>৯টি Raw ডেটাসেট সংগ্রহ</strong></td>
-      <td style="text-align: left;">নয়টি ওপেন-সোর্স ডেটাবেজ সংগ্রহ (<code>data/raw/</code>): <strong>1.</strong> <code>mitdb</code>, <strong>2.</strong> <code>ptbxl</code>, <strong>3.</strong> <code>afdb</code>, <strong>4.</strong> <code>chapman</code>, <strong>5.</strong> <code>svdb</code>, <strong>6.</strong> <code>incartdb</code>, <strong>7.</strong> <code>challenge2017</code>, <strong>8.</strong> <code>nstdb</code>, <strong>9.</strong> <code>cpsc2018</code>।</td>
-      <td style="text-align: left;">কাঁচা <code>.dat/.mat/.hea/.atr/.csv</code> ও মেটাডেটা</td>
+      <td style="text-align: center;"><strong>3</strong></td>
+      <td style="text-align: left;"><strong>Acquire 9 Raw Datasets</strong></td>
+      <td style="text-align: left;">Acquire nine open-source databases (<code>data/raw/</code>): <strong>1.</strong> <code>mitdb</code>, <strong>2.</strong> <code>ptbxl</code>, <strong>3.</strong> <code>afdb</code>, <strong>4.</strong> <code>chapman</code>, <strong>5.</strong> <code>svdb</code>, <strong>6.</strong> <code>incartdb</code>, <strong>7.</strong> <code>challenge2017</code>, <strong>8.</strong> <code>nstdb</code>, <strong>9.</strong> <code>cpsc2018</code>.</td>
+      <td style="text-align: left;">Raw <code>.dat/.mat/.hea/.atr/.csv</code> & metadata</td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>৪</strong></td>
-      <td style="text-align: left;"><strong>Common Format ও Multi-Task ডেটা গঠন</strong></td>
-      <td style="text-align: left;">সব সিগন্যালকে একীভূত করে <strong><code>360 Hz</code></strong>, <strong><code>0.5–40 Hz</code> ব্যান্ড-পাস</strong>, Z-score ও <strong><code>360</code>-স্যাম্পল বিট উইন্ডো + RR ফিচারে</strong> আনা, ৩টি টাস্কে (<code>beat</code> 3-ক্লাস, <code>beat7</code> 7-ক্লাস, <code>rhythm</code> 6-ক্লাস ব্যালান্সড) প্রস্তুত করা এবং ভ্যালিডেশন ও অডিট পাস করা।</td>
+      <td style="text-align: center;"><strong>4</strong></td>
+      <td style="text-align: left;"><strong>Common Format & Multi-Task Data Construction</strong></td>
+      <td style="text-align: left;">Standardize all signals to <strong><code>360 Hz</code></strong>, <strong><code>0.5–40 Hz</code> bandpass</strong>, Z-score normalization, and <strong><code>360</code>-sample beat windows + RR features</strong>; prepare 3 tasks (<code>beat</code> 3-class, <code>beat7</code> 7-class, <code>rhythm</code> 6-class balanced) and pass validation and audit checks.</td>
       <td style="text-align: left;"><code>master_common.npz</code>, <code>master_train.npz</code>, <code>master_rhythm.npz</code>, <code>nstdb_*.npz</code></td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>৫</strong></td>
-      <td style="text-align: left;"><strong>মাল্টি-টাস্ক মডেল ট্রেইনিং (১৩টি মডেল)</strong></td>
-      <td style="text-align: left;">ল্যাপটপ বা Google Colab T4 GPU-তে ৭টি Neural (<code>5, 6, 7, 8, 9, 10, 10kd</code>) ও ৬টি Classical/Benchmark (<code>1, 2, 3x, 3l, 4l, 4r</code>) মডেল Plain এবং <code>--augment all</code> মোডে <code>beat</code> / <code>beat7</code> / <code>rhythm</code> টাস্কে ট্রেইন করা (Colab-এ প্রতিটি মডেল শেষে <code>1-by-1</code> Drive সিঙ্কসহ)।</td>
-      <td style="text-align: left;"><code>models/trained_models/</code> (<code>beat</code> / <code>beat7*</code>) ও <code>models/rhythm_models/</code></td>
+      <td style="text-align: center;"><strong>5</strong></td>
+      <td style="text-align: left;"><strong>Multi-Task Model Training (13 Models)</strong></td>
+      <td style="text-align: left;">Train 7 Neural (<code>5, 6, 7, 8, 9, 10, 10kd</code>) and 6 Classical/Benchmark (<code>1, 2, 3x, 3l, 4l, 4r</code>) models on laptop or Google Colab T4 GPU in Plain and <code>--augment all</code> modes across <code>beat</code> / <code>beat7</code> / <code>rhythm</code> tasks (with <code>1-by-1</code> Drive sync after each model on Colab).</td>
+      <td style="text-align: left;"><code>models/trained_models/</code> (<code>beat</code> / <code>beat7*</code>) & <code>models/rhythm_models/</code></td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>৬</strong></td>
-      <td style="text-align: left;"><strong>Pre-Optimization পারফরম্যান্স যাচাই</strong></td>
-      <td style="text-align: left;">প্রতিটি মডেলের Tests A–D Accuracy, Macro-F1, Per-class F1 এবং Noise/Polarity রোবাস্টনেস যাচাই করে সেরা Edge ও Benchmark মডেলগুলো চিহ্নিত করা।</td>
-      <td style="text-align: left;">ট্রেইন্ড মডেল বেঞ্চমার্ক ও ক্যান্ডিডেট বাছাই</td>
+      <td style="text-align: center;"><strong>6</strong></td>
+      <td style="text-align: left;"><strong>Pre-Optimization Performance Verification</strong></td>
+      <td style="text-align: left;">Evaluate Tests A–D Accuracy, Macro-F1, Per-class F1, and Noise/Polarity robustness for every model to identify the top Edge and Benchmark candidates.</td>
+      <td style="text-align: left;">Trained model benchmarks & candidate selection</td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>৭</strong></td>
-      <td style="text-align: left;"><strong>MCU Optimization ও Arena যাচাই</strong></td>
-      <td style="text-align: left;">Neural মডেলকে <strong>Full-INT8 TFLite</strong> ও Arduino C-হেডার (<code>_model.h</code>)-এ এবং Classical মডেলকে <strong><code>int8</code> C-Port</strong>-এ রূপান্তর করে সাইজ, কম্প্রেশন, Accuracy ডেল্টা এবং <strong>TFLM RAM Arena (<code>&lt;= 48 KB</code>)</strong> যাচাই করা।</td>
+      <td style="text-align: center;"><strong>7</strong></td>
+      <td style="text-align: left;"><strong>MCU Optimization & Arena Verification</strong></td>
+      <td style="text-align: left;">Convert Neural models to <strong>Full-INT8 TFLite</strong> and Arduino C-headers (<code>_model.h</code>) and Classical models to <strong><code>int8</code> C-Ports</strong>; verify model size, compression, Accuracy delta, and <strong>TFLM RAM Arena (<code><= 48 KB</code>)</strong>.</td>
       <td style="text-align: left;"><code>models/optimized_models/</code> (<code>int8.tflite</code>, <code>_model.h</code>, <code>optimization_summary.json</code>)</td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>৮</strong></td>
-      <td style="text-align: left;"><strong>ওয়েব ড্যাশবোর্ড ও লাইভ ECG আপলোড টেস্ট</strong></td>
-      <td style="text-align: left;">হার্ডওয়্যার ফ্ল্যাশের আগেই ব্রাউজার ড্যাশবোর্ডে (<code>website/</code>) ৩-ট্যাব মডেল তুলনা দেখা এবং আসল ECG ফাইল আপলোড করে <strong>৩-লেয়ার অ্যারিদমিয়া ডিটেকশন</strong> (<code>Beat7</code> + <code>Rhythm</code> + <code>VT / Bigeminy / Pause / SVT Run</code> রুল), <code>float32 vs INT8</code> ফলাফল ও প্রিন্টেবল রিপোর্ট টেস্ট করা।</td>
-      <td style="text-align: left;">সফটওয়্যার-লেভেল ক্লিনিক্যাল ও মডেল ভ্যালিডেশন</td>
+      <td style="text-align: center;"><strong>8</strong></td>
+      <td style="text-align: left;"><strong>Web Dashboard & Live ECG Upload Test</strong></td>
+      <td style="text-align: left;">Inspect 3-tab model comparisons in the browser dashboard (<code>website/</code>) prior to hardware flashing, upload real ECG files to test <strong>3-layer arrhythmia detection</strong> (<code>Beat7</code> + <code>Rhythm</code> + <code>VT / Bigeminy / Pause / SVT Run</code> rules), <code>float32 vs INT8</code> outputs, and printable reports.</td>
+      <td style="text-align: left;">Software-level clinical & model validation</td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>৯</strong></td>
-      <td style="text-align: left;"><strong>পূর্ণ ESP32-S3 ফার্মওয়্যার হোস্ট</strong></td>
-      <td style="text-align: left;">নির্বাচিত <code>Beat</code> ও <code>Rhythm</code> মডেলের <code>_model.h</code> হেডার, <strong><code>LO+/LO- SQI Gate</code></strong>, <strong><code>Rate &amp; HRV Engine</code></strong>, <strong>৩-লেয়ার প্যাটার্ন রুল</strong>, <code>OLED</code> ও <code>Wi-Fi</code> কোডসহ Arduino IDE / PlatformIO দিয়ে ESP32-S3-এ ফ্ল্যাশ করা।</td>
-      <td style="text-align: left;">কার্যকর পূর্ণাঙ্গ On-Device <code>ESP32-S3</code> ফার্মওয়্যার</td>
+      <td style="text-align: center;"><strong>9</strong></td>
+      <td style="text-align: left;"><strong>Host Full ESP32-S3 Firmware</strong></td>
+      <td style="text-align: left;">Flash ESP32-S3 via Arduino IDE / PlatformIO with selected <code>Beat</code> and <code>Rhythm</code> <code>_model.h</code> headers, <strong><code>LO+/LO- SQI Gate</code></strong>, <strong><code>Rate & HRV Engine</code></strong>, <strong>3-layer pattern rules</strong>, <code>OLED</code>, and <code>Wi-Fi</code> code.</td>
+      <td style="text-align: left;">Operational full on-device <code>ESP32-S3</code> firmware</td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>১০</strong></td>
-      <td style="text-align: left;"><strong>লাইভ ডিভাইস মনিটরিং ও রিপোর্ট</strong></td>
-      <td style="text-align: left;">ডিভাইসের <strong>I2C OLED ডিসপ্লে</strong> ও <strong>Wi-Fi ওয়েবপেজে (<code>192.168.4.1</code>)</strong> রিয়েল-টাইম ECG ওয়েভফর্ম, BPM, অ্যারিদমিয়া ক্যাটাগরি ও ব্যাটারি % দেখা, Buzzer অ্যালার্ট পাওয়া এবং পূর্ণাঙ্গ <strong>ECG রিপোর্ট ডাউনলোড</strong> করা।</td>
-      <td style="text-align: left;">রিয়েল-টাইম পোর্টেবল ECG মনিটরিং ও রিপোর্ট</td>
+      <td style="text-align: center;"><strong>10</strong></td>
+      <td style="text-align: left;"><strong>Live Device Monitoring & Report</strong></td>
+      <td style="text-align: left;">View real-time ECG waveform, BPM, arrhythmia category, and battery % on the device <strong>I2C OLED display</strong> and <strong>Wi-Fi webpage (<code>192.168.4.1</code>)</strong>, receive Buzzer alerts, and download a full <strong>ECG report</strong>.</td>
+      <td style="text-align: left;">Real-time portable ECG monitoring & reporting</td>
     </tr>
     <tr>
-      <td style="text-align: center;"><strong>১১</strong></td>
-      <td style="text-align: left;"><strong>চূড়ান্ত হার্ডওয়্যার ও ল্যাব ভ্যালিডেশন</strong></td>
-      <td style="text-align: left;">বাস্তব ESP32-S3 বোর্ডে <strong>Inference Latency (<code>ms/beat</code>)</strong>, <strong>SRAM/Flash Footprint (<code>KB</code>)</strong> এবং <strong>Power Consumption (<code>mW</code>)</strong> পরিমাপ করা এবং ল্যাবে <code>Bionet CardioTouch 3000</code> (<code>.ekg/.pdf</code>)-এর বিপরীতে ক্লিনিক্যাল অ্যাকুরেসি ক্রস-চেক করা।</td>
-      <td style="text-align: left;">মডেল বেঞ্চমার্ক মূল্যায়ন ও ক্লিনিক্যাল ভ্যালিডেশন</td>
+      <td style="text-align: center;"><strong>11</strong></td>
+      <td style="text-align: left;"><strong>Final Hardware & Lab Validation</strong></td>
+      <td style="text-align: left;">Measure <strong>Inference Latency (<code>ms/beat</code>)</strong>, <strong>SRAM/Flash Footprint (<code>KB</code>)</strong>, and <strong>Power Consumption (<code>mW</code>)</strong> on the physical ESP32-S3 board and cross-check clinical accuracy against <code>Bionet CardioTouch 3000</code> (<code>.ekg/.pdf</code>) in the lab.</td>
+      <td style="text-align: left;">Model benchmark evaluation & clinical validation</td>
     </tr>
   </tbody>
 </table>

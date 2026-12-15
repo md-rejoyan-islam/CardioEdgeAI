@@ -11,8 +11,8 @@
 [![TensorFlow 2.22](https://img.shields.io/badge/TensorFlow-2.22-FF6F00?logo=tensorflow&logoColor=white)](requirements.txt)
 [![Model](https://img.shields.io/badge/Model-23.5KB_INT8-success)](models/optimized_models/README.md)
 [![Accuracy](https://img.shields.io/badge/MIT--BIH_Acc-93.43%25_(Common)_|_94.3%25_(v1)-brightgreen)](models/optimized_models/reports/optimization_summary.json)
-[![Macro-F1](https://img.shields.io/badge/Macro--F1-0.739_(Common)_|_0.712_(v1)-blue)](project-guides/en/08-all-models-and-architectures-compared.md)
-[![Dataset](https://img.shields.io/badge/Common_dataset-2.87M_beats_·_9_DBs-blueviolet)](project-guides/02-all-9-ecg-datasets-explained.md)
+[![Macro-F1](https://img.shields.io/badge/Macro--F1-0.739_(Common)_|_0.712_(v1)-blue)](project-guides/10-all-models-and-architectures-compared.md)
+[![Dataset](https://img.shields.io/badge/Common_dataset-2.87M_beats_·_9_DBs-blueviolet)](project-guides/07-all-9-ecg-datasets-explained.md)
 [![Web Dashboard](https://img.shields.io/badge/Web_Dashboard-Live_Upload_&_Lab-teal)](website/README.md)
 [![Docs](https://img.shields.io/badge/docs-passing-brightgreen)](tests/check_docs.py)
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen)](tests/test_common_tasks.py)
@@ -135,7 +135,7 @@ All 4 packaged models produce zero unsupported TFLite Micro ops and fit inside t
 | 5 | v2 float (S-oversampling, not deployed) | 11,571 | 211 KB | 93.7 % | **0.718** | 0.966 | **0.389** | 0.800 |
 | 6 | **v1 TFLite full-INT8 — deployed in `model.h`** | 11,571 | **23.8 KB** | **94.3 %** | 0.712 | 0.970 | 0.320 | 0.847 |
 
-> 📊 Detailed architecture & benchmark tables: [`project-guides/08-all-models-and-architectures-compared.md`](project-guides/08-all-models-and-architectures-compared.md) · [`project-guides/en/08-all-models-and-architectures-compared.md`](project-guides/en/08-all-models-and-architectures-compared.md)
+> 📊 Detailed architecture & benchmark tables: [`project-guides/10-all-models-and-architectures-compared.md`](project-guides/10-all-models-and-architectures-compared.md)
 
 ## 🧠 Model architecture & 13-model suite
 
@@ -201,7 +201,7 @@ Nine public databases processed through one deterministic signal path (`360 Hz`,
 - `src/data/audit_master.py` independently verifies raw checksums & rebuilds signals/labels (**25 / 25** checks pass).
 - `src/data/audit_all_records.py` rebuilds **2,868,545** windows directly from raw files.
 
-> Full dataset specification & download instructions: [`project-guides/02-all-9-ecg-datasets-explained.md`](project-guides/02-all-9-ecg-datasets-explained.md) · [`project-guides/07-how-common-dataset-preprocessing-works.md`](project-guides/07-how-common-dataset-preprocessing-works.md)
+> Full dataset specification & download instructions: [`project-guides/07-all-9-ecg-datasets-explained.md`](project-guides/07-all-9-ecg-datasets-explained.md) · [`project-guides/09-how-common-dataset-preprocessing-works.md`](project-guides/09-how-common-dataset-preprocessing-works.md)
 
 ## 🗂️ Dataset & evaluation protocol
 
@@ -223,7 +223,7 @@ CardioEdgeAI detects clinically relevant arrhythmias across **3 coordinated laye
 | **2. Rhythm Model** | `rhythm` (6-class balanced) | `SR` (Sinus Rhythm), `AFIB` (Atrial Fibrillation), `AFL` (Atrial Flutter), `BRADY` (Bradycardia), `TACHY` (Tachycardia), `OTHER` (SVT / Bigeminy / WPW) |
 | **3. Pattern Rules** | Deterministic sequence & RR rules | `Ventricular Tachycardia (VT)` (`>= 3` consecutive `V`), `Bigeminy` / `Couplet`, `Sinus Pause / Arrest` (`RR > 2.0 s`), `SVT Run` |
 
-> Full 16-category clinical breakdown & single-lead feasibility: [`project-guides/06-arrhythmia-types-and-detection-plan.md`](project-guides/06-arrhythmia-types-and-detection-plan.md)
+> Full 16-category clinical breakdown & single-lead feasibility: [`project-guides/05-arrhythmia-types-and-detection-plan.md`](project-guides/05-arrhythmia-types-and-detection-plan.md)
 
 ## 🌐 Live web dashboard & upload lab
 
@@ -243,16 +243,16 @@ Launch the interactive dashboard and Python inference backend locally:
 
 **Accepted upload formats (`index.html`):** `.dat` + `.hea` (WFDB), `.mat` + `.hea`, `.csv`, `.mat`, `.edf`, `.txt`, `.wav`, and `.zip` archives.
 
-> Usage & format guide: [`website/README.md`](website/README.md) · [`project-guides/19-how-to-test-models-live-with-ecg-uploads.md`](project-guides/19-how-to-test-models-live-with-ecg-uploads.md)
+> Usage & format guide: [`website/README.md`](website/README.md) · [`project-guides/18-how-to-test-models-live-with-ecg-uploads.md`](project-guides/18-how-to-test-models-live-with-ecg-uploads.md)
 
 ## 🔍 Key research findings
 
 | # | Finding | Evidence |
 |---|---|---|
-| 1️⃣ | **Morphology alone cannot detect S beats inter-patient** — supraventricular ectopy is defined by *premature timing*. Adding 4 cheap RR scalars tripled S-F1 (`0.10 → 0.30`) | [`project-guides/en/08-all-models-and-architectures-compared.md`](project-guides/en/08-all-models-and-architectures-compared.md) |
+| 1️⃣ | **Morphology alone cannot detect S beats inter-patient** — supraventricular ectopy is defined by *premature timing*. Adding 4 cheap RR scalars tripled S-F1 (`0.10 → 0.30`) | [`project-guides/10-all-models-and-architectures-compared.md`](project-guides/10-all-models-and-architectures-compared.md) |
 | 2️⃣ | **The textbook R-detector default is a trap**: Pan-Tompkins scored `F1 = 0.63` on filtered signals (missed ~⅓ of beats); NeuroKit's scored `0.93` — the largest end-to-end accuracy fix | [`src/evaluation/r_detector_eval.py`](src/evaluation/r_detector_eval.py) |
 | 3️⃣ | **Oversampling buys float accuracy and sells quantization robustness** — v2 hit `0.718` float but collapsed under INT8 PTQ under *every* calibration strategy | [`src/models/cnn_v2.py`](src/models/cnn_v2.py) |
-| 4️⃣ | **TFLite cannot integer-quantize `Conv1D`-first graphs** (`conv.cc input->dims->size != 4`) — the `Conv2D((1,k))` pattern fixes it cleanly | [`project-guides/en/14-how-int8-quantization-and-esp32-headers-work.md`](project-guides/en/14-how-int8-quantization-and-esp32-headers-work.md) |
+| 4️⃣ | **TFLite cannot integer-quantize `Conv1D`-first graphs** (`conv.cc input->dims->size != 4`) — the `Conv2D((1,k))` pattern fixes it cleanly | [`project-guides/16-how-int8-quantization-and-esp32-headers-work.md`](project-guides/16-how-int8-quantization-and-esp32-headers-work.md) |
 | 5️⃣ | **Quantization acted as a mild regularizer** — INT8 marginally outperformed float on both v1 and common-DB Model 6 (`0.7381 → 0.7389` Macro-F1) | [`models/optimized_models/reports/optimization_summary.json`](models/optimized_models/reports/optimization_summary.json) |
 | 6️⃣ | **The inference-time R detector is the wrong tool for labelling a database.** On 10-s strips `neurokit` loses fast SVT rhythms (`0.75` sensitivity `> 167 bpm`). A 3-detector consensus reaches `F1 = 0.9948` | [`src/evaluation/peak_detector_eval.py`](src/evaluation/peak_detector_eval.py) |
 | 7️⃣ | **A record-level diagnosis is not a beat label.** "PVC" on a 10-s record does not locate the beat — so only confirmed-normal records contribute `N` beats, keeping others as `U` with diagnosis metadata | [`src/data/convert_ptbxl.py`](src/data/convert_ptbxl.py) |
@@ -369,7 +369,7 @@ python -I src/evaluation/common_report.py
 
 Software: Arduino IDE + **esp32** board package + **TensorFlowLite_ESP32**. Upload [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) (with generated `_model.h` headers from `models/optimized_models/headers/`), open Serial Monitor @ `115200` to stream beat verdicts.
 
-> Full firmware guide & bring-up checklist: [`deploy/esp32/README.md`](deploy/esp32/README.md) · [`project-guides/16-how-to-flash-esp32-firmware-and-run-tests.md`](project-guides/16-how-to-flash-esp32-firmware-and-run-tests.md) · [`project-guides/en/16-how-to-flash-esp32-firmware-and-run-tests.md`](project-guides/en/16-how-to-flash-esp32-firmware-and-run-tests.md)
+> Full firmware guide & bring-up checklist: [`deploy/esp32/README.md`](deploy/esp32/README.md) · [`project-guides/20-how-to-flash-esp32-firmware-and-run-tests.md`](project-guides/20-how-to-flash-esp32-firmware-and-run-tests.md)
 
 ## 🔌 Wearable hardware plan
 
@@ -389,7 +389,7 @@ Software: Arduino IDE + **esp32** board package + **TensorFlowLite_ESP32**. Uplo
 | **Core Electronics Total** | | **`≈ ৳2,500–3,200`** |
 
 - Never power via USB/charger while electrodes are attached to a person — battery-only on human subjects.
-- Full parts list, wiring diagram, OLED & Wi-Fi UI specs: [`project-guides/04-hardware-parts-sensors-and-cost-guide.md`](project-guides/04-hardware-parts-sensors-and-cost-guide.md) · [`project-guides/17-wearable-circuit-power-and-pinout-wiring.md`](project-guides/17-wearable-circuit-power-and-pinout-wiring.md) · [`project-guides/18-full-device-oled-and-wifi-dashboard-plan.md`](project-guides/18-full-device-oled-and-wifi-dashboard-plan.md)
+- Full parts list, wiring diagram, OLED & Wi-Fi UI specs: [`project-guides/03-hardware-parts-sensors-and-cost-guide.md`](project-guides/03-hardware-parts-sensors-and-cost-guide.md) · [`project-guides/21-wearable-circuit-power-and-pinout-wiring.md`](project-guides/21-wearable-circuit-power-and-pinout-wiring.md) · [`project-guides/22-full-device-oled-and-wifi-dashboard-plan.md`](project-guides/22-full-device-oled-and-wifi-dashboard-plan.md)
 
 ## 🫀 The lab machine
 
@@ -397,7 +397,7 @@ External clinical validation source (**Bionet CardioTouch 3000**): lab photos, s
 
 ## 🔴 Live data from the CardioTouch 3000
 
-📄 Full guide: [`machine/data-collection/README.md`](machine/data-collection/README.md) · [`project-guides/en/19-how-to-test-models-live-with-ecg-uploads.md`](project-guides/en/19-how-to-test-models-live-with-ecg-uploads.md)
+📄 Full guide: [`machine/data-collection/README.md`](machine/data-collection/README.md) · [`project-guides/18-how-to-test-models-live-with-ecg-uploads.md`](project-guides/18-how-to-test-models-live-with-ecg-uploads.md)
 
 | Path | What | Status |
 |---|---|---|
@@ -426,15 +426,17 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 | 📄 Document | Contents |
 |---|---|
 | [`docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx`](docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx) | 🇧🇩 Thesis master plan (Bengali, 15 chapters) |
-| [`project-guides/00-how-the-whole-project-works.md`](project-guides/00-how-the-whole-project-works.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`21`) |
-| [`project-guides/08-all-models-and-architectures-compared.md`](project-guides/08-all-models-and-architectures-compared.md) | 🧠 Detailed model comparison (`1..10kd`, complementary modules & `S1–S5`) |
-| [`project-guides/12-colab-notebook-cells-and-toggles-guide.md`](project-guides/12-colab-notebook-cells-and-toggles-guide.md) | 📓 Colab notebook internals, toggles & resume workflow |
-| [`project-guides/14-how-int8-quantization-and-esp32-headers-work.md`](project-guides/14-how-int8-quantization-and-esp32-headers-work.md) | ⚡ INT8 quantization, TFLM arena & C-header pipeline |
-| [`project-guides/19-how-to-test-models-live-with-ecg-uploads.md`](project-guides/19-how-to-test-models-live-with-ecg-uploads.md) | 🌐 Step-by-step web live upload & dataset testing guide |
-| [`project-guides/20-how-website-shows-benchmarks-and-all-arrhythmia-reports.md`](project-guides/20-how-website-shows-benchmarks-and-all-arrhythmia-reports.md) | 📊 Web 3-tab benchmarks, live report inspection & 3-layer arrhythmia detection note |
-| [`project-guides/21-market-ecg-devices-comparison.md`](project-guides/21-market-ecg-devices-comparison.md) | 🏥 Market comparison of commercial portable/wearable ECG devices vs CardioEdgeAI |
+| [`project-guides/00-how-the-whole-project-works.md`](project-guides/00-how-the-whole-project-works.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`22`) |
+| [`project-guides/02-market-ecg-devices-comparison.md`](project-guides/02-market-ecg-devices-comparison.md) | 🏥 Market comparison of commercial portable/wearable ECG devices vs CardioEdgeAI |
+| [`project-guides/06-beat-beat7-rhythm-and-arrhythmia-detection-guide.md`](project-guides/06-beat-beat7-rhythm-and-arrhythmia-detection-guide.md) | 🫀 Complete `beat`, `beat7`, `rhythm` & 3-layer arrhythmia detection guide |
+| [`project-guides/10-all-models-and-architectures-compared.md`](project-guides/10-all-models-and-architectures-compared.md) | 🧠 Detailed model comparison (`1..10kd`, complementary modules & `S1–S5`) |
+| [`project-guides/14-colab-notebook-cells-and-toggles-guide.md`](project-guides/14-colab-notebook-cells-and-toggles-guide.md) | 📓 Colab notebook internals, toggles & resume workflow |
+| [`project-guides/16-how-int8-quantization-and-esp32-headers-work.md`](project-guides/16-how-int8-quantization-and-esp32-headers-work.md) | ⚡ INT8 quantization, TFLM arena & C-header pipeline |
+| [`project-guides/17-how-website-shows-benchmarks-and-all-arrhythmia-reports.md`](project-guides/17-how-website-shows-benchmarks-and-all-arrhythmia-reports.md) | 📊 Web 3-tab benchmarks, live report inspection & 3-layer arrhythmia detection note |
+| [`project-guides/18-how-to-test-models-live-with-ecg-uploads.md`](project-guides/18-how-to-test-models-live-with-ecg-uploads.md) | 🌐 Step-by-step web live upload & dataset testing guide |
 | [`website/README.md`](website/README.md) | 🖥️ Web dashboard & supported ECG formats documentation |
 | [`machine/README.md`](machine/README.md) | 🫀 Lab CardioTouch 3000 machine & protocol |
+| [`deploy/README.md`](deploy/README.md) | 📦 Deployment directory guide (TFLite header export, benchmark & ESP32 firmware) |
 | [`deploy/esp32/README.md`](deploy/esp32/README.md) | 🚀 ESP32-S3 firmware setup, BOM & memory budget |
 
 ---

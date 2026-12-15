@@ -52,7 +52,7 @@ tallest R waves, matching how the MLII signal of MIT-BIH was chosen.
 | **RS-232C serial** | Byte-level stream for protocol discovery: `tools/serial_capture.py` logs everything the machine sends. Protocol not publicly documented (Bionet support request pending). |
 | **USB / printer** | Printouts and file export; not used by the pipeline. |
 
-Live-data paths in detail: [`data-collection/README.md`](data-collection/README.md) · [`../project-guides/en/19-how-to-test-models-live-with-ecg-uploads.md`](../project-guides/en/19-how-to-test-models-live-with-ecg-uploads.md).
+Live-data paths in detail: [`data-collection/README.md`](data-collection/README.md) · [`../project-guides/18-how-to-test-models-live-with-ecg-uploads.md`](../project-guides/18-how-to-test-models-live-with-ecg-uploads.md).
 
 ## Data formats out of the machine
 

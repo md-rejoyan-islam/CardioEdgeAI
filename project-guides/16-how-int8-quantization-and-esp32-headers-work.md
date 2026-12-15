@@ -10,13 +10,13 @@ Depending on the model type in the project, two distinct optimization strategies
 
 ### 1.1 Neural Networks (`5, 6, 7, 8, 9, 10kd` — `beat`, `beat7`, and `rhythm`) → Full-INT8 Quantization (`.tflite`)
 
-1. **MCU-Friendly Operators and Layer Design ([candidates.py](../../src/models/candidates.py)):**
+1. **MCU-Friendly Operators and Layer Design ([candidates.py](../src/models/candidates.py)):**
    - Instead of `Conv1D`, the first convolutional layer uses **`Conv2D` with a `(1, k)` kernel** and `(batch, 1, 360, 1)` input shape because TFLite's INT8 quantizer cannot calibrate graphs starting with `Conv1D`.
    - Sequence model `9` uses an **Unrolled GRU** instead of Keras's built-in RNN loop, and model `10` uses custom **`AttentionProduct`** and **`Stack`** layers to avoid `REDUCE_PROD`.
-2. **Post-Training Full-Integer Quantization ([common_bench.py](../../src/evaluation/common_bench.py)):**
+2. **Post-Training Full-Integer Quantization ([common_bench.py](../src/evaluation/common_bench.py)):**
    - In `train_common_nn.py` and `common_bench.convert(..., int8=True)`, `tf.lite.Optimize.DEFAULT`, `TFLITE_BUILTINS_INT8`, `inference_input_type = tf.int8`, and `inference_output_type = tf.int8` are applied (`--task beat` `[1, 3]`, `--task beat7` `[1, 7]`, and `--task rhythm` `[1, 6]`).
    - Consequently, not only the weights—**inputs, weights, activations, and outputs are all converted from 32-bit float to 8-bit integer (`int8`)**. This shrinks model size by ~`4×–9×` compared to `.keras` / `float32.tflite`, reducing Model `6` to `23.5 KB` (`24,096 B`) and Model `7` to `22.4 KB` (`22,904 B`).
-3. **Stratified Calibration and Input Order Alignment ([train_common_nn.py](../../src/models/train_common_nn.py)):**
+3. **Stratified Calibration and Input Order Alignment ([train_common_nn.py](../src/models/train_common_nn.py)):**
    - Activation ranges for every layer are calibrated using **`2,000` stratified calibration beats** from the training set (with minority classes capped) so sensitivity to rare `S`, `V`, or `F/Q` classes is preserved.
    - Because input ordering in the TFLite graph differs from the Keras model ordering (`rr` first, `window` second), `common_bench.convert` aligns calibration samples by input tensor name.
 4. **Knowledge Distillation (`10 → 10kd`):**
@@ -24,7 +24,7 @@ Depending on the model type in the project, two distinct optimization strategies
 
 ### 1.2 Classical Models (`1, 4l, 2-MCU`) → Integer C-Port
 
-- [train_common_classical.py](../../src/models/train_common_classical.py) (`--task beat|beat7|rhythm`) quantizes the 35 tuned standardized features onto a unified **`int8` grid (`-127..127`)**:
+- [train_common_classical.py](../src/models/train_common_classical.py) (`--task beat|beat7|rhythm`) quantizes the 35 tuned standardized features onto a unified **`int8` grid (`-127..127`)**:
   - **Linear (`1` Logistic Regression, `4l` Linear SVM):** `int8` weights and `int32` bias arrays (`413 B` for 3-class `beat` – `< 1 KB` flash).
   - **Random Forest MCU (`2-MCU`):** Instead of `300` trees, uses a `100`-tree depth-capped (`10 / 12 / 14`) forest with tree thresholds quantized to the `int8` grid and leaf values stored in `float16`.
 
@@ -57,7 +57,7 @@ In the web dashboard (`./tools/launch_web.sh` → **⚡ Optimized Models (ESP32-
 .venv/bin/python src/evaluation/tflm_arena.py --binary <path> --version <commit>
 ```
 
-- Confirm that all operators in the selected model are supported by TFLM and that the runtime activation buffer fits within `kTensorArenaSize` (`48 * 1024 = 48 KB`) in [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino).
+- Confirm that all operators in the selected model are supported by TFLM and that the runtime activation buffer fits within `kTensorArenaSize` (`48 * 1024 = 48 KB`) in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino).
 
 ### Step 4: Embed Final `model.h` in Firmware and Flash ESP32-S3
 Copy the selected model's header (`<tag>_<key>_model.h`) from `models/optimized_models/headers/` directly to `deploy/esp32/CardioEdgeAI/model.h`, or export it with the following command:
@@ -68,7 +68,7 @@ Copy the selected model's header (`<tag>_<key>_model.h`) from `models/optimized_
 
 *(Provide the appropriate `models/optimized_models/models/<tag>/<model_key>/int8.tflite` path as needed.)*
 
-- Next, compile and upload [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) (with `50 Hz notch`, `SQI Gate`, and `Rate Engine`) to the ESP32-S3 board using Arduino IDE or PlatformIO.
+- Next, compile and upload [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) (with `50 Hz notch`, `SQI Gate`, and `Rate Engine`) to the ESP32-S3 board using Arduino IDE or PlatformIO.
 
 ---
 

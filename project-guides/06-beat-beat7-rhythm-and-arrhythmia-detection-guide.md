@@ -1,0 +1,137 @@
+# `beat`, `beat7`, `rhythm`, and Complete Arrhythmia Detection Guide
+
+*A single consolidated technical reference explaining what **`beat`**, **`beat7`**, and **`rhythm`** mean in `CardioEdgeAI`, what inputs each model takes and where artifacts are saved, and how every arrhythmia category in the project is detected across the 3-layer detection architecture.*
+
+---
+
+## 1. The Three Model Tasks (`--task`): `beat`, `beat7`, and `rhythm`
+
+Under [`src/models/common_data.py`](../src/models/common_data.py#L49-L80), the same preprocessing pipeline and model architectures are trained across **three distinct tasks**:
+
+| Task (`--task`) | Classes | Class List & Meaning | Primary Data Source | Output Model Directory |
+|---|---|---|---|---|
+| **`beat`** *(Default)* | **3** | `N` (Normal), `S` (PAC / Supraventricular), `V` (PVC / Ventricular) | `master_common.npz` / `master_train.npz` | `models/trained_models/<key>/` *(or `aug/`, `deploy/`)* |
+| **`beat7`** | **7** | `N`, **`L` (LBBB)**, **`R` (RBBB)**, `S`, `V`, **`F` (Fusion)**, **`Q` (Paced / Unknown)** | `master_common.npz` / `master_train.npz` *(splits L, R out of N and keeps F, Q)* | `models/trained_models/beat7/<key>/` *(or `beat7_<tag>/`)* |
+| **`rhythm`** | **6** | `SR` (Sinus Rhythm), `AFIB` (Atrial Fibrillation), `AFL` (Atrial Flutter), `BRADY` (Bradycardia), `TACHY` (Tachycardia), `OTHER` (SVT / WPW / Other) | `master_rhythm.npz` *(balanced 20-beat blocks)* | `models/rhythm_models/<key>/` *(or `aug/`, `deploy/`)* |
+
+### 1.1 What Each Task Looks At
+
+* **Beat AI (`beat` and `beat7`):**
+  * Identifies **each individual heartbeat** in a recording (for example, out of 12 beats in a 10 s strip, labeling exactly which beats are `N`, `V`, `S`, `L`, `R`, `F`, or `Q`).
+  * **Input:** A **`360`-sample window** centered around each R-peak (`0.4 s` / `144` samples before R + `0.6 s` / `216` samples after R @ `360 Hz`, `0.5–40 Hz` bandpass, per-record Z-score) plus **`4` RR features** (`pre-RR`, `post-RR`, `local mean RR`, ratio). Sequence models (`9: CNN+GRU`, `10: Tiny Transformer`) read `5` consecutive beats (`CONTEXT = 5`).
+* **Rhythm AI (`rhythm`):**
+  * Classifies **the overall cardiac rhythm across the recording** rather than isolated beat shape.
+  * **Why a separate AI is required:** In **Atrial Fibrillation (`AFIB`)**, individual QRS shapes often resemble normal `N` beats—so Beat AI alone may label them `N`. Rhythm AI is trained on `master_rhythm.npz` so that [`live_analyze.py`](../src/evaluation/live_analyze.py) aggregates per-beat rhythm probabilities across the full recording to identify `AFIB`, `AFL`, `BRADY`, `TACHY`, `SR`, or `OTHER`.
+
+### 1.2 Why Keep 3-Class `beat` Alongside `beat7`?
+
+Even though `beat7` (`N, L, R, S, V, F, Q`) covers the beat-level scope of 3-class `beat`, keeping both tasks in the codebase serves clear scientific and engineering purposes:
+
+1. **Direct Literature Comparison (`AAMI N/S/V` & `MIT-BIH DS1/DS2`):**
+   Standard ECG literature and the `v1` baseline report on **3-class AAMI `N / S / V`** under the fixed **`MIT-BIH DS1/DS2`** split (whereas `beat7` reassigns 4 MIT-BIH records so `L`, `R`, and `Q` appear across train, validation, and test sets). Keeping the `beat` models (`6, 7, 8, 9` plus the classical `1..4r` models trainable locally in ~2 minutes) enables exact apples-to-apples comparison whenever a thesis supervisor or reviewer asks for standard `AAMI N/S/V` / `DS1-DS2` scores.
+2. **Optional Lightweight `beat + rhythm` Deployment on ESP32-S3:**
+   When deploying to constrained microcontrollers, classifying 3 broad beat groups (`N, S, V`) instead of 7 classes can offer steadier `S`/`V` F1 or tighter flash/RAM footprints—retaining both lets you benchmark and choose the best hardware trade-off.
+3. **Practical Training Strategy (`beat7+rhythm` vs `all`):**
+   During Colab runs, setting **`TASK = "beat7+rhythm"`** trains full 7-class + 6-class coverage while saving GPU session time, while preserving existing 3-class `beat` models on disk gives you the best of both worlds.
+
+---
+
+## 2. Complete 3-Layer Arrhythmia Detection Architecture
+
+```mermaid
+flowchart TD
+    IN["Raw ECG Signal (File Upload / Sensor)"] --> PRE["Preprocessing: Resample 360 Hz -> 0.5-40 Hz Bandpass -> Z-score -> Pan-Tompkins R-Peak"]
+    PRE --> WIN["Per-Beat 360-Sample Window + 4 RR Features (pre, post, local, ratio)"]
+
+    WIN --> L1["Layer 1: Beat AI (beat7 7-class / beat 3-class)"]
+    WIN --> L2["Layer 2: Rhythm AI (rhythm 6-class + Avg BPM/RR)"]
+    L1 --> L3["Layer 3: Deterministic Pattern, Conduction & SQI Rules (0 KB AI)"]
+    PRE --> L3
+
+    L1 -->|"N, L, R, S, V, F, Q"| OUT["Unified Clinical-Style Report (16+ Categories)"]
+    L2 -->|"SR, AFIB, AFL, BRADY, TACHY, OTHER"| OUT
+    L3 -->|"VT, Bigeminy/Couplet, Sinus Pause, PAC/SVT Run, Wide QRS, HRV, SQI"| OUT
+```
+
+### Why All Three Layers Work Together
+1. **Layer 1 (`Beat AI`)** pinpoints beat-level events (`PVC`, `PAC`, `LBBB`, `RBBB`, `Fusion`, `Paced`).
+2. **Layer 2 (`Rhythm AI`)** resolves multi-beat rhythm states (`AFIB`, `AFL`, `SR`, `BRADY`, `TACHY`, `OTHER`).
+3. **Layer 3 (`Pattern & Conduction Rules`)** detects hazardous multi-beat sequences (`VT`, `Bigeminy`, `Couplet`, `Sinus Pause`, `SVT Run`) and QRS width at **`0 KB`** extra model cost.
+
+---
+
+## 3. Master Detection Table (How Every Category Is Detected)
+
+Based on [`src/evaluation/live_analyze.py`](../src/evaluation/live_analyze.py#L67-L84) and [`05-arrhythmia-types-and-detection-plan.md`](05-arrhythmia-types-and-detection-plan.md):
+
+### 3.1 Layer 1 — Detected by Beat AI (7 Categories)
+
+| # | Category | Code | How It Is Detected | Task / Fallback |
+|---|---|---|---|---|
+| 1 | **Normal Sinus Rhythm** | `N` | Normal P-QRS-T morphology and regular RR spacing | `beat` and `beat7` |
+| 2 | **PAC / Supraventricular** | `S` | Narrow QRS occurring early (`short pre-RR` + compensatory `post-RR`) | `beat` and `beat7` |
+| 3 | **PVC / Ventricular** | `V` | Wide/bizarre ventricular QRS morphology and premature RR timing | `beat` and `beat7` |
+| 4 | **Left Bundle Branch Block** | `L` | LBBB QRS morphology separated from `N` (`Lead II` screening) | **`beat7`** *(fallback: `N` + `Wide QRS` rule)* |
+| 5 | **Right Bundle Branch Block** | `R` | RBBB QRS morphology separated from `N` (`Lead II` screening) | **`beat7`** *(fallback: `N` + `Wide QRS` rule)* |
+| 6 | **Fusion Beat** | `F` | Hybrid QRS morphology intermediate between `N` and `V` | **`beat7`** *(absent in 3-class `beat`)* |
+| 7 | **Paced / Unknown Beat** | `Q` | Paced QRS / pacemaker beat morphology | **`beat7`** *(absent in 3-class `beat`)* |
+
+### 3.2 Layer 2 — Detected by Rhythm AI & Heart Rate (6 Categories)
+
+| # | Category | Code | How It Is Detected | Model / Rule Combination |
+|---|---|---|---|---|
+| 8 | **Sinus Rhythm** | `SR` | `rhythm` model `SR` class + normal `60–100 BPM` rate | `rhythm` AI / avg HR |
+| 9 | **Atrial Fibrillation** | `AFIB` | Recording-mean `AFIB` probability + irregular `RR` variance check | `rhythm` AI + RR irregularity rule |
+| 10 | **Atrial Flutter** | `AFL` | `rhythm` model `AFL` class (`~4–6 Hz` sawtooth F-waves retained within `0.5–40 Hz`) | `rhythm` AI |
+| 11 | **Sinus Bradycardia** | `BRADY` | `rhythm` model `BRADY` class **and** mean heart rate **`< 60 BPM`** | `rhythm` AI + HR threshold |
+| 12 | **Sinus Tachycardia** | `TACHY` | `rhythm` model `TACHY` class **and** mean heart rate **`> 100 BPM`** | `rhythm` AI + HR threshold |
+| 13 | **SVT / WPW / Other Rhythm** | `OTHER` | `rhythm` model `OTHER` class (`SVT`, `AT`, `PREX`) + Layer-3 `3+ S` run rule | `rhythm` AI + `PAC Run` rule |
+
+### 3.3 Layer 3 — Detected by Deterministic Pattern, Conduction, HRV & SQI Rules (`0 KB` AI)
+
+| # | Category | Level | Exact Trigger Condition (`live_analyze.py` / Guide `05`) |
+|---|---|---|---|
+| 14 | **Ventricular Tachycardia (`VT`)** | Pattern | **`>= 3` consecutive `V` beats** (`run_len >= 3`) from Layer 1 |
+| 15 | **Ventricular Bigeminy / Couplet** | Pattern | Alternating **`N/L/R - V - N/L/R - V`** (`>= 4` beats) = **Bigeminy**; **`2` consecutive `V` beats** = **V Couplet** |
+| 16 | **Sinus Pause / Arrest** | Pattern | Any inter-beat interval **`RR > 2.0 seconds`** (`2000 ms`) |
+| 17 | **PAC Run / SVT Trigger** | Pattern | **`>= 3` consecutive `S` beats** (`run_len >= 3`) |
+| 18 | **Wide QRS / Conduction Delay** | Conduction | QRS duration estimation (`_estimate_qrs_ms`) + `L` / `R` / `V` conduction flags |
+| 19 | **Sinus Arrhythmia (`SA` / `SARRH`)** | HRV | Beat-to-beat `RR` interval variability / HRV metrics (Guide `05` `#12`) |
+| 20 | **Noisy / Artifact Signal (`~`)** | SQI | Hardware `LO+/LO-` lead-off check & Signal Quality Index gate (Guide `05` `#9`) |
+
+### 3.4 Out-of-Scope Categories Under Default `0.5–40 Hz` Pipeline (Guide `05`)
+
+| # | Category | Reason Excluded from Default `AD8232` / `0.5–40 Hz` Pipeline | Future / Hardware Requirement |
+|---|---|---|---|
+| 21 | **1st-Degree AV Block (`1AVB`)** | Requires dedicated `P-wave` / `PR > 200 ms` sequence detection | Future PR classifier (`Next Step`) |
+| 22 | **ST-T Abnormality (`STTC` / `TWC` / `STDD`)** | `AD8232`'s `0.5 Hz` analog HPF distorts slow ST segments | Retraining with `MAX30003` (`0.05 Hz` HPF mode) |
+
+---
+
+## 4. Training & Live Testing Workflow
+
+```bash
+# 1) Train beat7 + rhythm together on Google Colab (Recommended):
+# Set TASK = "beat7+rhythm" in notebooks/Train_Common_Colab.ipynb and Run all,
+# then unpack results locally:
+./tools/colab_takeback.sh
+
+# 2) Or train tasks locally:
+.venv/bin/python -I src/models/train_common_classical.py --task beat7 --models 1,2,3x,3l,4l,4r
+.venv/bin/python -I src/models/train_common_nn.py --task beat7 --models 6,7
+.venv/bin/python -I src/models/train_common_nn.py --task rhythm --models 6,7
+
+# 3) Optimize models and launch live ECG dashboard:
+./tools/launch_web.sh
+# Open: http://localhost:8080/index.html
+```
+
+> **Fallback behavior:** When `beat7` and `rhythm` models are present on disk, all 7 beat classes and 6 rhythm classes are predicted directly by AI; when only 3-class `beat` (`N/S/V`) models exist, [`live_analyze.py`](../src/evaluation/live_analyze.py) falls back to `N/S/V` + `Wide QRS` + `RR/HR` + Layer-3 pattern rules.
+
+---
+
+### Related Guides
+* Complete workflow: [`00-how-the-whole-project-works.md`](00-how-the-whole-project-works.md)
+* Sensor feasibility & dataset counts: [`05-arrhythmia-types-and-detection-plan.md`](05-arrhythmia-types-and-detection-plan.md)
+* Model architectures comparison: [`10-all-models-and-architectures-compared.md`](10-all-models-and-architectures-compared.md)
+* Web dashboard & live testing: [`18-how-to-test-models-live-with-ecg-uploads.md`](18-how-to-test-models-live-with-ecg-uploads.md) & [`17-how-website-shows-benchmarks-and-all-arrhythmia-reports.md`](17-how-website-shows-benchmarks-and-all-arrhythmia-reports.md)

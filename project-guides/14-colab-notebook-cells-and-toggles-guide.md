@@ -1,6 +1,6 @@
 # Colab Notebook (`Train_Common_Colab.ipynb`) Internal Operation Guide
 
-*Detailed technical documentation explaining the code inside every cell of [Train_Common_Colab.ipynb](../../notebooks/Train_Common_Colab.ipynb), `TASK` selection, configuration toggles (`Cell 3a`), background training logic, `save_live()` backup, and archive packaging.*
+*Detailed technical documentation explaining the code inside every cell of [Train_Common_Colab.ipynb](../notebooks/Train_Common_Colab.ipynb), `TASK` selection, configuration toggles (`Cell 3a`), background training logic, `save_live()` backup, and archive packaging.*
 
 ---
 

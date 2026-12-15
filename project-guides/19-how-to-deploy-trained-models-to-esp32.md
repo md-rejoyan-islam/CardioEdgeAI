@@ -48,7 +48,7 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
   tools/tflm_build.sh
   .venv/bin/python src/evaluation/tflm_arena.py --binary <path> --version <commit>
   ```
-- **Limits:** The model's `arena` (e.g., `13.2 KB` for Model `6`, `17.1 KB` for Model `7`, `19.3 KB` for Model `8`) must fit within the `kTensorArenaSize = 48 * 1024` (`48 KB`) buffer defined in [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino). When running `beat7` and `6-Class Rhythm` (`--task rhythm`) concurrently, the combined SRAM budget of both models must be measured alongside Wi-Fi and the Web Dashboard.
+- **Limits:** The model's `arena` (e.g., `13.2 KB` for Model `6`, `17.1 KB` for Model `7`, `19.3 KB` for Model `8`) must fit within the `kTensorArenaSize = 48 * 1024` (`48 KB`) buffer defined in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino). When running `beat7` and `6-Class Rhythm` (`--task rhythm`) concurrently, the combined SRAM budget of both models must be measured alongside Wi-Fi and the Web Dashboard.
 
 ### Step 4: Conversion to C Header Array (`model.h`)
 
@@ -57,11 +57,11 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
   ```bash
   .venv/bin/python deploy/tflite/export_model_header.py --model models/trained_models/deploy/<model>/int8.tflite
   ```
-- **Output:** The script automatically updates the [model.h](../../deploy/esp32/CardioEdgeAI/model.h) file.
+- **Output:** The script automatically updates the [model.h](../deploy/esp32/CardioEdgeAI/model.h) file.
 
 ### Step 5: Firmware Integration and Flashing (Upload) to ESP32-S3 Board
 
-- **Firmware Integration ([CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)):**
+- **Firmware Integration ([CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)):**
   - Along with integrating the new `model.h`, keep the `0.5–40 Hz` biquad filter combined with the **`50 Hz` notch** (`g_notch`) filter and `10 s` rolling Z-score (`kZscoreBufferSec = 10`) enabled.
   - Integrate **`SQI Gate`**, **`Rate & HRV Engine`**, **Multi-Beat Pattern Rules** (`VT, Bigeminy, Pause, SVT`), `6-Class Rhythm` (`--task rhythm`) / `beat7` (`N, L, R, S, V, F, Q`), OLED display, and Web Dashboard code.
 - **Board Upload:** Compile and flash the code onto the ESP32-S3 DevKitC board (with `GPIO4` or the designated sensor interface) via Arduino IDE or PlatformIO.

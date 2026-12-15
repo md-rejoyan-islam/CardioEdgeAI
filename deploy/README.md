@@ -1,0 +1,49 @@
+# `deploy/` ডিরেক্টরি গাইড (TFLite এক্সপোর্ট, বেঞ্চমার্ক ও ESP32-S3 ফার্মওয়্যার)
+
+এই ফোল্ডারে `CardioEdgeAI` প্রজেক্টের প্রশিক্ষিত **`INT8 TFLite` মডেলকে মাইক্রোকন্ট্রোলারে চালানোর উপযোগী রূপে রূপান্তর, ল্যাটেন্সি বেঞ্চমার্কিং এবং রিয়েল-টাইম ESP32-S3 ফার্মওয়্যার ডিপ্লয়মেন্ট**-এর সমস্ত কোড সংরক্ষিত রয়েছে।
+
+---
+
+## ১. অভ্যন্তরীণ ফোল্ডার কাঠামো (Inner Folder Structure)
+
+```text
+deploy/
+├── README.md                              # এই নির্দেশিকা ফাইল
+├── esp32/                                 # ESP32-S3 (TFLite Micro) হার্ডওয়্যার ডিপ্লয়মেন্ট
+│   ├── README.md                          # বোর্ড সেটআপ, BOM, মেমোরি বাজেট ও ফ্ল্যাশিং গাইড
+│   └── CardioEdgeAI/
+│       ├── CardioEdgeAI.ino               # Arduino স্কেচ (ADC -> ফিল্টার -> R-peak -> INT8 ইনফারেন্স)
+│       └── model.h                        # C-byte অ্যারে (`cardioedge_model_data[]`) আকারে INT8 মডেল
+└── tflite/                                # TFLite থেকে C-হেডার এক্সপোর্ট ও বেঞ্চমার্ক স্ক্রিপ্ট
+    ├── export_model_header.py             # .tflite -> deploy/esp32/CardioEdgeAI/model.h জেনারেটর
+    └── benchmark.py                       # ল্যাপটপে (2-thread TFLite) বিট প্রতি ল্যাটেন্সি/থ্রুপুট মাপার স্ক্রিপ্ট
+```
+
+---
+
+## ২. কোন ফোল্ডার ও ফাইল কী কাজ করে
+
+| ফাইল / ফোল্ডার | মূল কাজ ও দায়িত্ব | ইনপুট / আউটপুট |
+|---|---|---|
+| **[`esp32/CardioEdgeAI/CardioEdgeAI.ino`](esp32/CardioEdgeAI/CardioEdgeAI.ino)** | **ESP32-S3 রিয়েল-টাইম ফার্মওয়্যার:** `GPIO4` (AD8232 OUT) থেকে `360 Hz` রেটে `12-bit` ADC রিড করে। এরপর `0.5–40 Hz` বাইকোয়াড ব্যান্ড-পাস + `50 Hz` নচ ফিল্টার (বাংলাদেশ গ্রিড অনুযায়ী) ও ১০ সেকেন্ড (`3,600` স্যাম্পল) রোলিং z-score নরমালাইজেশন চালায়। ডেরিভেটিভ ও অ্যাডাপ্টিভ থ্রেশহোল্ড (`250 ms` রিফ্র্যাক্টরি) দিয়ে R-peak ধরে আগের বিটের `[144 + 216] = 360`-স্যাম্পল উইন্ডো ও `4`-টি RR ফিচার `INT8`-এ কোয়ান্টাইজ করে TFLite Micro দিয়ে `N / S / V` ক্লাসিফাই করে। | আউটপুট: Serial Monitor (`115200 baud`)-এ `BEAT <N\|S\|V> conf=... rr_pre=... rr_post=...` |
+| **[`esp32/CardioEdgeAI/model.h`](esp32/CardioEdgeAI/model.h)** | **এমবেডেড মডেল হেডার:** `alignas(16) const unsigned char cardioedge_model_data[]` ও `cardioedge_model_len` আকারে `INT8 TFLite` মডেল ধারণ করে (বর্তমানে [`models/optimized_models/models/plain/6/int8.tflite`](../models/optimized_models/models/plain/6/int8.tflite), `24,096` বাইট)। হাতে সম্পাদনা করতে হয় না। | `CardioEdgeAI.ino` কম্পাইলের সময় `#include "model.h"` হিসেবে যুক্ত হয় |
+| **[`esp32/README.md`](esp32/README.md)** | ESP32-S3 DevKitC + AD8232 ওয়্যারিং, BOM, Arduino IDE লাইব্রেরি (`TensorFlowLite_ESP32`), `48 KB` টেনসর অ্যারেনা বাজেট ও সেফটি নির্দেশনা। | রেফারেন্স ডকুমেন্টেশন |
+| **[`tflite/export_model_header.py`](tflite/export_model_header.py)** | যেকোনো `.tflite` ফাইলকে Arduino/TFLite Micro-উপযোগী C-হেডার `deploy/esp32/CardioEdgeAI/model.h`-এ রূপান্তর করে (প্রাথমিকভাবে তৈরি হয়েছিল `models/phase5_cnn_int8.tflite`-এর জন্য; `--model` দিয়ে কমন ডেটাসেটের যেকোনো `int8.tflite` দেওয়া যায়)। | ইনপুট: `--model <path/to/int8.tflite>` <br> আউটপুট: [`esp32/CardioEdgeAI/model.h`](esp32/CardioEdgeAI/model.h) |
+| **[`tflite/benchmark.py`](tflite/benchmark.py)** | **ল্যাপটপ রিপ্লে বেঞ্চমার্ক:** `N_TIME = 2,000` টেস্ট বিটে `tf.lite.Interpreter(num_threads=2)` চালিয়ে `mean`, `median`, `p95` ল্যাটেন্সি (ms/beat) এবং থ্রুপুট (beats/s) পরিমাপ করে (Phase 5 বেসলাইন স্ক্রিপ্ট)। | আউটপুট: কনসোলে অ্যাকিউরেসি স্মোক-চেক ও ল্যাটেন্সি রিপোর্ট |
+
+---
+
+## ৩. প্রশিক্ষিত মডেল থেকে ESP32-তে ডিপ্লয় করার সাধারণ ধাপ
+
+> বর্তমানে প্রজেক্টের আধুনিক অপ্টিমাইজেশন পাইপলাইন হলো [`tools/optimize_models.py`](../tools/optimize_models.py), যা সব মডেলের জন্য [`models/optimized_models/headers/`](../models/optimized_models/README.md)-এ `_model.h` তৈরি করে এবং মূল ডিপ্লয়েবল মডেলটির হেডার স্বয়ংক্রিয়ভাবে `deploy/esp32/CardioEdgeAI/model.h`-এ আপডেট করতে পারে।
+
+```bash
+# বিকল্প ১ (প্রস্তাবিত): সব মডেলের C-header ও ওয়েব রিপোর্ট একসাথে তৈরি করা
+.venv/bin/python -I tools/optimize_models.py
+
+# বিকল্প ২: নির্দিষ্ট কোনো .tflite সরাসরি deploy/esp32/CardioEdgeAI/model.h-এ এক্সপোর্ট করা
+.venv/bin/python deploy/tflite/export_model_header.py \
+  --model models/optimized_models/models/plain/6/int8.tflite
+```
+
+এরপর Arduino IDE ২.x-এ [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](esp32/CardioEdgeAI/CardioEdgeAI.ino) খুলে **ESP32S3 Dev Module** সিলেক্ট করে আপলোড করুন এবং `115200` baud-এ Serial Monitor দেখুন। বিস্তারিত হার্ডওয়্যার টেস্ট ও ফ্ল্যাশিং ধাপ জানতে দেখুন: [`project-guides/20-how-to-flash-esp32-firmware-and-run-tests.md`](../project-guides/20-how-to-flash-esp32-firmware-and-run-tests.md)।

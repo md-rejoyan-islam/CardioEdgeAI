@@ -135,7 +135,7 @@ Because the nine raw ECG databases were collected from different sources and ins
 
 ![Single heartbeat window sample](https://raw.githubusercontent.com/md-rejoyan-islam/CardioEdgeAI/main/project-guides/common_format_window.png)
 
-*Figure ([`common_format_window.png`](../common_format_window.png)): Three sample windows from the master dataset. Blue region: 144 samples (`0.4 s`) before the R-peak. Yellow region: 216 samples (`0.6 s`) after the R-peak. In every window, the R-peak is located at index `144`.*
+*Figure ([`common_format_window.png`](common_format_window.png)): Three sample windows from the master dataset. Blue region: 144 samples (`0.4 s`) before the R-peak. Yellow region: 216 samples (`0.6 s`) after the R-peak. In every window, the R-peak is located at index `144`.*
 
 Signals from every database are converted to a single standard: an R-peak-centered **`360`-sample window** (`144` samples before + `216` samples after, totaling `1.0` second at `360 Hz`).
 

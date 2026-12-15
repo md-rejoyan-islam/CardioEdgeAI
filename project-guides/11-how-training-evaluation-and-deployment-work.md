@@ -50,7 +50,7 @@
 
 ### Execution Sequence and Common Criteria
 
-- **Execution Sequence:** Process 1 → Process 2 and Process 4 (executable together as `beat7 + rhythm` or as separate tasks in [`Train_Common_Colab.ipynb`](../../notebooks/Train_Common_Colab.ipynb)) → Process 3 (web 3-layer live analysis and `ESP32-S3` firmware integration).
+- **Execution Sequence:** Process 1 → Process 2 and Process 4 (executable together as `beat7 + rhythm` or as separate tasks in [`Train_Common_Colab.ipynb`](../notebooks/Train_Common_Colab.ipynb)) → Process 3 (web 3-layer live analysis and `ESP32-S3` firmware integration).
 - **Uniform Split and Class Weights (`SEED = 42`, `patient_id` split):**
   - `--task beat`: Fixed formula weights (`N 0.046`, `S 0.585`, `V 0.24`)
   - `--task beat7`: Smoothed inverse-frequency weights (`^0.65`, clipped to `0.25..15.0`) and `val_macro_f1`-based early stopping
@@ -111,7 +111,7 @@ For comparative benchmarking of architectures, a total of **13 models** — 7 Ne
 
 ### 1.3 GPU Training on Google Colab and Result Retrieval
 
-For executing training on a Google Colab T4 GPU environment instead of the local computer, [`notebooks/Train_Common_Colab.ipynb`](../../notebooks/Train_Common_Colab.ipynb) is used. It includes `#@param` configurations for running `beat`, `beat7`, `rhythm`, and combined `beat7 + rhythm` across all 13 models, `MAX_MODELS_PER_SESSION`, and automatic synchronization to Google Drive's `live/` directory after each model finishes:
+For executing training on a Google Colab T4 GPU environment instead of the local computer, [`notebooks/Train_Common_Colab.ipynb`](../notebooks/Train_Common_Colab.ipynb) is used. It includes `#@param` configurations for running `beat`, `beat7`, `rhythm`, and combined `beat7 + rhythm` across all 13 models, `MAX_MODELS_PER_SESSION`, and automatic synchronization to Google Drive's `live/` directory after each model finishes:
 
 ```bash
 # 1. Create code and slim dataset bundle (code.zip + master_train.npz + master_rhythm.npz + NSTDB)
@@ -232,7 +232,7 @@ In this stage, interpretable mathematical rules (Rate / SQI / Pattern Rules) are
 
 ### 3.2 Rate Engine and Multi-Beat Pattern Rules (`0 KB` ML)
 - **Mean BPM and HR Thresholds:** Compute mean BPM from the RR intervals of the last `N` R-peaks: `< 60 bpm` → Bradycardia, `> 100 bpm` → Tachycardia (consistent with the `r` column and `rhythm_grp` labels of `master_common.npz`: `BRADY 145,640`, `TACHY 161,149`, `SR 1,165,858`).
-- **Web 3-Layer Pattern Rules ([`src/evaluation/live_analyze.py`](../../src/evaluation/live_analyze.py) and `website/js/app.js`):**
+- **Web 3-Layer Pattern Rules ([`src/evaluation/live_analyze.py`](../src/evaluation/live_analyze.py) and `website/js/app.js`):**
   - `3+` consecutive `V` beats → **Ventricular Tachycardia (`VT`)**
   - Alternating `N-V-N-V` (`4+` beats) or `2+` consecutive `V` beats → **Ventricular Bigeminy / Couplet**
   - `RR > 2.0 s` → **Sinus Pause / Arrest**

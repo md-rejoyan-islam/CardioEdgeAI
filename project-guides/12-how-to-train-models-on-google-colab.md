@@ -52,7 +52,7 @@ If Colab fails to mount Google Drive due to browser security settings (`credenti
 
 ## Step 3: Notebook Setup and Training on Google Colab
 
-1. Upload or open **[notebooks/Train_Common_Colab.ipynb](../../notebooks/Train_Common_Colab.ipynb)** from the repository in Google Colab.
+1. Upload or open **[notebooks/Train_Common_Colab.ipynb](../notebooks/Train_Common_Colab.ipynb)** from the repository in Google Colab.
 2. Select the desired task from **Cell 3 (`TASK`)** (default: **`beat7+rhythm`**; options: `"all"`, `"beat"`, `"beat7"`, `"rhythm"`).
 3. Review **Cell 8 (`3a. Training Toggles`)** as needed — by default, all 13 models (7 Neural: `6, 7, 8, 5, 10, 10kd, 9` and 6 Classical: `1, 4l, 3l, 3x, 4r, 2`) are enabled in both Plain and Augmented modes, while `RUN_DEPLOY` and `RUN_DEPLOY_NOAUG` are disabled as optional toggles. Set `MAX_MODELS_PER_SESSION` if you wish to split long runs across multiple sessions.
 4. From the menu, select **Runtime → Change runtime type → T4 GPU**, then run **Runtime → Run all**.

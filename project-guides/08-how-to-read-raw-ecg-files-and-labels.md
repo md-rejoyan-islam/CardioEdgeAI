@@ -273,22 +273,22 @@ wfdb.plot_wfdb(record=rec, annotation=ann, title='MIT-BIH Record 100')
   <tbody>
     <tr>
       <td style="text-align: left;"><strong><code>ptbxl/</code></strong></td>
-      <td style="text-align: left;"><a href="../../data/raw/ptbxl/ptbxl_database.csv">ptbxl_database.csv</a></td>
-      <td style="text-align: left;">Codes in the <code>scp_codes</code> column (e.g., <code>&#x27;NORM&#x27;</code>, <code>&#x27;AFIB&#x27;</code>, <code>&#x27;PVC&#x27;</code>, <code>&#x27;STACH&#x27;</code>) are matched against <a href="../../data/raw/ptbxl/scp_statements.csv">scp_statements.csv</a> to obtain full diagnoses and categories (<code>diagnostic</code>, <code>form</code>, <code>rhythm</code>)</td>
+      <td style="text-align: left;"><a href="../data/raw/ptbxl/ptbxl_database.csv">ptbxl_database.csv</a></td>
+      <td style="text-align: left;">Codes in the <code>scp_codes</code> column (e.g., <code>&#x27;NORM&#x27;</code>, <code>&#x27;AFIB&#x27;</code>, <code>&#x27;PVC&#x27;</code>, <code>&#x27;STACH&#x27;</code>) are matched against <a href="../data/raw/ptbxl/scp_statements.csv">scp_statements.csv</a> to obtain full diagnoses and categories (<code>diagnostic</code>, <code>form</code>, <code>rhythm</code>)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong><code>chapman/</code> &amp; <code>cpsc2018/</code></strong></td>
       <td style="text-align: left;"><code>.hea</code> file per record (<code>#Dx:</code>)</td>
-      <td style="text-align: left;">SNOMED-CT codes on the <code>#Dx:</code> line are looked up in <a href="../../data/raw/chapman/ConditionNames_SNOMED-CT.csv">ConditionNames_SNOMED-CT.csv</a> to retrieve <code>Acronym Name</code> and <code>Full Name</code></td>
+      <td style="text-align: left;">SNOMED-CT codes on the <code>#Dx:</code> line are looked up in <a href="../data/raw/chapman/ConditionNames_SNOMED-CT.csv">ConditionNames_SNOMED-CT.csv</a> to retrieve <code>Acronym Name</code> and <code>Full Name</code></td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong><code>challenge2017/</code></strong></td>
-      <td style="text-align: left;"><a href="../../data/raw/challenge2017/REFERENCE-v3.csv">REFERENCE-v3.csv</a></td>
+      <td style="text-align: left;"><a href="../data/raw/challenge2017/REFERENCE-v3.csv">REFERENCE-v3.csv</a></td>
       <td style="text-align: left;">Each record is assigned a single-character class: <code>N</code> = Normal, <code>A</code> = Atrial Fibrillation (<code>AF</code>), <code>O</code> = Other rhythm, <code>~</code> = Noisy (unsuitable for processing)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong><code>incartdb/</code></strong></td>
-      <td style="text-align: left;"><a href="../../data/raw/incartdb/files-patients-diagnoses.txt">files-patients-diagnoses.txt</a> &amp; <code>.atr</code></td>
+      <td style="text-align: left;"><a href="../data/raw/incartdb/files-patients-diagnoses.txt">files-patients-diagnoses.txt</a> &amp; <code>.atr</code></td>
       <td style="text-align: left;"><code>files-patients-diagnoses.txt</code> provides patient-level primary diagnoses (e.g., <code>Acute MI</code>, <code>Coronary artery disease</code>), while <code>.atr</code> files contain per-beat annotations</td>
     </tr>
   </tbody>

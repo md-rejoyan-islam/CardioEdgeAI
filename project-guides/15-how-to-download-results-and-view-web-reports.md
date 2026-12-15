@@ -1,6 +1,6 @@
 # Guide to Downloading Models from Colab/Drive, Local Integration, and Viewing Web Reports
 
-*Complete workflow for downloading trained models from Google Colab or Google Drive, storing each model's weights and `.json` results together in the project's `models/trained_models/` and `models/rhythm_models/` directories, and operating the 3-tab model dashboard ([website/models.html](../../website/models.html)) and 3-layer live ECG analyzer ([website/index.html](../../website/index.html)).*
+*Complete workflow for downloading trained models from Google Colab or Google Drive, storing each model's weights and `.json` results together in the project's `models/trained_models/` and `models/rhythm_models/` directories, and operating the 3-tab model dashboard ([website/models.html](../website/models.html)) and 3-layer live ECG analyzer ([website/index.html](../website/index.html)).*
 
 ---
 
@@ -60,8 +60,8 @@ Inside every `.zip` or `live-*.zip` file, files are organized by task and model 
 ## Step 4: View Model Benchmarks (`models.html`) and Live Analyzer (`index.html`) on the Website
 
 The website consists of two distinct yet interconnected pages:
-1. **[website/models.html](../../website/models.html) (Trained Models Benchmark Lab):** Displays exclusively real data from `models/trained_models/`, `models/rhythm_models/`, and `models/optimized_models/` (with no demo or static rows).
-2. **[website/index.html](../../website/index.html) (Live ECG Analyzer):** Upon uploading any ECG recording (`.csv`, `.txt`, `.dat+.hea`, `.mat`, `.edf`, `.wav`, `.zip`), `src/evaluation/live_analyze.py` and `website/js/app.js` run all trained `float32` and `INT8` models concurrently across 3 layers (**Beat** + **6-Class Rhythm** + **Pattern Rules**: `VT`, `Bigeminy/Couplet`, `Sinus Pause`, `PAC Run / SVT`) to display comparative results and a complete signal report.
+1. **[website/models.html](../website/models.html) (Trained Models Benchmark Lab):** Displays exclusively real data from `models/trained_models/`, `models/rhythm_models/`, and `models/optimized_models/` (with no demo or static rows).
+2. **[website/index.html](../website/index.html) (Live ECG Analyzer):** Upon uploading any ECG recording (`.csv`, `.txt`, `.dat+.hea`, `.mat`, `.edf`, `.wav`, `.zip`), `src/evaluation/live_analyze.py` and `website/js/app.js` run all trained `float32` and `INT8` models concurrently across 3 layers (**Beat** + **6-Class Rhythm** + **Pattern Rules**: `VT`, `Bigeminy/Couplet`, `Sinus Pause`, `PAC Run / SVT`) to display comparative results and a complete signal report.
 
 ### Launching the Website
 

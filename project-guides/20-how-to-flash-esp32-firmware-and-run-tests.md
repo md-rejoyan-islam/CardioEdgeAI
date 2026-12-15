@@ -6,7 +6,7 @@
 
 ## 1. Ready vs. Upcoming Modules in Current Firmware
 
-### 1.1 Already Implemented in [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)
+### 1.1 Already Implemented in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)
 
 | Module | Code Configuration / Details | Status |
 | :--- | :--- | :--- |
@@ -20,7 +20,7 @@
 
 ### 1.2 Modules to Add in Future Firmware Updates for the Complete Device
 
-The current [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) is built as a basic serial inference prototype. For a complete portable device, the following modules should be added to the sketch subsequently:
+The current [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) is built as a basic serial inference prototype. For a complete portable device, the following modules should be added to the sketch subsequently:
 
 1. **`AD8232 LO+` / `LO-` and SQI Gate:** Skip inference and display a warning if electrodes detach or the signal saturates.
 2. **Rate & HRV Engine:** Compute real-time BPM to flag Bradycardia (`< 60 BPM`) and Tachycardia (`> 100 BPM`).
@@ -33,7 +33,7 @@ The current [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)
 
 ## 2. Placing an Optimized Model in the Firmware (`model.h`)
 
-Currently, [deploy/esp32/CardioEdgeAI/model.h](../../deploy/esp32/CardioEdgeAI/model.h) already includes [plain_6_model.h](../../models/optimized_models/headers/plain_6_model.h) (`24,096 bytes`, `23.5 KB`). All optimized header files—such as [plain_6_model.h](../../models/optimized_models/headers/plain_6_model.h) (`24,096 bytes`) and [plain_7_model.h](../../models/optimized_models/headers/plain_7_model.h) (`22,904 bytes`)—share the following structure:
+Currently, [deploy/esp32/CardioEdgeAI/model.h](../deploy/esp32/CardioEdgeAI/model.h) already includes [plain_6_model.h](../models/optimized_models/headers/plain_6_model.h) (`24,096 bytes`, `23.5 KB`). All optimized header files—such as [plain_6_model.h](../models/optimized_models/headers/plain_6_model.h) (`24,096 bytes`) and [plain_7_model.h](../models/optimized_models/headers/plain_7_model.h) (`22,904 bytes`)—share the following structure:
 
 - C array name: `cardioedge_model_data[]` (`#ifndef CARDIOEDGE_MODEL_H_`)
 - Input and output tensor order (inputs are identical across `beat` / `beat7` / `rhythm` models):
@@ -41,7 +41,7 @@ Currently, [deploy/esp32/CardioEdgeAI/model.h](../../deploy/esp32/CardioEdgeAI/m
   - `input(1)`: `rr_int8` — `[1, 4]` (`int8`)
   - `output(0)`: `Identity_int8` — `[1, 3]` (`beat`: `N/S/V`), `[1, 7]` (`beat7`: `N/L/R/S/V/F/Q`), or `[1, 6]` (`rhythm`)
 
-These are directly compatible with the current 3-class `beat` tensor order in [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L99-L102) (when using `beat7` or `rhythm`, the output class count and label array in the sketch must be updated accordingly).
+These are directly compatible with the current 3-class `beat` tensor order in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L99-L102) (when using `beat7` or `rhythm`, the output class count and label array in the sketch must be updated accordingly).
 
 ### Command to Copy a New Model
 
@@ -56,7 +56,7 @@ cp models/optimized_models/headers/plain_6_model.h deploy/esp32/CardioEdgeAI/mod
 
 ### (Optional) Desktop C++ Syntax Verification
 
-Before flashing in Arduino IDE, you can verify that there are no C++ compilation errors in the header or sketch using [tools/ino_syntax_check.sh](../../tools/ino_syntax_check.sh) (this requires having cloned the TFLite Micro source beforehand using `tools/tflm_build.sh`):
+Before flashing in Arduino IDE, you can verify that there are no C++ compilation errors in the header or sketch using [tools/ino_syntax_check.sh](../tools/ino_syntax_check.sh) (this requires having cloned the TFLite Micro source beforehand using `tools/tflm_build.sh`):
 
 ```bash
 ./tools/ino_syntax_check.sh
@@ -82,7 +82,7 @@ Before flashing in Arduino IDE, you can verify that there are no C++ compilation
 | :--- | :--- | :--- |
 | `3.3V` | `3V3` | Sensor power supply (**never connect to `5V`**) |
 | `GND` | `GND` | Common ground |
-| `OUTPUT` | `GPIO 4` | Analog ECG output (`kAdcPin = 4` in [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L37)) |
+| `OUTPUT` | `GPIO 4` | Analog ECG output (`kAdcPin = 4` in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L37)) |
 | `LO+` | *(Unconnected — `GPIO 5` or assigned GPIO in future update)* | Lead-off (+) status pin |
 | `LO-` | *(Unconnected — `GPIO 6` or assigned GPIO in future update)* | Lead-off (-) status pin |
 | `SDN` | Unconnected (or `3V3`) | Shutdown control (chip stays active when left unconnected) |
@@ -176,5 +176,5 @@ arduino-cli upload -p /dev/ttyACM0 --fqbn esp32:esp32:esp32s3 deploy/esp32/Cardi
 | :--- | :--- | :--- |
 | **`BEAT` not printing or printing erratically** | Loose electrodes or loose `GPIO4` connection | Replace `RA/LA/RL` pads; verify `AD8232 OUTPUT -> GPIO4` and `3.3V/GND` |
 | **Severe `50 Hz` noise** | Proximity to mains lines or body movement | Disconnect laptop charger, secure `GND` connection, remain still |
-| **`Invoke` or `AllocateTensors` fails** | Insufficient `kTensorArenaSize` for new model or unsupported operator | Increase `kTensorArenaSize` in [CardioEdgeAI.ino](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L38) to `64 * 1024` or `96 * 1024` and retry |
+| **`Invoke` or `AllocateTensors` fails** | Insufficient `kTensorArenaSize` for new model or unsupported operator | Increase `kTensorArenaSize` in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L38) to `64 * 1024` or `96 * 1024` and retry |
 | **Flash error / port not found** | `USB CDC On Boot` or `BOOT` mode on ESP32-S3 | Set `Tools → USB CDC On Boot: Enabled` or hold `BOOT + RST` while flashing |

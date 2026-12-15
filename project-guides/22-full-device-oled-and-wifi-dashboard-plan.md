@@ -1,6 +1,6 @@
 # Complete Device Firmware, OLED Display, and Wi-Fi Web Dashboard Guide
 
-*Software architecture for upgrading from basic serial inference ([`CardioEdgeAI.ino`](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)) to a complete standalone portable device—incorporating `LO+/LO- SQI Gate`, `Rate & HRV Engine`, `I2C OLED` 2-screen interface, `Buzzer` alerts, `Battery %`, and an `ESP32-S3 SoftAP (192.168.4.1)` live web dashboard with report download.*
+*Software architecture for upgrading from basic serial inference ([`CardioEdgeAI.ino`](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)) to a complete standalone portable device—incorporating `LO+/LO- SQI Gate`, `Rate & HRV Engine`, `I2C OLED` 2-screen interface, `Buzzer` alerts, `Battery %`, and an `ESP32-S3 SoftAP (192.168.4.1)` live web dashboard with report download.*
 
 ---
 
@@ -117,13 +117,13 @@ Using Push Button (`GPIO 16`), two display modes and emergency alerts are shown 
 ### 4.2 Core Web Dashboard Features
 - **Live Waveform and Telemetry:** Smooth scrolling ECG graph via WebSocket (`50–60 Hz` display-downsampled buffer), live BPM, detected arrhythmia category, and battery % (`0–100%`).
 - **Audio Alert Toggle:** Coordinated alerts using the browser's Web Audio API and the on-board Buzzer.
-- **Report Download:** At the end of a session, a **CSV / JSON or printable PDF report download** button containing patient name/ID, session duration, mean/min/max BPM, per-category beat counts, and sample waveforms. *(Saved `.csv` / `.txt` logs can also be uploaded to [`website/index.html`](../../website/index.html) on a PC for post-hoc analysis.)*
+- **Report Download:** At the end of a session, a **CSV / JSON or printable PDF report download** button containing patient name/ID, session duration, mean/min/max BPM, per-category beat counts, and sample waveforms. *(Saved `.csv` / `.txt` logs can also be uploaded to [`website/index.html`](../website/index.html) on a PC for post-hoc analysis.)*
 
 ---
 
 ## 5. Required Arduino / PlatformIO Libraries for Complete Firmware
 
-When adding OLED and Wi-Fi dashboard support to [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](../../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino), the following libraries must be added to `platformio.ini` (`lib_deps`) or installed via the Arduino Library Manager:
+When adding OLED and Wi-Fi dashboard support to [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino), the following libraries must be added to `platformio.ini` (`lib_deps`) or installed via the Arduino Library Manager:
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>

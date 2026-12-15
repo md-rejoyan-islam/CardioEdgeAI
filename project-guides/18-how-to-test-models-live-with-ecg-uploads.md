@@ -1,6 +1,6 @@
 # Guide to Live ECG File Testing on the Website Using Trained Models
 
-*Complete technical guide for uploading ECG files directly on the website ([website/index.html](../../website/index.html)) using trained and optimized models (`models/trained_models/`, `models/rhythm_models/`, and `models/optimized_models/`), executing 3-layer live signal analysis (**Beat** `beat`/`beat7` + **6-Class Rhythm** + **Pattern Rules**), automatically comparing all models (`float32` vs. `INT8`), and downloading printable / PNG reports.*
+*Complete technical guide for uploading ECG files directly on the website ([website/index.html](../website/index.html)) using trained and optimized models (`models/trained_models/`, `models/rhythm_models/`, and `models/optimized_models/`), executing 3-layer live signal analysis (**Beat** `beat`/`beat7` + **6-Class Rhythm** + **Pattern Rules**), automatically comparing all models (`float32` vs. `INT8`), and downloading printable / PNG reports.*
 
 ---
 
@@ -20,7 +20,7 @@ cd CardioEdgeAI
 ./tools/launch_web.sh
 ```
 
-This command first updates the website model data using `optimize_models.py` and `export_web_models.py`, and then launches [tools/web_server.py](../../tools/web_server.py) (`GET /api/models`, `POST /api/analyze`).
+This command first updates the website model data using `optimize_models.py` and `export_web_models.py`, and then launches [tools/web_server.py](../tools/web_server.py) (`GET /api/models`, `POST /api/analyze`).
 
 Open in your browser:
 - **Live ECG File Analyzer and Report Page:** `http://localhost:8080/index.html`
@@ -32,7 +32,7 @@ Open in your browser:
 
 ### Step 2: File Upload and 3-Layer Analysis
 
-Upload an ECG file directly in the **Upload ECG recording** panel on [website/index.html](../../website/index.html) (every trained model runs simultaneously with no extra sample-selection step and without manual model selection):
+Upload an ECG file directly in the **Upload ECG recording** panel on [website/index.html](../website/index.html) (every trained model runs simultaneously with no extra sample-selection step and without manual model selection):
 
 1. **File Selection (`Dropzone` or `browse files`):**
    - **For WFDB files:** Select **both** `.dat` and `.hea` (or `.mat` and `.hea`) **together** (`Ctrl + Click`) to upload, or place them inside a single `.zip` archive.
@@ -52,7 +52,7 @@ Upload an ECG file directly in the **Upload ECG recording** panel on [website/in
 
 ## 3. Accepted File Formats and Data Structure
 
-The server's [live_analyze.py](../../src/evaluation/live_analyze.py) parses uploaded files according to the following formats and rules:
+The server's [live_analyze.py](../src/evaluation/live_analyze.py) parses uploaded files according to the following formats and rules:
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
