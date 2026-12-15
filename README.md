@@ -328,13 +328,8 @@ python tests/test_live_pipeline.py            # end-to-end live-path check
 <summary>📦 B — 9-database common format, Colab training & MCU optimization</summary>
 
 ```bash
-# 1) One-command full common dataset build (extract, convert all 9 DBs, master_common, master_rhythm, NSTDB & validate):
+# 1) Build all common datasets from data/raw/ (full step-by-step & failure recovery guide: data/raw/README.md)
 ./tools/build_common_all.sh --extract
-
-# Or run individual steps manually:
-# python src/data/extract_archives.py
-# python src/data/convert_mitdb.py --workers 4   # (+ svdb, incartdb, ptbxl, chapman, cpsc2018, challenge2017, afdb, nstdb)
-# python src/data/build_master.py && python -I src/data/duplicates.py && python src/data/validate_master.py
 
 # 2) Build Colab bundle (code.zip, master_train.npz, master_rhythm.npz, nstdb_*.npz)
 bash tools/colab_bundle.sh
