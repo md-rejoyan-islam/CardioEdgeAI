@@ -29,7 +29,7 @@
 
 ### 1. Outbound Code & Data Link (`tools/colab_bundle.sh` → `My Drive/cardio_colab/`)
 
-- Running `tools/colab_bundle.sh` on the local computer zips `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, `docs/DATASETS.md`, and `notebooks/Train_Common_Colab.ipynb` into `code.zip` and prepares 4 data files in `data/.cache/colab/` (`~1.4 GB`):
+- Running `tools/colab_bundle.sh` on the local computer zips `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, and `notebooks/Train_Common_Colab.ipynb` into `code.zip` and prepares 4 data files in `data/.cache/colab/` (`~1.4 GB`):
   - `master_train.npz` (`~771 MB`, `770,441` rows: `N, S, V, F, Q` and `beat_sym` `L/R`)
   - `master_rhythm.npz` (`~525 MB`, `546,348` rows: `SR, AFIB, AFL, BRADY, TACHY, OTHER`)
   - `nstdb_noise.npz` (`~14 MB`) and `nstdb_stress.npz` (`~54 MB`)

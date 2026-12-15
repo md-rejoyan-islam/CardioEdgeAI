@@ -34,7 +34,7 @@ fi
 
 cp data/processed/nstdb_noise.npz data/processed/nstdb_stress.npz "$OUT/"
 rm -f "$OUT/code.zip"
-zip -qr "$OUT/code.zip" src tools tests requirements.txt README.md docs/DATASETS.md \
+zip -qr "$OUT/code.zip" src tools tests requirements.txt README.md \
      notebooks/Train_Common_Colab.ipynb -x '*__pycache__*' -x '*.pyc'
 echo "upload the folder $OUT/ to Google Drive, as My Drive/cardio_colab/:"
 ls -la "$OUT" | cut -c30-120

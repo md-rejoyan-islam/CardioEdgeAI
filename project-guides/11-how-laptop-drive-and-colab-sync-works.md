@@ -29,7 +29,7 @@
 
 ### ১. কোড ও ডেটা যাওয়ার লিংক (`tools/colab_bundle.sh` → `My Drive/cardio_colab/`)
 
-- স্থানীয় কম্পিউটারে `tools/colab_bundle.sh` নির্বাহ করলে `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, `docs/DATASETS.md` ও `notebooks/Train_Common_Colab.ipynb` জিপ হয়ে `code.zip` তৈরি হয় এবং সাথে ৪টি ডেটা ফাইল `data/.cache/colab/`-এ (`~1.4 GB`) প্রস্তুত হয়:
+- স্থানীয় কম্পিউটারে `tools/colab_bundle.sh` নির্বাহ করলে `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md` ও `notebooks/Train_Common_Colab.ipynb` জিপ হয়ে `code.zip` তৈরি হয় এবং সাথে ৪টি ডেটা ফাইল `data/.cache/colab/`-এ (`~1.4 GB`) প্রস্তুত হয়:
   - `master_train.npz` (`~771 MB`, `770,441` রো: `N, S, V, F, Q` ও `beat_sym` `L/R`)
   - `master_rhythm.npz` (`~525 MB`, `546,348` রো: `SR, AFIB, AFL, BRADY, TACHY, OTHER`)
   - `nstdb_noise.npz` (`~14 MB`) ও `nstdb_stress.npz` (`~54 MB`)

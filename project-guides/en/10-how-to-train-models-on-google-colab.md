@@ -28,7 +28,7 @@ This command prepares the following **5 essential files** (along with the latest
 |---|---|---|
 | `master_train.npz` | `~771 MB` | Labeled `770,441` rows from `master_common.npz` (`N, S, V, F, Q` and `beat_sym` `L/R`) — for `beat` and `beat7` tasks |
 | `master_rhythm.npz` | `~525 MB` | Balanced 20-beat blocks (`546,348` rows) across 6 rhythm classes (`SR, AFIB, AFL, BRADY, TACHY, OTHER`) — for `rhythm` task |
-| `code.zip` | `~282 KB` | Latest `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, `docs/DATASETS.md`, and `notebooks/Train_Common_Colab.ipynb` |
+| `code.zip` | `~282 KB` | Latest `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, and `notebooks/Train_Common_Colab.ipynb` |
 | `nstdb_noise.npz` | `~14 MB` | NSTDB noise bank for `--augment all` mode |
 | `nstdb_stress.npz` | `~54 MB` | NSTDB stress beats for robustness evaluation |
 

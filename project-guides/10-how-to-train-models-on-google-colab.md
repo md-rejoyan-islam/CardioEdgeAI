@@ -28,7 +28,7 @@ tools/colab_bundle.sh --rebuild
 |---|---|---|
 | `master_train.npz` | `~771 MB` | `master_common.npz`-এর লেবেলযুক্ত `770,441` রো (`N, S, V, F, Q` ও `beat_sym` `L/R`) — `beat` ও `beat7` টাস্কের জন্য |
 | `master_rhythm.npz` | `~525 MB` | ৬টি রিদম শ্রেণির (`SR, AFIB, AFL, BRADY, TACHY, OTHER`) ব্যালান্সড ২০-বিট ব্লক (`546,348` রো) — `rhythm` টাস্কের জন্য |
-| `code.zip` | `~282 KB` | সর্বশেষ `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, `docs/DATASETS.md` এবং `notebooks/Train_Common_Colab.ipynb` |
+| `code.zip` | `~282 KB` | সর্বশেষ `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md` এবং `notebooks/Train_Common_Colab.ipynb` |
 | `nstdb_noise.npz` | `~14 MB` | `--augment all` মোডের জন্য NSTDB নয়েজ ব্যাংক |
 | `nstdb_stress.npz` | `~54 MB` | Robustness যাচাইয়ের জন্য NSTDB স্ট্রেস বিট |
 
