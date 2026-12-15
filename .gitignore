@@ -17,7 +17,8 @@ data/processed/*
 !data/processed/.gitkeep
 
 # Resumable conversion parts + memory-mapped window buffer (src/data/common.py)
-data/.cache/
+data/.cache/*
+!data/.cache/README.md
 *.dat
 *.hea
 *.atr
