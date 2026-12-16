@@ -2,7 +2,7 @@
 
 Parses uploaded ECG recordings (.dat+.hea WFDB, .csv, .txt, .mat, .edf, .wav, .zip),
 preprocesses them with the exact training pipeline (resample -> 360 Hz, 0.5-40 Hz
-bandpass, Pan-Tompkins R-peak detection, per-record z-score, 360-sample windows,
+bandpass, NeuroKit2 R-peak detection, per-record z-score, 360-sample windows,
 4 normalized RR features), and runs every available trained TFLite model from
 models/optimized_models/ and models/trained_models/.
 """
@@ -943,6 +943,7 @@ def analyze_uploaded_ecg(
     primary_uid: str | None = None,
     fs_override: float | None = None,
     stage: str = "after",
+    patient_age: float | None = None,
 ) -> dict:
     """Full end-to-end real ECG analysis using the trained models on disk."""
     stage = "before" if stage == "before" else "after"
@@ -957,9 +958,15 @@ def analyze_uploaded_ecg(
     src_fs = float(loaded["fs"])
     if len(raw_sig) < int(src_fs * 1.5):
         raise ValueError("Recording is too short (< 1.5 seconds) for beat classification.")
+    if not np.all(np.isfinite(raw_sig)):
+        raw_sig = np.nan_to_num(raw_sig, nan=float(np.nanmedian(raw_sig)), posinf=0.0, neginf=0.0)
+    if float(np.ptp(raw_sig)) < 1e-6:
+        raise ValueError("Recording appears flat (zero signal amplitude) — check electrode contact or file data.")
 
     sig_360, _ = common.to_model_rate(raw_sig, src_fs)
     filtered = bandpass(sig_360, SAMPLING_RATE_HZ)
+    if float(np.std(filtered)) < 1e-6:
+        raise ValueError("Filtered signal has near-zero variance — check ECG lead signal quality.")
     norm = common.zscore(filtered)
     r_peaks = np.asarray(detect_r_peaks(filtered, SAMPLING_RATE_HZ), dtype=np.int64)
     if len(r_peaks) < 2:
@@ -1136,8 +1143,30 @@ def analyze_uploaded_ecg(
     same_finding = sum(1 for mv in per_model_verdicts if mv["finding_name"] == finding["name"])
     consensus = {"agree": same_finding, "total": len(per_model_verdicts), "finding": finding["name"]}
 
+    warnings: list[str] = []
+    if total_sec < 10.0:
+        warnings.append(
+            f"Short clip ({total_sec:.1f} s < 10 s): single-beat classification works, "
+            "but multi-beat Rhythm (AFib/AFL/Brady/Tachy) confidence is limited."
+        )
+    r_min, r_max = float(np.min(raw_sig)), float(np.max(raw_sig))
+    tol = max(1e-6, 1e-4 * (r_max - r_min))
+    rail_frac = float(np.mean((raw_sig <= r_min + tol) | (raw_sig >= r_max - tol)))
+    if rail_frac > 0.05:
+        warnings.append(
+            f"Possible signal clipping/plateau ({rail_frac * 100:.1f}% of samples pinned at rail) — verify sensor gain."
+        )
+    if patient_age is not None and 0 < patient_age < 12:
+        warnings.append(
+            f"Pediatric age ({patient_age:g} yrs): <60 / >100 BPM rate thresholds target adults; "
+            "children normally have higher resting heart rates."
+        )
+    if warnings:
+        interp_text = f"{interp_text} Notes: {' '.join(warnings)}"
+
     return {
         "real_inference": True,
+        "warnings": warnings,
         "file_label": loaded["label"],
         "format": loaded["format"],
         "source_fs": round(src_fs, 2),
@@ -1248,10 +1277,14 @@ def analyze_real_sample(
     primary_uid: str | None = None,
     fs_override: float | None = None,
     stage: str = "after",
+    patient_age: float | None = None,
 ) -> dict:
     """Load one real recording from data/raw/ and run the full live inference pipeline."""
     for sid, _, rel_paths in REAL_SAMPLE_DEFS:
         if sid == sample_id:
             files = [(Path(p).name, (REPO / p).read_bytes()) for p in rel_paths]
-            return analyze_uploaded_ecg(files, primary_uid=primary_uid, fs_override=fs_override, stage=stage)
+            return analyze_uploaded_ecg(
+                files, primary_uid=primary_uid, fs_override=fs_override,
+                stage=stage, patient_age=patient_age,
+            )
     raise ValueError(f"Unknown dataset sample ID: {sample_id}")

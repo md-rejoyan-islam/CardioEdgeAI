@@ -12,7 +12,7 @@ From the `CardioEdgeAI/` project root:
 
 This refreshes `models/optimized_models/` + `website/data/models.json` + `website/js/models-data.js`, then starts `tools/web_server.py` at `http://localhost:8080`:
 
-- **`http://localhost:8080/index.html`** — Upload real ECG files (`.dat/.hea`, `.mat/.hea`, `.csv`, `.txt`, `.edf`, `.wav`, `.zip`), run live inference across all trained `float32` & `INT8` models (`POST /api/analyze`), view the scrolling ECG trace, N/S/V beat report, printable PNG/PDF ECG printout, and per-model verdicts.
+- **`http://localhost:8080/index.html`** — Upload real ECG files (`.dat/.hea`, `.mat/.hea`, `.csv`, `.txt`, `.edf`, `.wav`, `.zip`), run live inference across all trained `float32` & `INT8` models (`POST /api/analyze`), view the scrolling ECG trace, 3-layer beat/rhythm/pattern verdicts, automatic signal-quality / short-clip (`< 10 s`) / pediatric-age notices, and printable PNG/PDF ECG printout.
 - **`http://localhost:8080/models.html`** — 3-tab benchmark & comparison lab:
   1. **Trained Models** (`#trained-lab`) — Filterable benchmarks across Test A–D, confusion matrix, training metadata, operators.
   2. **Optimized Models (ESP32-S3)** (`#optimized-report`) — Full-INT8 / C-port sizes, compression ratios, TFLM RAM arena checks, and `.h` / `.tflite` artifact paths.

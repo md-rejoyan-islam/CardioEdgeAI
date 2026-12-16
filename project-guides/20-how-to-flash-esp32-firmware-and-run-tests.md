@@ -82,7 +82,7 @@ Before flashing in Arduino IDE, you can verify that there are no C++ compilation
 | :--- | :--- | :--- |
 | `3.3V` | `3V3` | Sensor power supply (**never connect to `5V`**) |
 | `GND` | `GND` | Common ground |
-| `OUTPUT` | `GPIO 4` | Analog ECG output (`kAdcPin = 4` in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L37)) |
+| `OUTPUT` | `GPIO 4` | Analog ECG output (`kAdcPin = 4` in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L39)) |
 | `LO+` | *(Unconnected — `GPIO 5` or assigned GPIO in future update)* | Lead-off (+) status pin |
 | `LO-` | *(Unconnected — `GPIO 6` or assigned GPIO in future update)* | Lead-off (-) status pin |
 | `SDN` | Unconnected (or `3V3`) | Shutdown control (chip stays active when left unconnected) |
@@ -159,8 +159,8 @@ arduino-cli upload -p /dev/ttyACM0 --fqbn esp32:esp32:esp32s3 deploy/esp32/Cardi
    ```text
    CardioEdgeAI ready. Classes: 0=N 1=S 2=V
    ```
-3. During the first **`10 seconds`**, the rolling Z-score buffer (`g_hist`, `3600` samples) fills up.
-4. Once the buffer is full, each detected heartbeat outputs in the following format:
+3. Sampling runs at an exact **`360 Hz`** via `micros()` (`kSampleIntervalUs = 2778 us`), keeping the `1.0 s` window and `50 Hz` biquad notch aligned. During the first **`5 seconds`** (`kWarmupSamples = 1,800` samples), the rolling Z-score buffer warms up and prints `WARMUP buffering ECG...` → `WARMUP complete (5 s) — classifying beats` (while filling the full `10 s` rolling history `g_hist`).
+4. After warm-up, each detected heartbeat outputs in the following format (or `SIGNAL_POOR clipped=...` / `SIGNAL_POOR flat_or_leadoff` if >10% of the window saturates the 12-bit ADC rails or variance collapses):
    ```text
    BEAT N conf=0.95 rr_pre=0.78s rr_post=0.80s
    ```
@@ -175,6 +175,7 @@ arduino-cli upload -p /dev/ttyACM0 --fqbn esp32:esp32:esp32s3 deploy/esp32/Cardi
 | Issue | Probable Cause | Solution |
 | :--- | :--- | :--- |
 | **`BEAT` not printing or printing erratically** | Loose electrodes or loose `GPIO4` connection | Replace `RA/LA/RL` pads; verify `AD8232 OUTPUT -> GPIO4` and `3.3V/GND` |
+| **`SIGNAL_POOR` (`clipped` or `flat_or_leadoff`)** | `GPIO4` ADC saturating at `0 V` / `3.3 V` or disconnected electrodes | Check electrode gel/skin contact, verify `AD8232` is powered from `3.3V`, and reduce motion |
 | **Severe `50 Hz` noise** | Proximity to mains lines or body movement | Disconnect laptop charger, secure `GND` connection, remain still |
-| **`Invoke` or `AllocateTensors` fails** | Insufficient `kTensorArenaSize` for new model or unsupported operator | Increase `kTensorArenaSize` in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L38) to `64 * 1024` or `96 * 1024` and retry |
+| **`Invoke` or `AllocateTensors` fails** | Insufficient `kTensorArenaSize` for new model or unsupported operator | Increase `kTensorArenaSize` in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino#L43) to `64 * 1024` or `96 * 1024` and retry |
 | **Flash error / port not found** | `USB CDC On Boot` or `BOOT` mode on ESP32-S3 | Set `Tools → USB CDC On Boot: Enabled` or hold `BOOT + RST` while flashing |

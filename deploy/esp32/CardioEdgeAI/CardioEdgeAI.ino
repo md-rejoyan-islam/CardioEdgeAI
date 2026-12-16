@@ -28,16 +28,21 @@
 #include "model.h"
 
 // ---------- configuration ----------
-constexpr int   kSampleRate      = 360;    // Hz (MIT-BIH native rate)
-constexpr int   kWindowBefore    = 144;    // 0.4 s
-constexpr int   kWindowAfter     = 216;    // 0.6 s
-constexpr int   kWindowLen       = kWindowBefore + kWindowAfter;  // 360
-constexpr float kZscoreBufferSec = 10.0f;  // rolling normalization window
-constexpr int   kZscoreLen       = (int)(kZscoreBufferSec * kSampleRate);
-constexpr int   kAdcPin          = 4;      // AD8232 OUT
-constexpr int   kTensorArenaSize = 48 * 1024;
+constexpr int           kSampleRate       = 360;    // Hz (MIT-BIH native rate)
+constexpr unsigned long kSampleIntervalUs = (1000000UL + kSampleRate / 2) / kSampleRate;  // 2778 us (~360.0 Hz)
+constexpr int           kWindowBefore     = 144;    // 0.4 s
+constexpr int           kWindowAfter      = 216;    // 0.6 s
+constexpr int           kWindowLen        = kWindowBefore + kWindowAfter;  // 360
+constexpr float         kZscoreBufferSec  = 10.0f;  // rolling normalization window
+constexpr int           kZscoreLen        = (int)(kZscoreBufferSec * kSampleRate);
+constexpr int           kWarmupSamples    = 5 * kSampleRate;  // 5 s stabilization before first verdict
+constexpr int           kAdcPin           = 4;      // AD8232 OUT
+constexpr int           kAdcClipLowMv     = 15;     // near 0 V rail saturation
+constexpr int           kAdcClipHighMv    = 3285;   // near 3.3 V rail saturation
+constexpr int           kMaxClipPerWindow = 36;     // >10% clipped samples -> SIGNAL_POOR
+constexpr int           kTensorArenaSize  = 48 * 1024;
 // Fixed RR normalization from training (src/models/cnn.py)
-constexpr float kRrMean = 0.8f, kRrStd = 0.3f;
+constexpr float         kRrMean = 0.8f, kRrStd = 0.3f;
 
 // ---------- TFLite Micro ----------
 const tflite::Model*      model       = nullptr;   // from model.h, set in setup()
@@ -53,8 +58,11 @@ float g_ecg[kWindowLen];          // window being collected (current beat)
 float g_prev[kWindowLen];         // completed window of previous beat
 float g_hist[kZscoreLen];         // rolling history for z-score
 int   g_hist_len = 0;
-unsigned long g_lastSampleMs = 0;
+unsigned long g_lastSampleUs = 0;
+bool  g_warmupDone = false;
 int   g_sampleIdx = -999;         // position within current window collection
+int   g_clipCount = 0;            // clipped samples in current window
+int   g_prevClipCount = 0;        // clipped samples in completed previous window
 float g_lastVal = 0, g_deriv = 0;
 
 // R-peak bookkeeping (ms timestamps; ring of last 6 for local RR)
@@ -110,7 +118,15 @@ float meanRr(int from, int to) {  // mean of g_r_ms[from..to), seconds
   return n ? s / n : kRrMean;
 }
 
-void classifyPrevBeat(const float* window, unsigned long now) {
+void classifyPrevBeat(const float* window, int clipCount) {
+  if (g_hist_len < kWarmupSamples) {
+    Serial.println("WARMUP buffering ECG...");
+    return;
+  }
+  if (clipCount > kMaxClipPerWindow) {
+    Serial.printf("SIGNAL_POOR clipped=%d/%d\n", clipCount, kWindowLen);
+    return;
+  }
   // RR features of the PREVIOUS beat, now that its post-RR is known:
   // g_r_ms[g_r_n-2] = previous beat, g_r_ms[g_r_n-1] = current beat.
   int cur = g_r_n - 1, prev = g_r_n - 2;
@@ -127,7 +143,11 @@ void classifyPrevBeat(const float* window, unsigned long now) {
   mean /= max(g_hist_len, 1);
   for (int i = 0; i < g_hist_len; i++)
     var += (g_hist[i] - mean) * (g_hist[i] - mean);
-  float sd = sqrtf(var / max(g_hist_len, 1)) + 1e-9f;
+  float sd = sqrtf(var / max(g_hist_len, 1));
+  if (sd < 1e-4f) {
+    Serial.println("SIGNAL_POOR flat_or_leadoff");
+    return;
+  }
 
   // quantize both inputs to int8
   float sscale = sig_input->params.scale == 0 ? 1.0f : sig_input->params.scale;
@@ -155,15 +175,25 @@ void classifyPrevBeat(const float* window, unsigned long now) {
 }
 
 void loop() {
-  unsigned long now = millis();
-  if (now - g_lastSampleMs < (1000UL / kSampleRate)) return;  // 360 Hz tick
-  g_lastSampleMs = now;
+  unsigned long nowUs = micros();
+  if (g_lastSampleUs == 0) g_lastSampleUs = nowUs;
+  unsigned long elapsedUs = nowUs - g_lastSampleUs;
+  if (elapsedUs < kSampleIntervalUs) return;  // exact 360 Hz tick (2778 us)
+  if (elapsedUs > 4 * kSampleIntervalUs) g_lastSampleUs = nowUs;
+  else g_lastSampleUs += kSampleIntervalUs;
 
-  float raw = analogReadMilliVolts(kAdcPin) * 0.001f;
+  unsigned long now = millis();
+  int rawMv = analogReadMilliVolts(kAdcPin);
+  bool clipped = (rawMv <= kAdcClipLowMv || rawMv >= kAdcClipHighMv);
+  float raw = rawMv * 0.001f;
   float filtered = runBiquad(g_notch, runBiquad(g_lp, runBiquad(g_hp, raw)));
 
   if (g_hist_len < kZscoreLen) {
     g_hist[g_hist_len++] = filtered;
+    if (!g_warmupDone && g_hist_len >= kWarmupSamples) {
+      g_warmupDone = true;
+      Serial.println("WARMUP complete (5 s) — classifying beats");
+    }
   } else {
     memmove(g_hist, g_hist + 1, (kZscoreLen - 1) * sizeof(float));
     g_hist[kZscoreLen - 1] = filtered;
@@ -179,19 +209,22 @@ void loop() {
 
   if (rPeak) {
     // classify the previous beat now that its post-RR is known
-    if (g_sampleIdx >= kWindowAfter) classifyPrevBeat(g_prev, now);
+    if (g_sampleIdx >= kWindowAfter) classifyPrevBeat(g_prev, g_prevClipCount);
     // bookkeeping: shift timestamps, start collecting the new window
     if (g_r_n < 6) g_r_ms[g_r_n++] = now;
     else { memmove(g_r_ms, g_r_ms + 1, 5 * sizeof(unsigned long));
            g_r_ms[5] = now; }
     g_sampleIdx = -(kWindowBefore - 1);
+    g_clipCount = clipped ? 1 : 0;
   }
 
   if (g_sampleIdx > -kWindowBefore && g_sampleIdx < kWindowAfter) {
     g_ecg[kWindowBefore - 1 + g_sampleIdx] = filtered;
+    if (clipped) g_clipCount++;
     g_sampleIdx++;
     if (g_sampleIdx == kWindowAfter) {   // window complete -> stage it
       memcpy(g_prev, g_ecg, sizeof(g_ecg));
+      g_prevClipCount = g_clipCount;
       g_sampleIdx = kWindowAfter + 1;    // done until next R peak
     }
   }

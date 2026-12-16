@@ -144,12 +144,14 @@ class Data:
     model are not held at all but built batch by batch (batches())."""
 
     def __init__(self, key: str, beats: dict, smoke: bool = False, tests_only: bool = False,
-                 augmentation: dict = None, snr_db=augment.DEFAULT_SNR_DB, deploy: bool = False):
+                 augmentation: dict = None, snr_db=augment.DEFAULT_SNR_DB, deploy: bool = False,
+                 stop_on: str = "auto"):
         self.beats, self.sequence, self.rr = beats, is_sequence(key), candidates.uses_rr(key)
         self.task = beats.get("task", "beat")
         self.classes = tuple(beats.get("classes") or common_data.classes_for(self.task))
         self.augment, self.snr_db, self.augmented = augmentation or {}, tuple(snr_db), {}
         self.deploy = deploy            # the larger validation set of a --deploy run
+        self.stop_on = stop_on
         self.chosen = {}            # the augmentation plan of the training beats, once made
         masks = common_data.masks(beats, extra=True, deploy=deploy, task=self.task)   # tests A to D
         self.rows = {name: np.flatnonzero(mask & beats["has_context"] if needs_context(key) else mask)
@@ -407,7 +409,13 @@ def fit(key: str, data: Data, smoke: bool) -> tuple:
                                           for c, cls in enumerate(cls_tuple)), flush=True)
     eye = np.eye(n_classes)
 
-    use_f1_stop = data.deploy or data.task in ("beat7", "rhythm")
+    stop_on = getattr(data, "stop_on", "auto")
+    if stop_on == "macro_f1":
+        use_f1_stop = True
+    elif stop_on == "accuracy":
+        use_f1_stop = False
+    else:
+        use_f1_stop = data.deploy or data.task in ("beat7", "rhythm")
     extra = [macro_f1(n_classes)] if use_f1_stop else []
     builder = lambda: candidates.build_model(key, n_classes=n_classes)  # noqa: E731
     if key == STUDENT:
@@ -661,7 +669,10 @@ def parse() -> argparse.Namespace:
     parser.add_argument("--threads", type=int, default=4, help="intra-op threads of TensorFlow")
     parser.add_argument("--augment", default="",
                         help="change a share of the training beats while training: all, or any of "
-                             "noise, rate, polarity (default: none)")
+                             "noise, rate, polarity, shift (or e.g. all,shift; default: none)")
+    parser.add_argument("--stop-on", choices=("auto", "macro_f1", "accuracy"), default="auto",
+                        help="early-stopping metric: auto (macro_f1 for beat7/rhythm/deploy, accuracy "
+                             "for 3-class beat comparison), or force macro_f1 / accuracy")
     parser.add_argument("--augment-share", type=float, default=0.5,
                         help="share of the training beats each augmentation is applied to (default 0.5)")
     parser.add_argument("--snr", default="12,24", help="SNR range in dB of the noise (default 12,24)")
@@ -718,7 +729,8 @@ def main() -> None:
     for key in keys:
         # --quantize calibrates on the training beats, so it keeps them; --bench needs the test sets alone
         data = Data(key, beats, smoke=args.smoke, tests_only=args.bench,
-                    augmentation=augmentation, snr_db=(low, high), deploy=args.deploy)
+                    augmentation=augmentation, snr_db=(low, high), deploy=args.deploy,
+                    stop_on=args.stop_on)
         print(f"model {key}: " + ", ".join(f"{name} {common_data.TEST_LABELS[name]} {len(rows):,}"
                                          for name, rows in data.rows.items() if len(rows)))
         if args.quantize:

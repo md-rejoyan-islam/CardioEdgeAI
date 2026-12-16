@@ -426,7 +426,7 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 | 📄 Document | Contents |
 |---|---|
 | [`docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx`](docs/CardioEdgeAI_Thesis_Master_Plan_BN.docx) | 🇧🇩 Thesis master plan (Bengali, 15 chapters) |
-| [`project-guides/00-how-the-whole-project-works.md`](project-guides/00-how-the-whole-project-works.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`22`) |
+| [`project-guides/00-how-the-whole-project-works.md`](project-guides/00-how-the-whole-project-works.md) | 🧭 Complete workflow, flowchart & step-by-step documentation index (`00`–`23`) |
 | [`project-guides/02-market-ecg-devices-comparison.md`](project-guides/02-market-ecg-devices-comparison.md) | 🏥 Market comparison of commercial portable/wearable ECG devices vs CardioEdgeAI |
 | [`project-guides/06-beat-beat7-rhythm-and-arrhythmia-detection-guide.md`](project-guides/06-beat-beat7-rhythm-and-arrhythmia-detection-guide.md) | 🫀 Complete `beat`, `beat7`, `rhythm` & 3-layer arrhythmia detection guide |
 | [`project-guides/10-all-models-and-architectures-compared.md`](project-guides/10-all-models-and-architectures-compared.md) | 🧠 Detailed model comparison (`1..10kd`, complementary modules & `S1–S5`) |
@@ -434,6 +434,7 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 | [`project-guides/16-how-int8-quantization-and-esp32-headers-work.md`](project-guides/16-how-int8-quantization-and-esp32-headers-work.md) | ⚡ INT8 quantization, TFLM arena & C-header pipeline |
 | [`project-guides/17-how-website-shows-benchmarks-and-all-arrhythmia-reports.md`](project-guides/17-how-website-shows-benchmarks-and-all-arrhythmia-reports.md) | 📊 Web 3-tab benchmarks, live report inspection & 3-layer arrhythmia detection note |
 | [`project-guides/18-how-to-test-models-live-with-ecg-uploads.md`](project-guides/18-how-to-test-models-live-with-ecg-uploads.md) | 🌐 Step-by-step web live upload & dataset testing guide |
+| [`project-guides/23-complete-beginner-glossary-and-concepts-guide.md`](project-guides/23-complete-beginner-glossary-and-concepts-guide.md) | 📖 Complete beginner zero-to-hero guide & glossary covering all terms, DSP, ML, TinyML & hardware |
 | [`website/README.md`](website/README.md) | 🖥️ Web dashboard & supported ECG formats documentation |
 | [`machine/README.md`](machine/README.md) | 🫀 Lab CardioTouch 3000 machine & protocol |
 | [`deploy/README.md`](deploy/README.md) | 📦 Deployment directory guide (TFLite header export, benchmark & ESP32 firmware) |

@@ -110,7 +110,7 @@ def build_dataset() -> Path:
 
 
 def detect_r_peaks(signal: np.ndarray, fs: int = SAMPLING_RATE_HZ):
-    """Inference-time R-peak detector (Pan-Tompkins via NeuroKit2).
+    """Inference-time R-peak detector (NeuroKit2 ``method='neurokit'``).
 
     Used only for live/demo pipelines, not for building the gold-standard
     training set.

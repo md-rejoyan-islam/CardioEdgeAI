@@ -20,7 +20,7 @@ Because the nine raw ECG databases were collected from different sources and ins
 ### Brief Processing and Verification Workflow
 1. **Archive Extraction:** Extracting and organizing raw files from each archive into `data/raw/<name>/` using `python src/data/extract_archives.py`.
 2. **Unified Conversion:** Via each database's `python -I src/data/convert_<name>.py` script: lead selection (`Lead II` / single lead) → `360 Hz` resampling → `0.5–40 Hz` filtering → R-peak detection → Z-score normalization → `360`-sample (`144 + 216`) window slicing and labeling (`data/.cache/common/<name>/`).
-3. **Master, Slim-Task, and NSTDB Assembly:** Combining all parts via `python src/data/build_master.py` and `python -I src/data/duplicates.py` to build `data/processed/master_common.npz` (`8` databases) with patient-based `fit / val / test` splits; creating `master_train.npz` (`beat` / `beat7`) via `python -I src/data/slim_master.py` and `data/processed/master_rhythm.npz` (`6`-class rhythm) via `--rhythm`; and building `nstdb_noise.npz` and `nstdb_stress.npz` via `python -I src/data/convert_nstdb.py`.
+3. **Master, Slim-Task, and NSTDB Assembly:** Combining all parts via `python src/data/build_master.py` and `python -I src/data/duplicates.py` to build `data/processed/master_common.npz` (`8` databases) with patient-based `fit / val / test` splits; creating `data/.cache/colab/master_train.npz` (`beat` / `beat7`) via `python -I src/data/slim_master.py` and `data/.cache/colab/master_rhythm.npz` (`6`-class rhythm, also supported under `data/processed/`) via `--rhythm`; and building `nstdb_noise.npz` and `nstdb_stress.npz` via `python -I src/data/convert_nstdb.py`.
 4. **Validation and Independent Audit:** Verifying the complete accuracy of every window, label, and split using `validate_master.py`, `audit_master.py`, and `audit_all_records.py` (only after which model training and optimization steps are executed).
 
 ---
@@ -569,7 +569,7 @@ def convert_shard(record_id: str) -> int:
 For `incartdb`, lead `"II"`, patient `"P" + N`, and header diagnoses are stored in the `dx_raw` column. The `78` records of `svdb` yield `184,483` beats (`N 162,246`, `S 12,196`, `V 9,939`, `F 23`, `Q 79`), and the `75` records of `incartdb` yield `175,783` beats (`N 153,596`, `S 1,958`, `V 20,004`, `F 219`, `Q 6`).
 
 - **Boundary Beat Exclusion:** Some beats at the edges of records are discarded due to lacking `144` preceding and `216` following samples (`svdb` `99`, `incartdb` `91`, `mitdb` `58`).
-- **SVDB Annotation Offset:** `SVDB` annotations are positioned a median **`17 ms` before** the main deflection (`-42` to `+67 ms`, compared to a median `0 ms` in `INCART` and `MIT-BIH`). Because re-centering R-peaks in `src/evaluation/annotation_centring.py` experiments reduced accuracy in 3 out of 4 models (`-1.5` to `+0.4` points, macro-F1 difference `0.01–0.02`), the original annotation sample positions were preserved unchanged.
+- **SVDB Annotation Offset:** `SVDB` annotations are positioned a median **`17 ms` before** the main deflection (`-42` to `+67 ms`, compared to a median `0 ms` in `INCART` and `MIT-BIH`). Because re-centering R-peaks in `src/evaluation/annotation_centring.py` experiments reduced accuracy in 3 out of 4 models (`-1.5` to `+0.4` points, macro-F1 difference `0.01–0.02`), the original annotation sample positions were preserved unchanged in `master_common.npz`, and beat-offset tolerance is instead trained via `shift` augmentation (`±6` samples / `~±16.7 ms` in `src/models/augment.py`).
 
 ### 3.4 Method B — Record Diagnosis (`ptbxl`, `chapman`, `cpsc2018`)
 
@@ -809,9 +809,9 @@ Available flags: `--limit N`, `--force`, `--workers N`. Successful execution out
 python src/data/build_master.py
 ```
 
-The script merges all parts from `data/.cache/common/<name>/` to build `data/processed/master_common.npz` and applies integer dictionary encoding (`master["rhythm_grp_values"][master["rhythm_grp"]]`). During construction, a memory-mapped buffer named `data/.cache/common/master_X.npy` is created, which must be preserved for fast reading via **`common.load_master(mmap_x=True)`** without loading the full `2.7 GB` into RAM. Subsequently, `src/data/slim_master.py` produces two slimmed files for training and Colab:
-- **`master_train.npz` (`770,441` rows):** Labeled beats (`N, S, V, F, Q` + `beat_sym` `L/R`) — for `beat` and `beat7` tasks.
-- **`master_rhythm.npz` (`546,348` rows):** Balanced 20-beat blocks for every rhythm class (`SR, AFIB, AFL, BRADY, TACHY, OTHER`) — for the `rhythm` task.
+The script merges all parts from `data/.cache/common/<name>/` to build `data/processed/master_common.npz` and applies integer dictionary encoding (`master["rhythm_grp_values"][master["rhythm_grp"]]`). During construction, a memory-mapped buffer named `data/.cache/common/master_X.npy` is created, which must be preserved for fast reading via **`common.load_master(mmap_x=True)`** without loading the full `2.7 GB` into RAM. Subsequently, `src/data/slim_master.py` produces two slimmed files in `data/.cache/colab/` for training and Colab (`common_data.py` reads `master_rhythm.npz` from `data/processed/` or `data/.cache/colab/`):
+- **`data/.cache/colab/master_train.npz` (`770,441` rows):** Labeled beats (`N, S, V, F, Q` + `beat_sym` `L/R`) — for `beat` and `beat7` tasks.
+- **`data/.cache/colab/master_rhythm.npz` (`546,348` rows):** Balanced 20-beat blocks for every rhythm class (`SR, AFIB, AFL, BRADY, TACHY, OTHER`, with `has_context`) — for the `rhythm` task.
 
 ### 4.2 Patient-Based Data Splitting (`Fit / Val / Test`)
 
@@ -1040,6 +1040,8 @@ Evaluation sets according to `masks(beats, extra=True)` in `src/models/common_da
   </tbody>
 </table>
 
+*(`beat7` split note: `src/models/common_data.py` applies patient-wise overrides `BEAT7_FIT_RECORDS = ("mitdb:102", "mitdb:104")`, `BEAT7_VAL_RECORDS = ("mitdb:107", "mitdb:207")`, and `BEAT7_TEST_RECORDS = ("mitdb:217",)` solely for the 7-class `beat7` task so paced `Q` and `LBBB` beats exist across `fit`, `val`, and `test` without changing the 3-class `DS1/DS2` benchmark split.)*
+
 Memory-friendly loading and intra-record `RR` interval computation:
 
 ```python
@@ -1108,24 +1110,24 @@ rr_next = np.r_[np.where(same, gap, np.nan), np.nan]
   </tbody>
 </table>
 
-`src/models/augment.py` applies random noise at `12–24 dB` SNR, `128 Hz` rate downsampling, and polarity inversion only to a designated fraction of the `fit` set (`--augment-share 0.5`); the `val` and `test` sets remain untouched. Robustness verification command: `python -I src/evaluation/noise_robustness.py [--tag aug]`.
+`src/models/augment.py` applies random `NSTDB` noise at `12–24 dB` SNR (`noise`), `128 Hz` rate downsampling (`rate`), polarity inversion (`polarity`), and edge-padded temporal shift (`shift`, `±6` samples / `~±16.7 ms` for `SVDB` offset & R-peak jitter) only to a designated fraction of the `fit` set (`--augment-share 0.5`); the `val` and `test` sets remain untouched. Robustness verification command: `python -I src/evaluation/noise_robustness.py [--tag aug]`.
 
 ### 6.3 Model Training, Augmentation, and Google Colab Pipeline
 
-- **Multi-Task and Class Weights (`common_data.class_weights()`):** `train_common_nn.py` and `train_common_classical.py` (`--task beat|beat7|rhythm`) support all three tasks: `beat` (`3`-class: `N 0.046`, `S 0.585`, `V 0.24`), `beat7` (`7`-class `N, L, R, S, V, F, Q`: smoothed inverse-frequency weights), and `rhythm` (`6`-class `SR, AFIB, AFL, BRADY, TACHY, OTHER`).
+- **Multi-Task, Early Stopping, and Class Weights (`common_data.class_weights()`):** `train_common_nn.py` and `train_common_classical.py` (`--task beat|beat7|rhythm`) support all three tasks: `beat` (`3`-class: `N 0.046`, `S 0.585`, `V 0.24`), `beat7` (`7`-class `N, L, R, S, V, F, Q`: smoothed inverse-frequency weights), and `rhythm` (`6`-class `SR, AFIB, AFL, BRADY, TACHY, OTHER`). `train_common_nn.py` supports `--stop-on auto|macro_f1|accuracy` (`auto` monitors `val_macro_f1` for `beat7`/`rhythm`/`--deploy`, preventing premature epoch-1 stopping on imbalanced multi-DB data).
 - **Input Order and Batch Generation:** `common_bench.convert` arranges calibration samples according to the input order in the TFLite graph (`rr` first, `window` second), and the `batches()` generator is used to keep sequence models (`9, 10`) within memory limits.
 
 ```bash
 tools/train_common_all.sh --only 6,7,8,9,10,10kd
 tools/train_common_all.sh --only 1,2,3x,3l,4l,4r
-tools/train_common_all.sh --only 6,7,8,9,10,10kd --augment all --tag aug
-tools/train_common_all.sh --only 1,2,3x,3l,4l,4r --augment all --tag aug
+tools/train_common_all.sh --only 6,7,8,9,10,10kd --augment all,shift --tag aug
+tools/train_common_all.sh --only 1,2,3x,3l,4l,4r --augment all,shift --tag aug
 python -I src/evaluation/common_report.py
 python -I src/evaluation/noise_robustness.py --tag aug
 python -I src/evaluation/test_c_by_database.py --tag aug
 ```
 
-**Google Colab (`notebooks/Train_Common_Colab.ipynb`, default `TASK = "beat7+rhythm"` — all 13 models sync `1-by-1` to Drive `live/`):**
+**Google Colab (`notebooks/Train_Common_Colab.ipynb`, default `TASK = "beat7+rhythm"` — `--stop-on macro_f1` and `--augment all,shift`, syncing all 13 models `1-by-1` to Drive `live/`):**
 ```bash
 tools/colab_bundle.sh                                # code.zip + master_train.npz + master_rhythm.npz + NSTDB (~1.4 GB)
 tools/colab_takeback.sh cardio_results_plain.zip     # Reconcile downloaded results, optimize, and measure laptop latency
@@ -1151,14 +1153,14 @@ python tests/test_common_tasks.py                    # beat7, rhythm, classical 
   <tbody>
     <tr>
       <td style="text-align: left;"><strong>1. Signal Quality Gate (<code>SQI</code>)</strong></td>
-      <td style="text-align: left;">Lead-off, flat line, saturation, noise rejection</td>
-      <td style="text-align: left;">Deterministic rules (model-free, <code>0 KB</code>)</td>
-      <td style="text-align: left;"><code>1–2 s</code> signal; verified on: <code>Challenge 2017 ~</code> (<code>9,577</code> beats) and <code>nstdb_stress.npz</code></td>
+      <td style="text-align: left;">Lead-off, flat line, ADC saturation, noise rejection</td>
+      <td style="text-align: left;">Deterministic rules (model-free, <code>0 KB</code>) — active clipping/flatline SQI in <code>CardioEdgeAI.ino</code> (<code>SIGNAL_POOR</code>) &amp; <code>live_analyze.py</code></td>
+      <td style="text-align: left;"><code>1–2 s</code> / rolling window; verified on <code>Challenge 2017 ~</code> (<code>9,577</code> beats) &amp; <code>nstdb_stress.npz</code></td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>2. Rate Engine and Pattern Rules</strong></td>
-      <td style="text-align: left;">Bradycardia (<code>&lt; 60 bpm</code>), Tachycardia (<code>&gt; 100 bpm</code>), HRV, and <strong><code>VT (&gt;=3 V)</code>, <code>Bigeminy / Couplet</code>, <code>Sinus Pause (RR &gt; 2.0 s)</code>, <code>SVT Run</code></strong></td>
-      <td style="text-align: left;"><code>RR</code> intervals, beat sequence, and HRV mathematical rules (<code>0 KB</code>)</td>
+      <td style="text-align: left;">Bradycardia (<code>&lt; 60 bpm</code> adult), Tachycardia (<code>&gt; 100 bpm</code> adult; pediatric notice if <code>Age &lt; 12</code>), HRV, and <strong><code>VT (&gt;=3 V)</code>, <code>Bigeminy / Couplet</code>, <code>Sinus Pause (RR &gt; 2.0 s)</code>, <code>SVT Run</code>, <code>Wide QRS (&gt;= 120 ms)</code></strong></td>
+      <td style="text-align: left;"><code>RR</code> intervals, beat sequence, QRS width, and HRV mathematical rules (<code>0 KB</code>)</td>
       <td style="text-align: left;">Consecutive beats and <code>RR</code> intervals (<code>live_analyze.py</code> and firmware thresholds)</td>
     </tr>
     <tr>
@@ -1427,7 +1429,7 @@ with np.load("data/processed/master_common.npz", allow_pickle=False) as d:
 ## 10. Dataset and Firmware Alignment (Live Deployment Alignment)
 
 ### 10.1 Z-Score Buffer Alignment
-Training uses full-record mean/std, whereas `CardioEdgeAI.ino` firmware uses a **`10`-second rolling buffer** (`kZscoreBufferSec = 10`, `g_hist`), which directly aligns with `10`-second clinical records (`PTB-XL`, `Chapman`).
+Training uses full-record mean/std, whereas `CardioEdgeAI.ino` firmware uses a **`10`-second rolling buffer** (`kZscoreBufferSec = 10`, `g_hist`, with an initial `5`-second `kWarmupSamples` stabilization period before the first beat verdict), which directly aligns with `10`-second clinical records (`PTB-XL`, `Chapman`).
 
 ### 10.2 Band-Pass vs. 50 Hz Mains Noise
 The dataset's 4th-order zero-phase filter attenuates `50 Hz` by `-18.6 dB`, whereas the firmware's initial causal biquad attenuated it by `-5.7 dB`. Therefore, a `50 Hz` notch filter (`g_notch`) is included in `CardioEdgeAI.ino`, and its effect can be verified in offline noise simulation.
@@ -1500,5 +1502,5 @@ When electrodes (`RA` vs. `LA`) are swapped, the R-peak detector remains functio
 </table>
 
 **Mitigation Strategy:**
-1. **`--augment polarity` Training:** Train polarity-invariant models by inverting the sign of half of the beats in the `fit` set during training.
-2. **Firmware Polarity Guard:** Invert the signal prior to inference if the maximum deflection in the window is negative (along with properly placing electrodes `RA / LA / RL`).
+1. **`--augment all,shift` (incl. `polarity`) Training:** Train polarity-invariant models by inverting the sign of half of the beats in the `fit` set during training (active in the augmentation preset).
+2. **Electrode Placement & Future Firmware Polarity Guard:** Always place `RA / LA / RL` electrodes properly; as a planned firmware enhancement, auto-invert the window prior to inference if the maximum QRS deflection is negative (`CardioEdgeAI.ino` currently feeds `(window[i] - mean) / sd` directly).

@@ -41,7 +41,7 @@ These models are designed for single-heartbeat (`beat` 3-class `N/S/V` and `beat
       <td style="text-align: left;"><strong>Distilled Student (CNN + RR)</strong></td>
       <td style="text-align: left;">Transfers knowledge from the heavy <code>Transformer (10)</code> teacher model's logits into a compact model via Knowledge Distillation</td>
       <td style="text-align: left;">Achieves the sequence-teacher model's superior decision boundary within tight Flash/RAM constraints</td>
-      <td style="text-align: left;"><code>Two-Branch</code> architecture identical to <code>Model 6</code> · <code>~23.5 KB</code> INT8 Flash, directly deployable on <code>ESP32</code></td>
+      <td style="text-align: left;"><code>Two-Branch</code> architecture identical to <code>Model 6</code> · <strong><code>24.2 KB</code></strong> INT8 Flash · TFLM Arena: <strong><code>13.2 KB</code></strong> (verified in <code>tflm.json</code>; directly deployable on <code>ESP32</code>)</td>
     </tr>
     <tr>
       <td style="text-align: center;"><code>7</code></td>
@@ -69,7 +69,7 @@ These models are designed for single-heartbeat (`beat` 3-class `N/S/V` and `beat
       <td style="text-align: left;"><strong>1D-CNN (Morphology-Only)</strong></td>
       <td style="text-align: left;">Ablation Study: measures the impact on classification when RR timing is omitted</td>
       <td style="text-align: left;">Demonstrates that while <code>V</code> can be captured from waveform alone, <code>S (PAC)</code> F1 drops sharply without RR</td>
-      <td style="text-align: left;"><code>(360, 1)</code> window only · <code>~23.2 KB</code> INT8 (comparative baseline)</td>
+      <td style="text-align: left;"><code>(360, 1)</code> window only · INT8 Flash: <strong><code>23.2 KB</code></strong> · TFLM Arena: <strong><code>12.7 KB</code></strong> (comparative ablation baseline)</td>
     </tr>
     <tr>
       <td style="text-align: center;"><code>1</code></td>
@@ -115,25 +115,25 @@ Because noise, heart-rate bounds, multi-beat patterns, and `AFib / AFL / Brady /
       <td style="text-align: left;"><strong>1. Signal Quality Gate (<code>SQI</code>)</strong></td>
       <td style="text-align: left;">Prevents false Beat-model alarms caused by motion artifacts or disconnected electrodes</td>
       <td style="text-align: left;"><code>#9 Noisy / Artifact (~)</code></td>
-      <td style="text-align: left;"><strong>Rule-based (<code>0 KB</code> ML):</strong> <code>LO+/LO-</code> pins, flat-line (<code>std ≈ 0</code>), ADC saturation, and high-frequency noise ratio</td>
+      <td style="text-align: left;"><strong>Rule-based (<code>0 KB</code> ML):</strong> <strong>Active:</strong> ADC rail clipping &amp; flat-line (<code>SIGNAL_POOR</code> in <code>CardioEdgeAI.ino</code>; 5%-rail/flatline guard in <code>live_analyze.py</code>) · <strong>Next Step:</strong> hardware <code>LO+/LO-</code> pins &amp; HF noise gate</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>2. Rate &amp; HRV Engine</strong></td>
       <td style="text-align: left;">Measures heart rate and RR variability using exact mathematical formulas</td>
-      <td style="text-align: left;"><code>#6 Bradycardia (&lt; 60 bpm)</code>, <code>#7 Tachycardia (&gt; 100 bpm)</code>, <code>#12 Sinus Arrhythmia</code></td>
-      <td style="text-align: left;"><strong>Deterministic Math (<code>0 KB</code> ML):</strong> Computes mean BPM and <code>SDNN / RMSSD</code> from the RR gaps of the last <code>8–16</code> R-peaks</td>
+      <td style="text-align: left;"><code>#6 Bradycardia (&lt; 60 bpm)</code>, <code>#7 Tachycardia (&gt; 100 bpm)</code> (adult standard; pediatric notice if <code>Age &lt; 12</code>), <code>#12 Sinus Arrhythmia</code></td>
+      <td style="text-align: left;"><strong>Deterministic Math (<code>0 KB</code> ML):</strong> Computes mean BPM and <code>SDNN / RMSSD</code> from consecutive R-peaks (active in <code>live_analyze.py</code>; on-device firmware rule next step)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>3. 6-Class Rhythm Model (<code>--task rhythm</code>)</strong></td>
       <td style="text-align: left;">Classifies rhythms from regular/irregular multi-beat cadences and <code>P/F</code> wave characteristics</td>
       <td style="text-align: left;"><code>SR</code>, <code>#4 AFib</code>, <code>#5 AFL</code>, <code>#6 Brady</code>, <code>#7 Tachy</code>, <code>SVT / Other</code></td>
-      <td style="text-align: left;"><code>1..10kd</code> trained on <code>master_rhythm.npz</code> (<code>546,348</code> rows, <code>360 Hz</code> 20-beat blocks) with recording-averaged prediction (<code>models/rhythm_models/</code>)</td>
+      <td style="text-align: left;"><code>1..10kd</code> trained on <code>master_rhythm.npz</code> (<code>546,348</code> rows, <code>360 Hz</code> 20-beat blocks) with recording-averaged prediction (outputs to <code>models/rhythm_models/</code> after Colab/local run)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>4. Multi-Beat Pattern Rules</strong></td>
       <td style="text-align: left;">Detects immediately hazardous rhythm patterns by combining consecutive beats and RR intervals</td>
-      <td style="text-align: left;"><code>VT</code> (<code>3+ V</code>), <code>Bigeminy / Couplet</code> (<code>N-V-N-V</code> / <code>2+ V</code>), <code>Sinus Pause</code> (<code>RR &gt; 2.0s</code>), <code>SVT Trigger</code> (<code>3+ S</code>)</td>
-      <td style="text-align: left;"><strong>Rule-based (<code>0 KB</code> ML):</strong> Diagnostic rules over the Beat output sequence and RR gaps (<code>src/evaluation/live_analyze.py</code> and device logic)</td>
+      <td style="text-align: left;"><code>VT</code> (<code>3+ V</code>), <code>Bigeminy / Couplet</code> (<code>N-V-N-V</code> / <code>2+ V</code>), <code>Sinus Pause</code> (<code>RR &gt; 2.0s</code>), <code>SVT Trigger</code> (<code>3+ S</code>), <code>Wide QRS (&gt;= 120 ms)</code></td>
+      <td style="text-align: left;"><strong>Rule-based (<code>0 KB</code> ML):</strong> Diagnostic rules over Beat sequence, QRS width, and RR gaps (active in <code>src/evaluation/live_analyze.py</code>; device logic next step)</td>
     </tr>
   </tbody>
 </table>
@@ -217,7 +217,7 @@ The models below are not deployed on the `ESP32-S3` due to excessive memory cons
   - `beat`: Fixed formula weights (`N 0.046`, `S 0.585`, `V 0.24`)
   - `beat7`: Smoothed inverse-frequency weights (`^0.65`, clipped to `0.25..15.0`) + `val_macro_f1` early stopping (for stable gradients on rare `F/Q` classes)
   - `rhythm`: Balanced inverse-frequency weights (clipped to `0.25..5.0`) + `val_macro_f1` early stopping
-  - Augmentation: `--augment all` (`NSTDB noise + 128 Hz rate + polarity flip`) for real-world robustness.
+  - Augmentation: `--augment all,shift` (`NSTDB noise + 128 Hz rate + polarity flip + ±6-sample / ~±16.7 ms temporal shift`) for real-world robustness and SVDB beat-offset tolerance.
 - **Evaluation Sets & Metrics:** 4 test sets (`Test A: MIT-BIH`, `Test B: +PTB-XL/Chapman`, `Test C: SVDB/INCART`, `Test D: CPSC/Challenge`) and unified metrics: `Macro-F1`, `Per-Class P/R/F1`, `Size`, `RAM Arena`, and `Latency (ms)`.
 
 ---
@@ -249,7 +249,7 @@ The models below are not deployed on the `ESP32-S3` due to excessive memory cons
       <td style="text-align: left;">Raw data ready (offline gate verifiable)</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><code>data/processed/master_rhythm.npz</code> (<code>546,348</code> rows, <code>360 Hz</code> 20-beat blocks)</td>
+      <td style="text-align: left;"><code>data/.cache/colab/master_rhythm.npz</code> (also supported at <code>data/processed/master_rhythm.npz</code>; <code>546,348</code> rows, <code>360 Hz</code> 20-beat blocks)</td>
       <td style="text-align: left;">• <strong>6-Class Rhythm model</strong> (<code>1..10kd</code>, <code>--task rhythm</code>: <code>SR, AFIB, AFL, BRADY, TACHY, OTHER</code>)<br>• Recording-averaged rhythm prediction on web and device</td>
       <td style="text-align: left;">Ready &amp; verified (<code>src/data/slim_master.py --rhythm</code> and Colab bundle)</td>
     </tr>
@@ -263,10 +263,10 @@ The models below are not deployed on the `ESP32-S3` due to excessive memory cons
 
 ### Training and Deployment Pipeline Sequence
 
-1. **Step 1 (`beat` / `beat7` / `rhythm` 13-Model Training):** Train all 13 models (`1..10kd`) in `plain` and `--augment all` modes on Google Colab T4 GPU (`notebooks/Train_Common_Colab.ipynb`, running `beat7 + rhythm` together or as separate tasks with Drive `live/` sync after every model) or locally (`tools/train_common_all.sh`), and evaluate via `tools/colab_takeback.sh`, `noise_robustness.py`, `test_c_by_database.py`, and `common_report.py`.
+1. **Step 1 (`beat` / `beat7` / `rhythm` 13-Model Training):** Train all 13 models (`1..10kd`) in `plain` and `--augment all,shift` modes on Google Colab T4 GPU (`notebooks/Train_Common_Colab.ipynb`, running `beat7 + rhythm` with `--stop-on macro_f1` and Drive `live/` sync after every model) or locally (`tools/train_common_all.sh`), and evaluate via `tools/colab_takeback.sh`, `noise_robustness.py`, `test_c_by_database.py`, and `common_report.py`.
 2. **Step 2 (Optimization & Task Packaging):** Generate `INT8` `.tflite`, C-port, and `model.h` headers for Beat and Rhythm (`models/rhythm_models/`) models using `tools/optimize_models.py` and `deploy/tflite/export_model_header.py`, and verify RAM Arena in `tflm_arena.py` (`models/optimized_models/reports/optimization_summary.json`).
-3. **Step 3 (Web 3-Layer Live Analysis & Comparison):** Run Beat (`beat`/`beat7`) + Rhythm (`6`-class) + Pattern Rules (`VT`, `Bigeminy/Couplet`, `Sinus Pause`, `SVT Trigger`) in `src/evaluation/live_analyze.py` and `website/js/app.js` for live comparison across all models, and inspect reports in `website/models.html` (3-tab: Trained / Optimized / Comparison).
-4. **Step 4 (`ESP32-S3` Firmware & SQI/Rate Gate):** Integrate the final `model.h`, `50 Hz` notch filter, `LO+/LO-` `SQI Gate`, `Rate & HRV Engine`, and Pattern Rules into `CardioEdgeAI.ino` for hardware validation.
+3. **Step 3 (Web 3-Layer Live Analysis & Comparison):** Run Software SQI (rail-clipping/flatline + `Age < 12` pediatric notice) + Beat (`beat`/`beat7`) + Rhythm (`6`-class) + Pattern Rules (`VT`, `Bigeminy/Couplet`, `Sinus Pause`, `SVT Trigger`, `Wide QRS >= 120 ms`) in `src/evaluation/live_analyze.py` and `website/js/app.js` for live comparison across all models, and inspect reports in `website/models.html` (3-tab: Trained / Optimized / Comparison).
+4. **Step 4 (`ESP32-S3` Firmware & SQI/Rate Gate):** `CardioEdgeAI.ino` currently runs `model.h`, `50 Hz` notch filter (`g_notch`), and software `SIGNAL_POOR` (clipping & flatline); hardware `LO+/LO-` pins, on-device `Rate & HRV Engine` / Pattern Rules, and a rolling-buffer Polarity Guard remain for full hardware validation.
 
 ---
 

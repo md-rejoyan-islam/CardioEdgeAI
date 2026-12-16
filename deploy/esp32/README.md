@@ -22,8 +22,8 @@ CardioEdgeAI/
 1. Arduino IDE 2.x → Boards Manager → install **esp32 by Espressif**.
 2. Library Manager → install **TensorFlowLite_ESP32**.
 3. Open `CardioEdgeAI.ino`, select the ESP32S3 Dev Module board, Upload.
-4. Serial Monitor at 115200 — each detected beat prints
-   `BEAT <N|S|V> conf=0.xx rr_pre=0.72s rr_post=0.98s`.
+4. Serial Monitor at 115200 — after the `5 s` rolling-buffer warm-up (`WARMUP complete (5 s)`), each detected beat prints
+   `BEAT <N|S|V> conf=0.xx rr_pre=0.72s rr_post=0.98s` (clipped/saturated or flat signals report `SIGNAL_POOR` instead of a false beat verdict).
 
 ## Regenerating the model
 
@@ -47,8 +47,10 @@ py deploy/tflite/export_model_header.py   # writes model.h from the .tflite
 ## Pipeline parity with training
 
 Every transform on the device mirrors `src/` exactly:
-0.5–40 Hz bandpass (`src/data/preprocess.py` biquad coefficients),
-z-score over a rolling window, 0.4 s / 0.6 s window around the R peak,
+exact `360 Hz` sampling via `micros()` (`2778 us` tick, keeping the `1.0 s` window and `50 Hz` notch aligned),
+`0.5–40 Hz` bandpass (`src/data/preprocess.py` biquad coefficients) + `50 Hz` mains notch,
+z-score over a rolling `10 s` window (after a `5 s` warm-up + `ADC` clipping/flatline SQI guard),
+`0.4 s / 0.6 s` window around the R peak,
 RR features with the fixed (0.8 s, 0.3 s) normalization
 (`src/models/cnn.py`), int8 input quantization using the tensor's own
 scale/zero-point (same path as `src/models/quantize.py`).

@@ -42,6 +42,7 @@ cat > "$work/stub/arduino_stub.h" <<'EOF'
 #include <cstring>
 constexpr int ADC_11db = 3;
 inline unsigned long millis() { return 0; }
+inline unsigned long micros() { return 0; }
 inline void analogReadResolution(int) {}
 inline void analogSetPinAttenuation(int, int) {}
 inline uint32_t analogReadMilliVolts(int) { return 0; }

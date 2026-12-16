@@ -37,5 +37,6 @@ Thumbs.db
 # Live-capture artifacts from the lab machine (tools/serial_capture.py)
 captures/
 
-# Local-only Bengali project guides (English guides in project-guides/ are tracked)
+# Local-only Bengali project guides & problems notes (not pushed to GitHub)
 project-guides/*-bn.md
+project-guides/problems/

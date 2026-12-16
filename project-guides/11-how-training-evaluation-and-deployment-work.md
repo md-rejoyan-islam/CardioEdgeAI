@@ -62,7 +62,7 @@
 ## Process 1 — 13-Model Comparison (`beat` / `beat7` / `rhythm`) and Robustness Evaluation
 
 ### 1.1 Objectives and Scope
-For comparative benchmarking of architectures, a total of **13 models** — 7 Neural models (`5, 6, 7, 8, 9, 10, 10kd`) and 6 Classical baselines (`1, 2, 3x, 3l, 4l, 4r`) — are trained and evaluated on the same dataset in two modes: **(a) Plain** and **(b) Augmentation (`--augment all`: NSTDB noise + 128 Hz rate + polarity flip)**. Both the Neural (`train_common_nn.py`) and Classical (`train_common_classical.py`) scripts support `--task beat|beat7|rhythm`.
+For comparative benchmarking of architectures, a total of **13 models** — 7 Neural models (`5, 6, 7, 8, 9, 10, 10kd`) and 6 Classical baselines (`1, 2, 3x, 3l, 4l, 4r`) — are trained and evaluated on the same dataset in two modes: **(a) Plain** and **(b) Augmentation (`--augment all,shift`: NSTDB noise + 128 Hz rate + polarity flip + `±6`-sample / `~±16.7 ms` SVDB temporal shift)**. Both the Neural (`train_common_nn.py`, supporting `--stop-on auto|macro_f1|accuracy`) and Classical (`train_common_classical.py`) scripts support `--task beat|beat7|rhythm`.
 
 ### 1.2 Step-by-Step Execution Procedure
 
@@ -85,20 +85,20 @@ For comparative benchmarking of architectures, a total of **13 models** — 7 Ne
     <tr>
       <td style="text-align: center;">1b</td>
       <td style="text-align: left;">Neural and Classical Training (Augmented)</td>
-      <td style="text-align: left;"><code>tools/train_common_all.sh --only 5,6,7,8,9,10,10kd --augment all --tag aug</code><br><code>tools/train_common_all.sh --only 1,2,3x,3l,4l,4r --augment all --tag aug</code></td>
+      <td style="text-align: left;"><code>tools/train_common_all.sh --only 5,6,7,8,9,10,10kd --augment all,shift --tag aug</code><br><code>tools/train_common_all.sh --only 1,2,3x,3l,4l,4r --augment all,shift --tag aug</code></td>
       <td style="text-align: left;"><code>models/trained_models/aug/</code> and <code>models/rhythm_models/aug/</code> (models and JSON)</td>
     </tr>
     <tr>
       <td style="text-align: center;">1c</td>
       <td style="text-align: left;">Noise, Polarity, and Cross-Database Evaluation</td>
-      <td style="text-align: left;"><code>python -I src/evaluation/noise_robustness.py [--tag aug]</code><br><code>python -I src/evaluation/test_c_by_database.py --tag aug</code><br><code>python -I src/evaluation/common_report.py</code></td>
-      <td style="text-align: left;"><code>robustness[_aug].json</code>, <code>test_c_by_database[_aug].json</code>, <code>docs/COMMON_MODELS.md</code></td>
+      <td style="text-align: left;"><code>python -I src/evaluation/noise_robustness.py [--tag aug]</code><br><code>python -I src/evaluation/test_c_by_database.py --tag aug</code><br><code>python -I src/evaluation/common_report.py --out &lt;report.md&gt;</code></td>
+      <td style="text-align: left;"><code>robustness[_aug].json</code>, <code>test_c_by_database[_aug].json</code>, exported Markdown report</td>
     </tr>
     <tr>
       <td style="text-align: center;">1d</td>
       <td style="text-align: left;">TFLite Micro Actual RAM Arena Measurement</td>
       <td style="text-align: left;"><code>tools/tflm_build.sh</code> (once)<br><code>python src/evaluation/tflm_arena.py --binary &lt;path&gt; --version &lt;commit&gt;</code></td>
-      <td style="text-align: left;"><code>docs/common_results/tflm.json</code></td>
+      <td style="text-align: left;"><code>models/optimized_models/reports/tflm.json</code></td>
     </tr>
     <tr>
       <td style="text-align: center;">1e</td>
@@ -111,7 +111,7 @@ For comparative benchmarking of architectures, a total of **13 models** — 7 Ne
 
 ### 1.3 GPU Training on Google Colab and Result Retrieval
 
-For executing training on a Google Colab T4 GPU environment instead of the local computer, [`notebooks/Train_Common_Colab.ipynb`](../notebooks/Train_Common_Colab.ipynb) is used. It includes `#@param` configurations for running `beat`, `beat7`, `rhythm`, and combined `beat7 + rhythm` across all 13 models, `MAX_MODELS_PER_SESSION`, and automatic synchronization to Google Drive's `live/` directory after each model finishes:
+For executing training on a Google Colab T4 GPU environment instead of the local computer, [`notebooks/Train_Common_Colab.ipynb`](../notebooks/Train_Common_Colab.ipynb) is used. It passes `--stop-on macro_f1` and `--augment all,shift` (on augmented runs), and includes `#@param` configurations for running `beat`, `beat7`, `rhythm`, and combined `beat7 + rhythm` across all 13 models, `MAX_MODELS_PER_SESSION`, and automatic synchronization to Google Drive's `live/` directory after each model finishes:
 
 ```bash
 # 1. Create code and slim dataset bundle (code.zip + master_train.npz + master_rhythm.npz + NSTDB)
@@ -154,8 +154,8 @@ In baseline training, `EarlyStopping` monitors `val_accuracy`, and the validatio
     </tr>
     <tr>
       <td style="text-align: left;"><strong>Macro-F1 EarlyStopping</strong></td>
-      <td style="text-align: left;"><code>src/models/train_common_nn.py</code> — <code>callbacks()</code>, <code>fit()</code></td>
-      <td style="text-align: left;">Select <code>best_epoch</code> based on validation <code>macro-F1</code> instead of <code>val_accuracy</code></td>
+      <td style="text-align: left;"><code>src/models/train_common_nn.py</code> — <code>--stop-on</code>, <code>callbacks()</code>, <code>fit()</code></td>
+      <td style="text-align: left;">Select <code>best_epoch</code> based on validation <code>macro-F1</code> instead of <code>val_accuracy</code> (default for <code>beat7</code>, <code>rhythm</code>, <code>--deploy</code>, or <code>--stop-on macro_f1</code>)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>Separate Deploy Tag</strong></td>
@@ -206,37 +206,38 @@ In this stage, interpretable mathematical rules (Rate / SQI / Pattern Rules) are
   </thead>
   <tbody>
     <tr>
-      <td style="text-align: left;"><strong>Lead-off Check</strong></td>
-      <td style="text-align: left;"><code>LO+</code> / <code>LO-</code> digital pins of <code>AD8232</code></td>
+      <td style="text-align: left;"><strong>Lead-off Check</strong> <em>(Next Step)</em></td>
+      <td style="text-align: left;"><code>AD8232</code> digital <code>LO+</code> / <code>LO-</code> pins</td>
       <td style="text-align: left;">Electrode detached from skin or loose contact</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>Flat-line Check</strong></td>
-      <td style="text-align: left;">Standard Deviation of the last <code>1–2 s</code> window (<code>std ≈ 0</code>)</td>
+      <td style="text-align: left;"><strong>Flat-line Check</strong> <em>(Active)</em></td>
+      <td style="text-align: left;">Standard Deviation / rolling variance check (<code>sd &lt; 1e-4f</code> -> <code>SIGNAL_POOR</code> in <code>CardioEdgeAI.ino</code>; flatline guard in <code>live_analyze.py</code>)</td>
       <td style="text-align: left;">Sensor disconnected or zero input</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>ADC Saturation</strong></td>
-      <td style="text-align: left;">Stuck at minimum/maximum rail of 12-bit ADC</td>
+      <td style="text-align: left;"><strong>ADC Saturation</strong> <em>(Active)</em></td>
+      <td style="text-align: left;">Rail clipping thresholds (<code>&gt;36/360</code> samples at <code>&lt;=15 mV</code> / <code>&gt;=3285 mV</code> in <code>CardioEdgeAI.ino</code>; <code>&gt;5%</code> rail warning in <code>live_analyze.py</code>)</td>
       <td style="text-align: left;">Amplifier overload or clipping</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>Spectral / Mains Noise</strong></td>
-      <td style="text-align: left;">High-frequency power / total power and <code>50 Hz</code> power ratio</td>
+      <td style="text-align: left;"><strong>Spectral / Mains Noise</strong> <em>(50 Hz Notch Active; Spectral Gate Next Step)</em></td>
+      <td style="text-align: left;"><code>50 Hz</code> notch (<code>g_notch</code> active in <code>CardioEdgeAI.ino</code>); HF/total spectral power ratio gate (next step)</td>
       <td style="text-align: left;">Motion artifact, EMG, and mains noise</td>
     </tr>
   </tbody>
 </table>
 
-- **Offline Benchmark:** Measure True Positive and False Rejection rates across varying SNR levels using raw `~` (`Noisy`, `279` records) versus `N` (`5,076` records) from `data/raw/challenge2017/`, and by adding `nstdb_noise.npz` to clean records. *(Limitation: `LO+/LO-` can only be verified on hardware boards.)*
+- **Offline Benchmark:** Measure True Positive and False Rejection rates across varying SNR levels using raw `~` (`Noisy`, `279` records) versus `N` (`5,076` records) from `data/raw/challenge2017/`, and by adding `nstdb_noise.npz` to clean records. *(Limitation: `LO+/LO-` hardware pins can only be verified on hardware boards.)*
 
 ### 3.2 Rate Engine and Multi-Beat Pattern Rules (`0 KB` ML)
-- **Mean BPM and HR Thresholds:** Compute mean BPM from the RR intervals of the last `N` R-peaks: `< 60 bpm` → Bradycardia, `> 100 bpm` → Tachycardia (consistent with the `r` column and `rhythm_grp` labels of `master_common.npz`: `BRADY 145,640`, `TACHY 161,149`, `SR 1,165,858`).
+- **Mean BPM and HR Thresholds:** Compute mean BPM from consecutive RR intervals: `< 60 bpm` → Bradycardia, `> 100 bpm` → Tachycardia (adult resting thresholds; `live_analyze.py` emits a pediatric notice if `Age < 12`, consistent with the `r` column and `rhythm_grp` labels of `master_common.npz`: `BRADY 145,640`, `TACHY 161,149`, `SR 1,165,858`).
 - **Web 3-Layer Pattern Rules ([`src/evaluation/live_analyze.py`](../src/evaluation/live_analyze.py) and `website/js/app.js`):**
   - `3+` consecutive `V` beats → **Ventricular Tachycardia (`VT`)**
   - Alternating `N-V-N-V` (`4+` beats) or `2+` consecutive `V` beats → **Ventricular Bigeminy / Couplet**
   - `RR > 2.0 s` → **Sinus Pause / Arrest**
   - `3+` consecutive `S` beats → **PAC Run / SVT Trigger**
+  - **Wide QRS (`>= 120 ms`)** → Intraventricular conduction / bundle branch or ventricular widening flag
 - **Limitations:** `Chapman`/`PTB-XL` labels are `10`-second record-level, and the offline accuracy of the device's native `CardioEdgeAI.ino` R-detector can be evaluated using `src/evaluation/r_detector_eval.py`.
 
 ---
@@ -277,9 +278,9 @@ In this stage, interpretable mathematical rules (Rate / SQI / Pattern Rules) are
 
 ### 4.2 Implemented Sub-Stages (4a – 4c)
 
-1. **4a — Balanced Rhythm Dataset (`data/processed/master_rhythm.npz`):** Constructed via `src/data/slim_master.py --rhythm` containing `546,348` rows (`360 Hz`, `360`-sample beat + `4` RR features) in 20-beat blocks across 6 rhythm classes (`SR, AFIB, AFL, BRADY, TACHY, OTHER`) and included in the Colab bundle.
+1. **4a — Balanced Rhythm Dataset (`data/.cache/colab/master_rhythm.npz`, also supported at `data/processed/master_rhythm.npz`):** Constructed via `src/data/slim_master.py --rhythm` containing `546,348` rows (`360 Hz`, `360`-sample beat + `4` RR features, with `has_context`) in 20-beat blocks across 6 rhythm classes (`SR, AFIB, AFL, BRADY, TACHY, OTHER`) and included in the Colab bundle.
 2. **4b — `--task rhythm` Training Across 13 Models and Recording-Averaged Prediction:** Both Neural (`train_common_nn.py --task rhythm`) and Classical (`train_common_classical.py --task rhythm`) pipelines train 6-class rhythm models (`models/rhythm_models/`) using the same `1..10kd` architectures; during inference, the final rhythm is determined by averaging probabilities across all beats in a recording (`live_analyze.py` and `optimize_models.py`).
-3. **4c — `LBBB`, `RBBB`, `Fusion (F)`, and `Paced (Q)` via `--task beat7`:** Instead of a separate strip model, `src/models/common_data.py` partitions paced/LBBB records from `MIT-BIH` (`107, 207`, etc.) into `fit/val/test` by patient to train the 7-class `beat7` (`N, L, R, S, V, F, Q`) models (and can be further expanded in the future with record-level `PTB-XL/Chapman/CPSC` `LBBB 1,012` / `RBBB 3,047` data).
+3. **4c — `LBBB`, `RBBB`, `Fusion (F)`, and `Paced (Q)` via `--task beat7`:** Instead of a separate strip model, `src/models/common_data.py` partitions `MIT-BIH` paced/LBBB records (`BEAT7_FIT_RECORDS = ("mitdb:102", "mitdb:104")`, `BEAT7_VAL_RECORDS = ("mitdb:107", "mitdb:207")`, `BEAT7_TEST_RECORDS = ("mitdb:217",)` alongside existing `DS1/DS2` `L/R/F`) into `fit/val/test` by patient to train the 7-class `beat7` (`N, L, R, S, V, F, Q`) models (and can be further expanded in the future with record-level `PTB-XL/Chapman/CPSC` `LBBB 1,012` / `RBBB 3,047` data).
 
 ---
 

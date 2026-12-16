@@ -38,35 +38,52 @@ import scipy.signal as sps
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 KINDS = ("polarity", "rate", "noise")
+EXTRA_KINDS = ("shift",)
+ALL_KINDS = KINDS + EXTRA_KINDS
 DEFAULT_SNR_DB = (12.0, 24.0)   # the noise a quarter to a sixteenth of the signal
 LOW_RATE = ((16, 45), (45, 16))  # 360 -> 128 -> 360 Hz, the rate of SVDB
-CHUNK = 4_096                   # rows augmented at a time, to keep memory flat
+MAX_SHIFT_SAMPLES = 6           # ±6 samples (~±16.7 ms @ 360 Hz: SVDB offset & R-peak jitter)
+CHUNK = 4_000 + 96              # rows augmented at a time, to keep memory flat
 
 
 def kinds(text: str) -> list:
-    """The augmentations a command line names: 'all', or a comma-separated
-    subset of KINDS; '' for none."""
+    """The augmentations a command line names: 'all' (polarity, rate, noise),
+    or a comma-separated subset of KINDS / EXTRA_KINDS (e.g. 'all,shift');
+    '' for none."""
     text = (text or "").strip().lower()
     if text in ("", "none"):
         return []
     if text == "all":
         return list(KINDS)
-    found = [kind.strip() for kind in text.split(",") if kind.strip()]
-    unknown = [kind for kind in found if kind not in KINDS]
+    out = []
+    unknown = []
+    for raw in text.split(","):
+        item = raw.strip()
+        if not item:
+            continue
+        if item == "all":
+            for k in KINDS:
+                if k not in out:
+                    out.append(k)
+        elif item in ALL_KINDS:
+            if item not in out:
+                out.append(item)
+        else:
+            unknown.append(item)
     if unknown:
         raise SystemExit(f"unknown augmentation(s): {', '.join(unknown)} — "
-                         f"choose from {', '.join(KINDS)} or all")
-    return found
+                         f"choose from {', '.join(ALL_KINDS)} or all")
+    return out
 
 
 def plan(rows: int, seed: int, share) -> dict:
     """{kind: positions} — the beats of a training set of `rows` that each
     augmentation is applied to. `share` maps a kind to the fraction of the
     beats that get it; the draws are independent, so a beat may get two or
-    three."""
+    more."""
     rng = np.random.default_rng(seed)
     out = {}
-    for kind in KINDS:
+    for kind in ALL_KINDS:
         fraction = float(share.get(kind, 0)) if hasattr(share, "get") else 0
         if fraction > 0 and rows:
             out[kind] = rng.permutation(rows)[:int(round(fraction * rows))]
@@ -81,6 +98,29 @@ def _smooth(windows: np.ndarray) -> np.ndarray:
     """Windows taken down to the lower rate and back up again."""
     down = sps.resample_poly(windows, *LOW_RATE[0], axis=-1, padtype="line")
     return sps.resample_poly(down, *LOW_RATE[1], axis=-1, padtype="line").astype(np.float32)
+
+
+def _shift(windows: np.ndarray, rng: np.random.Generator,
+           max_shift: int = MAX_SHIFT_SAMPLES) -> np.ndarray:
+    """Random edge-padded temporal shift up to ±max_shift samples (±16.7 ms)."""
+    flat = windows.reshape(-1, windows.shape[-1])
+    wlen = flat.shape[1]
+    choices = np.array([k for k in range(-max_shift, max_shift + 1) if k != 0])
+    shifts = rng.choice(choices, size=len(flat))
+    out = np.empty_like(flat)
+    for k in choices:
+        mask = shifts == k
+        if not np.any(mask):
+            continue
+        sub = flat[mask]
+        if k > 0:
+            out[mask, k:] = sub[:, :wlen - k]
+            out[mask, :k] = sub[:, :1]
+        else:
+            ak = -k
+            out[mask, :wlen - ak] = sub[:, ak:]
+            out[mask, wlen - ak:] = sub[:, -1:]
+    return out.reshape(windows.shape)
 
 
 def apply(windows: np.ndarray, chosen: dict, seed: int,
@@ -110,6 +150,13 @@ def apply(windows: np.ndarray, chosen: dict, seed: int,
             piece = rows[start:start + CHUNK]
             windows[piece] = _smooth(windows[piece])
         done["rate"] = int(len(rows))
+
+    rows = chosen.get("shift")
+    if rows is not None and len(rows):
+        for start in range(0, len(rows), CHUNK):
+            piece = rows[start:start + CHUNK]
+            windows[piece] = _shift(windows[piece], rng)
+        done["shift"] = int(len(rows))
 
     rows = chosen.get("noise")
     if rows is not None and len(rows):

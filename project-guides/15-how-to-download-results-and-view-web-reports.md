@@ -86,10 +86,10 @@ Then open in a browser:
 
 ## Essential Checks and Additional Commands
 
-To update the Markdown benchmark report (`docs/COMMON_MODELS.md`) or optimization summary after integrating new models, run:
+To refresh the optimization summary (`models/optimized_models/reports/optimization_summary.json`), web exports, or an optional Markdown benchmark report after integrating new models, run:
 
 ```bash
 .venv/bin/python tools/optimize_models.py
 .venv/bin/python tools/export_web_models.py
-.venv/bin/python -I src/evaluation/common_report.py
+.venv/bin/python -I src/evaluation/common_report.py --out /tmp/common_models.md
 ```

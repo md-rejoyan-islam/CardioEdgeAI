@@ -100,11 +100,22 @@ class CardioHandler(SimpleHTTPRequestHandler):
             fs_override = float(fs_raw) if fs_raw else None
             sample_id = fields.get("sample") or ""
             stage = fields.get("stage") or "after"
+            age_raw = (fields.get("age") or "").strip()
+            try:
+                patient_age = float(age_raw) if age_raw else None
+            except ValueError:
+                patient_age = None
 
             if files:
-                result = analyze_uploaded_ecg(files, primary_uid=primary_uid, fs_override=fs_override, stage=stage)
+                result = analyze_uploaded_ecg(
+                    files, primary_uid=primary_uid, fs_override=fs_override,
+                    stage=stage, patient_age=patient_age,
+                )
             elif sample_id:
-                result = analyze_real_sample(sample_id, primary_uid=primary_uid, fs_override=fs_override, stage=stage)
+                result = analyze_real_sample(
+                    sample_id, primary_uid=primary_uid, fs_override=fs_override,
+                    stage=stage, patient_age=patient_age,
+                )
             else:
                 raise ValueError("Upload an ECG file or choose a real dataset recording.")
             self._send_json(HTTPStatus.OK, result)

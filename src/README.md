@@ -59,7 +59,7 @@ src/
 | **[`validate_master.py`](data/validate_master.py)** | স্কিমা, `NaN/Inf`, `label_src`, ডুপ্লিকেট, এবং রোগী-স্প্লিটের কোনো লিক আছে কিনা স্বয়ংক্রিয়ভাবে যাচাই করে। |
 | **[`audit_master.py`](data/audit_master.py)** | নমুনা রেকর্ডের কাঁচা ফাইল থেকে সরাসরি সিগন্যাল ও লেবেল পুনর্গঠন করে `.npz`-এর সাথে স্যাম্পল-বাই-স্যাম্পল মিল যাচাই করে। |
 | **[`audit_all_records.py`](data/audit_all_records.py)** | নমুনার বদলে ৮টি ডেটাবেসের **প্রতিটি রেকর্ডের প্রতিটি বিট উইন্ডো** কাঁচা ফাইল থেকে রিবিল্ড ও সেন্টারিং/রেট/বাউন্ড অডিট করে। |
-| **[`cardiotouch.py`](data/cardiotouch.py)** | ল্যাবের Bionet CardioTouch 3000 থেকে পাওয়া `.csv`, `.txt`, `.wav` এক্সপোর্টে ইনফারেন্স-টাইম Pan-Tompkins + INT8 মডেল চালায় (এবং `.scp` শনাক্ত করে)। |
+| **[`cardiotouch.py`](data/cardiotouch.py)** | ল্যাবের Bionet CardioTouch 3000 থেকে পাওয়া `.csv`, `.txt`, `.wav` এক্সপোর্টে ইনফারেন্স-টাইম `NeuroKit2` R-peak (`detect_r_peaks`) + INT8 মডেল চালায় (এবং `.scp` শনাক্ত করে)। |
 | **[`visualize.py`](data/visualize.py)** | Phase 1-এর কাঁচা বনাম ফিল্টার করা ECG ও বিট ক্লাসের প্লট তৈরি করে। |
 
 ---
@@ -91,7 +91,7 @@ src/
 
 | ফাইল | কাজ ও দায়িত্ব |
 |---|---|
-| **[`live_analyze.py`](evaluation/live_analyze.py)** | ওয়েব ড্যাশবোর্ডের মূল লাইভ ব্যাকএন্ড: আপলোড করা `.dat+.hea`, `.csv`, `.txt`, `.mat`, `.edf`, `.wav`, `.zip` ফাইল পড়ে প্রি-প্রসেসিং, Pan-Tompkins R-peak ডিটেকশন এবং সব `beat` / `beat7` / `rhythm` মডেলের **৩-লেয়ার অ্যারিদমিয়া অ্যানালাইসিস** চালায়। |
+| **[`live_analyze.py`](evaluation/live_analyze.py)** | ওয়েব ড্যাশবোর্ডের মূল লাইভ ব্যাকএন্ড: আপলোড করা `.dat+.hea`, `.csv`, `.txt`, `.mat`, `.edf`, `.wav`, `.zip` ফাইল পড়ে প্রি-প্রসেসিং, `NeuroKit2` R-peak ডিটেকশন, সিগন্যাল কোয়ালিটি/শর্ট-ক্লিপ (`< 10 s`)/পেডিয়াট্রিক বয়স নোট এবং সব `beat` / `beat7` / `rhythm` মডেলের **৩-লেয়ার অ্যারিদমিয়া অ্যানালাইসিস** চালায়। |
 | **[`common_bench.py`](evaluation/common_bench.py)** | সব মডেলের জন্য অভিন্ন পদ্ধতিতে আর্টিফ্যাক্ট সাইজ, `accuracy`, `macro-F1`, ক্লাস-ভিত্তিক `P/R/F1`, `2-thread` ল্যাটেন্সি, অপারেটর তালিকা ও `arena_estimate` পরিমাপ করে। |
 | **[`common_report.py`](evaluation/common_report.py)** | প্রশিক্ষিত মডেলের JSON রেজাল্ট ও `tflm.json` থেকে Markdown তুলনামূলক বেঞ্চমার্ক টেবিল তৈরি করে। |
 | **[`tflm_arena.py`](evaluation/tflm_arena.py)** | [`tools/tflm_build.sh`](../tools/tflm_build.sh) দিয়ে কম্পাইল করা প্রকৃত `TFLite Micro` বাইনারিতে প্রতিটি `.tflite` মডেল চালিয়ে আসল `arena` RAM বাইট ও সাপোর্টেড অপারেটর যাচাই করে এবং `models/optimized_models/reports/tflm.json`-এ লেখে। |

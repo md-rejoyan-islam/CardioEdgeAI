@@ -117,4 +117,4 @@ Next, run optimization, robustness evaluation, and inspect results on the web da
 bash tools/launch_web.sh
 ```
 
-The final comparative report will be available in `docs/COMMON_MODELS.md`, task-specific trained models in `models/trained_models/` and `models/rhythm_models/`, optimized `INT8` and header artifacts in `models/optimized_models/`, and interactive reports on the web live analyzer (`http://localhost:8080/`).
+The final comparative metrics will be available in `models/optimized_models/reports/optimization_summary.json`, task-specific trained models in `models/trained_models/` and `models/rhythm_models/`, optimized `INT8` and header artifacts in `models/optimized_models/`, and interactive reports on the web live analyzer (`http://localhost:8080/`).

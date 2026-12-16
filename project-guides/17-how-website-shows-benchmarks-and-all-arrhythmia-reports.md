@@ -52,12 +52,12 @@ Alongside viewing offline model benchmarks on the web dashboard, users can uploa
 
 After uploading a file and clicking **Analyze ECG (All Models) →**, [`src/evaluation/live_analyze.py`](../src/evaluation/live_analyze.py) and [`website/js/app.js`](../website/js/app.js) execute the following steps:
 
-1. **Uniform Signal Pre-processing:** The uploaded signal is resampled to `360 Hz`, bandpass-filtered at `0.5–40 Hz`, full-recording Z-score normalized, processed via adaptive R-Peak detection, and segmented into a `360`-sample window with `4` RR features (`pre-RR`, `post-RR`, `local mean RR`, `ratio`) per beat.
+1. **Uniform Signal Pre-processing & Quality Guard:** The uploaded signal is checked for flatline/saturation, resampled to `360 Hz`, bandpass-filtered at `0.5–40 Hz`, full-recording Z-score normalized, processed via `NeuroKit2` (`method="neurokit"`) R-Peak detection, and segmented into a `360`-sample window with `4` RR features (`pre-RR`, `post-RR`, `local mean RR`, `ratio`) per beat.
 2. **Automatic Concurrent Inference Across All Models:** Without manually picking a single model, every trained Beat model (`beat` / `beat7`) and Rhythm model (`models/rhythm_models/`) on disk is executed on the same signal — in **both `Unoptimized (float32)` and `Optimized (INT8)` stages**.
 3. **Components Displayed in the Report:**
    - **Signal & beats:** Full pre-processed ECG waveform with detected class annotations marked on each beat.
    - **Combined & Per-Model Comparison:** Per-model `Macro` / `Per-Class` beat counts, mean confidence (`%`), `ms/beat`, model size (`KB`), `float32` vs. `INT8` decision agreement (`agreement_pct %`), and combined consensus across all models.
-   - **Analysis report & Export:** Final summary, high-risk findings, and **🖨 ECG printout report** → **⬇ Download PNG** or **🖨 Print** (plus **↺ Reset** / **↺ New analysis** for a new test).
+   - **Analysis report & Export:** Final summary, high-risk findings, automatic quality/clinical notices (for short `< 10 s` clips, rail clipping `> 5%`, or pediatric `Age < 12`), and **🖨 ECG printout report** → **⬇ Download PNG** or **🖨 Print** (plus **↺ Reset** / **↺ New analysis** for a new test).
 
 ---
 

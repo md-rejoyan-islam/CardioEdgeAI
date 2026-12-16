@@ -119,6 +119,7 @@ if $with_colab; then
   rclone copy "data/.cache/colab" "${REMOTE}:${COLAB_DIR}" "${flags[@]}" \
     --include "/code.zip" \
     --include "/master_train.npz" \
+    --include "/master_rhythm.npz" \
     --include "/nstdb_noise.npz" \
     --include "/nstdb_stress.npz"
   rclone copyto "notebooks/Train_Common_Colab.ipynb" \

@@ -444,6 +444,8 @@ async function runAnalysis() {
   uploadedFiles.forEach((f) => fd.append("files", f, f.name));
   const fsVal = $("sampleRateInput").value.trim();
   if (fsVal) fd.append("fs", fsVal);
+  const ageVal = $("patientAge") ? $("patientAge").value.trim() : "";
+  if (ageVal) fd.append("age", ageVal);
 
   let tick = 1;
   const timer = setInterval(() => {

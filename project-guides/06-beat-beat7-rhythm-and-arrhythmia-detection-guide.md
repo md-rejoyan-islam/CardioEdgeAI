@@ -40,7 +40,7 @@ Even though `beat7` (`N, L, R, S, V, F, Q`) covers the beat-level scope of 3-cla
 
 ```mermaid
 flowchart TD
-    IN["Raw ECG Signal (File Upload / Sensor)"] --> PRE["Preprocessing: Resample 360 Hz -> 0.5-40 Hz Bandpass -> Z-score -> Pan-Tompkins R-Peak"]
+    IN["Raw ECG Signal (File Upload / Sensor)"] --> PRE["Preprocessing: Resample 360 Hz -> 0.5-40 Hz Bandpass -> Z-score -> NeuroKit2 / Device R-Peak"]
     PRE --> WIN["Per-Beat 360-Sample Window + 4 RR Features (pre, post, local, ratio)"]
 
     WIN --> L1["Layer 1: Beat AI (beat7 7-class / beat 3-class)"]

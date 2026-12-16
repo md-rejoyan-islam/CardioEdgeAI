@@ -38,9 +38,9 @@ Upload an ECG file directly in the **Upload ECG recording** panel on [website/in
    - **For WFDB files:** Select **both** `.dat` and `.hea` (or `.mat` and `.hea`) **together** (`Ctrl + Click`) to upload, or place them inside a single `.zip` archive.
    - **For single files:** A single `.csv`, `.txt`, `.edf`, `.wav`, or `.mat` file is sufficient. *(Note: Uploading `.scp` / `.ecg` binaries prompts instructions to convert them to `CSV` or `WFDB` before uploading.)*
 2. **Recording info (Optional):**
-   - `Patient ID`, `Age`, `Sex`, and if needed `Sample rate Fs (Hz)` (`auto` default — automatically determined from `.hea`, `.edf`, `.wav`, or 2-column CSV).
+   - `Patient ID`, `Age`, `Sex`, and if needed `Sample rate Fs (Hz)` (`auto` default — automatically determined from `.hea`, `.edf`, `.wav`, or 2-column CSV). *(Note: if `Age < 12` is entered, the analyzer appends a pediatric heart-rate threshold notice because the `< 60 / > 100 BPM` rules reflect adult resting limits.)*
 3. **Analyze ECG (All Models) →** and **↺ Reset:**
-   - Clicking **Analyze ECG (All Models) →** executes **all trained models on disk (`models/trained_models/` and `models/rhythm_models/`)** and displays analysis across 3 layers:
+   - Clicking **Analyze ECG (All Models) →** executes **all trained models on disk (`models/trained_models/` and `models/rhythm_models/`)** using `NeuroKit2` R-peak detection + signal-quality/short-clip (`< 10 s`) checks and displays analysis across 3 layers:
      - **Beat Layer:** `beat` (`N, S, V`) and/or `beat7` (`N, L [LBBB], R [RBBB], S, V, F, Q`)
      - **Rhythm Layer (`6` classes):** `SR, AFIB, AFL, BRADY, TACHY, OTHER` (averaged predictions across all beats in the recording)
      - **Pattern Rules (`0 KB` ML):** `Ventricular Tachycardia (VT)` (`3+` consecutive `V`), `Bigeminy / Couplet` (`N-V-N-V` or `2+` consecutive `V`), `Sinus Pause / Arrest` (`RR > 2.0 s`), and `PAC Run / SVT Trigger` (`3+` consecutive `S`)
