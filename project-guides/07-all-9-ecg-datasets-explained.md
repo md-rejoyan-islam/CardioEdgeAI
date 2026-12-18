@@ -149,9 +149,9 @@ Canonical inventory of the nine open-access ECG databases stored in `data/raw/`,
       <td style="text-align: left;"><code>770,441</code> labelled beat rows (<code>N, S, V, F, Q</code> + <code>beat_sym</code> <code>L/R</code>) feeding <code>beat</code> (3-class) and <code>beat7</code> (7-class) training</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><code>data/processed/master_rhythm.npz</code></td>
-      <td style="text-align: left;">Balanced rhythm blocks from <code>master_common.npz</code> (<code>src/data/slim_master.py --rhythm</code>)</td>
-      <td style="text-align: left;"><code>546,348</code> balanced 20-beat block rows across 6 rhythm classes (<code>SR, AFIB, AFL, BRADY, TACHY, OTHER</code>) feeding <code>rhythm</code> training</td>
+      <td style="text-align: left;"><code>data/.cache/colab/master_rhythm.npz</code> *(also supported under <code>data/processed/</code>)*</td>
+      <td style="text-align: left;">Balanced 4-class rhythm blocks from <code>master_common.npz</code> (<code>src/data/slim_master.py --rhythm</code>)</td>
+      <td style="text-align: left;"><code>336,036</code> balanced 20-beat block rows across 4 rhythm classes (<code>SR, AFIB, AFL, OTHER</code>; <code>SVT</code> mapped to <code>OTHER</code>, Rate orthogonal, and <code>43</code> discordant <code>Chapman</code> duplicate pairs excluded)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>data/processed/nstdb_noise.npz</code></td>
@@ -242,7 +242,7 @@ Canonical inventory of the nine open-access ECG databases stored in `data/raw/`,
 - **Labels & Clinical Scope**: Cardiologist beat-by-beat annotations in `.atr` (`N`, `S`/PAC, `V`/PVC). Specifically curated to enrich the supraventricular (`S`) beat class alongside `mitdb/` and `incartdb/` in `master_common.npz`.
 - **Metadata**:
   - Technical `.hea` header specification only (sampling rate `128 Hz`, sample count `230400`, ADC gain `200`, bit depth `10`, leads `ECG1`/`ECG2`). No patient age, sex, or diagnostic comments are embedded in the headers.
-  - **Overlap Caution**: Originates from the same Boston recording program as `mitdb/` with unpublished patient IDs; record/subject overlap checks should be maintained when combining splits.
+  - **Overlap Consideration**: Originates from the same Boston recording program as `mitdb/` with unpublished patient IDs; when combining splits across these databases, particular care must be taken to maintain record and subject overlap checks.
 - **Collection Site & Period**: MIT-BIH recording program, Beth Israel Hospital, Boston, USA.
 - **Citation**: Greenwald, S. D. (1990) / PhysioNet MIT-BIH Supraventricular Arrhythmia Database (<https://physionet.org/content/svdb/1.0.0/>).
 - **Acquisition / Archive**:

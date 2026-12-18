@@ -35,7 +35,7 @@ deploy/
 
 ## ৩. প্রশিক্ষিত মডেল থেকে ESP32-তে ডিপ্লয় করার সাধারণ ধাপ
 
-> বর্তমানে প্রজেক্টের আধুনিক অপ্টিমাইজেশন পাইপলাইন হলো [`tools/optimize_models.py`](../tools/optimize_models.py), যা সব মডেলের জন্য [`models/optimized_models/headers/`](../models/optimized_models/README.md)-এ `_model.h` তৈরি করে এবং মূল ডিপ্লয়েবল মডেলটির হেডার স্বয়ংক্রিয়ভাবে `deploy/esp32/CardioEdgeAI/model.h`-এ আপডেট করতে পারে।
+> বর্তমানে প্রজেক্টের আধুনিক অপ্টিমাইজেশন পাইপলাইন হলো [`tools/optimize_models.py`](../tools/optimize_models.py), যা সব মডেলের জন্য [`models/optimized_models/headers/`](../models/optimized_models/README.md)-এ `_model.h` তৈরি করে এবং নির্বাচিত ডিপ্লয়েবল মডেলের হেডার `deploy/esp32/CardioEdgeAI/model.h`-এ হালনাগাদ করতে পারে।
 
 ```bash
 # বিকল্প ১ (প্রস্তাবিত): সব মডেলের C-header ও ওয়েব রিপোর্ট একসাথে তৈরি করা
@@ -46,4 +46,4 @@ deploy/
   --model models/optimized_models/models/plain/6/int8.tflite
 ```
 
-এরপর Arduino IDE ২.x-এ [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](esp32/CardioEdgeAI/CardioEdgeAI.ino) খুলে **ESP32S3 Dev Module** সিলেক্ট করে আপলোড করুন এবং `115200` baud-এ Serial Monitor দেখুন। বিস্তারিত হার্ডওয়্যার টেস্ট ও ফ্ল্যাশিং ধাপ জানতে দেখুন: [`project-guides/20-how-to-flash-esp32-firmware-and-run-tests.md`](../project-guides/20-how-to-flash-esp32-firmware-and-run-tests.md)।
+এরপর Arduino IDE ২.x-এ [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](esp32/CardioEdgeAI/CardioEdgeAI.ino) ওপেন করে **ESP32S3 Dev Module** সিলেক্ট করে আপলোড করা উচিত এবং `115200` baud-এ Serial Monitor-এ আউটপুট যাচাই করতে হবে। যদি এই ফার্মওয়্যারটি বাস্তব হার্ডওয়্যারে ফ্ল্যাশ করা হয়, তবে সঠিক পিন ম্যাপিং (`LO+` / `LO-` / ব্যাটারি ডিভাইডার), ফ্ল্যাশ পার্টিশন ও `48 KB` অ্যারেনা সীমার বিষয়গুলো বিশেষভাবে খেয়াল রাখা আবশ্যক; বিস্তারিত হার্ডওয়্যার টেস্ট ও ফ্ল্যাশিং প্রক্রিয়া [`project-guides/22-how-to-flash-esp32-firmware-and-run-tests.md`](../project-guides/22-how-to-flash-esp32-firmware-and-run-tests.md) নথিতে সংরক্ষিত রয়েছে।

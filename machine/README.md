@@ -1,4 +1,4 @@
-# 🫀 The Lab ECG Machine — Bionet CardioTouch 3000
+# The Lab ECG Machine — Bionet CardioTouch 3000
 
 Everything about the machine this project records its external-validation
 ECG with: what it is, how it works, its connections, and how data leaves
@@ -52,16 +52,16 @@ tallest R waves, matching how the MLII signal of MIT-BIH was chosen.
 | **RS-232C serial** | Byte-level stream for protocol discovery: `tools/serial_capture.py` logs everything the machine sends. Protocol not publicly documented (Bionet support request pending). |
 | **USB / printer** | Printouts and file export; not used by the pipeline. |
 
-Live-data paths in detail: [`data-collection/README.md`](data-collection/README.md) · [`../project-guides/18-how-to-test-models-live-with-ecg-uploads.md`](../project-guides/18-how-to-test-models-live-with-ecg-uploads.md).
+Live-data paths in detail: [`data-collection/README.md`](data-collection/README.md) · [`../project-guides/20-how-to-test-models-live-with-ecg-uploads.md`](../project-guides/20-how-to-test-models-live-with-ecg-uploads.md).
 
 ## Data formats out of the machine
 
 | Format | Pipeline support |
 |---|---|
-| CSV (time, mV) via BMS-Plus export | ✅ direct input to the classifier |
-| WAV | ✅ direct input |
-| SCP-ECG | Detected + identified; decoder waits for a real sample file |
-| PDF printout / paper | Human reading only |
+| CSV (time, mV) via BMS-Plus export | Direct input supported in classifier |
+| WAV | Direct input supported |
+| SCP-ECG | Detected and identified; full binary decoding will be implemented once clinical `.scp` samples are acquired |
+| PDF printout / paper | Reference visual printout only |
 
 ## Photos
 
@@ -71,21 +71,16 @@ Live-data paths in detail: [`data-collection/README.md`](data-collection/README.
 | `images/machine_photo_2.jpg` | Lab machine — update this caption after reviewing |
 | `images/machine_photo_3.jpg` | Lab machine — update this caption after reviewing |
 
-## Everyday troubleshooting (from the quick-guide card)
+## Operational Troubleshooting & Considerations
 
-- **"Lead Fault" on screen** — an electrode is off/dry/badly placed.
-  Re-attach, clean the skin site, use fresh gel; check the cable snaps.
-- Flat/noisy trace — check gel contact, patient movement, cable tension;
-  re-run AUTO after fixing.
-- Network transfer failing — confirm machine IP and PC IP share a
-  subnet, and BMS-Plus device list points at the machine.
+If a **Lead Fault**, noisy baseline, or network transfer failure is observed during lab sessions, the following factors should be examined:
 
-## Where this machine fits in the thesis
+- **"Lead Fault" on screen:** Indicates an electrode is detached, dry, or poorly positioned; the contact site should be cleaned, fresh gel applied, and cable snaps verified.
+- **Flat or noisy trace:** Skin impedance, patient motion, and lead wire tension should be checked prior to repeating AUTO acquisition.
+- **Network transfer failure:** Machine IP and host PC IP must reside in the same subnet, and the BMS-Plus device entry must match the machine network settings.
 
-1. **External validation (Phase 7):** exported lead-II recordings test
-   the deployed model on *its* amplifier/electrodes/patients — the
-   domain-shift evidence.
-2. **Gold-standard reference:** a clinician-read CardioTouch ECG beside
-   the wearable rig's output for the same subject.
-3. **Never the deployed hardware:** the model itself runs on ESP32; the
-   CardioTouch is the data source and reference, not the target.
+## Role in the Thesis
+
+1. **External Clinical Validation (Upcoming Phase):** Exported Lead-II recordings will be used in upcoming sessions to evaluate deployed model generalization under distinct clinical amplifiers, electrodes, and subjects.
+2. **Gold-Standard Reference:** Clinician-reviewed CardioTouch 3000 recordings will serve as the reference benchmark alongside wearable rig outputs for the same subject.
+3. **Reference Source Role:** Model inference targets the ESP32-S3 wearable; the CardioTouch 3000 serves strictly as the clinical data acquisition and validation reference.

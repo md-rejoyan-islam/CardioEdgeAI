@@ -125,7 +125,7 @@ Because the nine raw ECG databases were collected from different sources and ins
   </tbody>
 </table>
 
-*Important Policy: The training process must not be executed until Step 4 and Step 5 pass successfully; before adding a new database, the pre-checks in Section 7 must be followed.*
+*Operational Constraint: Model training must not be initiated unless Step 4 and Step 5 pass successfully; if a new database is to be integrated, particular care must be taken to follow all pre-checks in Section 7 beforehand.*
 
 ---
 
@@ -226,7 +226,7 @@ The processing order for every record is immutable: **Lead selection → `360 Hz
     </tr>
     <tr>
       <td style="text-align: left;"><code>rhythm</code>, <code>rhythm_grp</code></td>
-      <td style="text-align: left;">Instantaneous rhythm code of the beat and unified group (<code>SR</code>, <code>AFIB</code>, <code>AFL</code>, <code>BRADY</code>, <code>TACHY</code>, <code>OTHER</code>)</td>
+      <td style="text-align: left;">Instantaneous rhythm code and unified 4-class group (<code>SR</code>, <code>AFIB</code>, <code>AFL</code>, <code>OTHER</code>; <code>SVT</code> mapped to <code>OTHER</code>, Rate orthogonal)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>rhythm_src</code></td>
@@ -296,7 +296,7 @@ The processing order for every record is immutable: **Lead selection → `360 Hz
   </tbody>
 </table>
 
-If any of the above configurations or filters are modified, the full master dataset must be rebuilt so that no format inconsistency occurs with previously generated data.
+If any of the above configurations or filters are modified, particular care must be taken to rebuild the full master dataset so that no format inconsistency occurs with previously generated data.
 
 ### 1.5 Architectural Design Rationale
 
@@ -708,7 +708,7 @@ def convert_record(context, path) -> dict:
 3. At most `1` beat (or `10%`) is permitted without confirmation within `100 ms` by the `check` detector. *(These `971` unconfirmed beats represent `0.32%` of the `300,739` total, of which ~`83` potential premature beats correspond to a ~`0.03%` rate.)*
 
 **Rhythm Grouping (`common.RHYTHM_GROUPS`):**
-`AF`, `AFLT` → `AFL`; `SBRAD`, `B`, `SB` → `BRADY`; `STACH`, `ST`, `T`, `SVT` → `TACHY`; `N`, `SR` → `SR`; `PREX`, `WPWAF`, `O`, `~` → `OTHER`. (`A` in `Challenge 2017` is mapped to `AFIB`, and `AF` in `Chapman` is mapped to `AFL`.) Non-beat markers (`|`, `~`, `+`, `B`, `n`) are not counted as beats.
+`AF`, `AFLT`, `AFL` → `AFL`; `AFIB` → `AFIB`; `N`, `SR`, `B`, `SB`, `SBRAD`, `T`, `ST`, `STACH` → `SR` (sinus rate brady/tachy is orthogonal to rhythm and handled independently by the deterministic Rate Engine); `SVT`, `SVTAC`, `PSVT`, `AT`, `AVNRT`, `AVRT`, `PREX`, `WPWAF`, `O`, `~` → `OTHER`. Priority: `AFIB > AFL > OTHER > SR`. (`A` in `Challenge 2017` maps to `AFIB`, and `AF` in `Chapman` maps to `AFL`.) Non-beat markers (`|`, `~`, `+`, `B`, `n`) are not counted as beats.
 
 ### 3.8 R-Peak Detection (Databases Without Annotations)
 
@@ -811,7 +811,7 @@ python src/data/build_master.py
 
 The script merges all parts from `data/.cache/common/<name>/` to build `data/processed/master_common.npz` and applies integer dictionary encoding (`master["rhythm_grp_values"][master["rhythm_grp"]]`). During construction, a memory-mapped buffer named `data/.cache/common/master_X.npy` is created, which must be preserved for fast reading via **`common.load_master(mmap_x=True)`** without loading the full `2.7 GB` into RAM. Subsequently, `src/data/slim_master.py` produces two slimmed files in `data/.cache/colab/` for training and Colab (`common_data.py` reads `master_rhythm.npz` from `data/processed/` or `data/.cache/colab/`):
 - **`data/.cache/colab/master_train.npz` (`770,441` rows):** Labeled beats (`N, S, V, F, Q` + `beat_sym` `L/R`) — for `beat` and `beat7` tasks.
-- **`data/.cache/colab/master_rhythm.npz` (`546,348` rows):** Balanced 20-beat blocks for every rhythm class (`SR, AFIB, AFL, BRADY, TACHY, OTHER`, with `has_context`) — for the `rhythm` task.
+- **`data/.cache/colab/master_rhythm.npz`:** Balanced 20-beat blocks across the 4 rhythm classes (`SR, AFIB, AFL, OTHER` — excluding discordant duplicate pairs in `Chapman`/`CPSC 2018`, with `has_context`) — for the `rhythm` task.
 
 ### 4.2 Patient-Based Data Splitting (`Fit / Val / Test`)
 
@@ -864,7 +864,7 @@ To prevent data leakage, `record_splits()` enforces patient-based splitting:
   </tbody>
 </table>
 
-- **Duplicate Recording Reconciliation (`duplicates.py`):** Across `Chapman` (`87`), `CPSC 2018` (`250`), and `Challenge 2017` (`2`), a total of `683` records (`14,634` beats, of which `7,365` are exact duplicates) exist under multiple names. `duplicates.py` matches byte hashes to bind all copies to the same `patient_id` and the same split (`meta['datasets'][name]['repeated_recordings']`). Notably, `43` duplicate pairs in `Chapman` were found to have conflicting rhythm diagnoses (e.g., `JS00321` vs `JS16520`), which must be accounted for in rhythm modeling.
+- **Duplicate Recording Reconciliation (`duplicates.py`):** Across `Chapman` (`87`), `CPSC 2018` (`250`), and `Challenge 2017` (`2`), a total of `683` records (`14,634` beats, of which `7,365` are exact duplicates) exist under multiple names. `duplicates.py` matches byte hashes to bind all copies to the same `patient_id` and the same split (`meta['datasets'][name]['repeated_recordings']`). Crucially, `slim_master.py --rhythm` excludes all `43` discordant `Chapman` (and `1` `CPSC 2018`) conflicting `AFIB`/`AFL` duplicate groups across `fit`/`val`/`test` and logs them in `meta['excluded_discordant_records']`.
 - **INCART RBBB Split Characteristics:** Due to `per_patient()` splitting, among `INCART`'s `3,173` `R` (`RBBB`) beats, records `I16` and `I17` fall in the `val` split and `8` beats of `I71` fall in the `fit` split (`0` in the `test` split). Consequently, `I16` and `I17` can serve as unseen-hospital `RBBB` validation samples.
 
 ### 4.3 Requirements for Adding a New Database
@@ -1013,9 +1013,9 @@ Evaluation sets according to `masks(beats, extra=True)` in `src/models/common_da
       <td style="text-align: center;"><code>511,284</code> (<code>474,512 / 10,577 / 26,195</code>)</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><code>val</code></td>
-      <td style="text-align: left;"><code>MIT-BIH</code> records <code>215, 220, 223, 230</code></td>
-      <td style="text-align: center;"><code>10,250</code></td>
+      <td style="text-align: left;"><code>val</code> *(Process 1 + <code>--deploy</code>)*</td>
+      <td style="text-align: left;"><code>MIT-BIH</code> (`215, 220, 223, 230`) + <code>SVDB val</code> (7 records)</td>
+      <td style="text-align: center;"><code>28,411</code> (`10,250` legacy MIT-BIH alone)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>test A</code></td>
@@ -1040,7 +1040,7 @@ Evaluation sets according to `masks(beats, extra=True)` in `src/models/common_da
   </tbody>
 </table>
 
-*(`beat7` split note: `src/models/common_data.py` applies patient-wise overrides `BEAT7_FIT_RECORDS = ("mitdb:102", "mitdb:104")`, `BEAT7_VAL_RECORDS = ("mitdb:107", "mitdb:207")`, and `BEAT7_TEST_RECORDS = ("mitdb:217",)` solely for the 7-class `beat7` task so paced `Q` and `LBBB` beats exist across `fit`, `val`, and `test` without changing the 3-class `DS1/DS2` benchmark split.)*
+*(`beat7` split & patient-count note: `src/models/common_data.py` applies patient-wise overrides `BEAT7_FIT_RECORDS = ("mitdb:102", "mitdb:104")`, `BEAT7_VAL_RECORDS = ("mitdb:107", "mitdb:207")`, and `BEAT7_TEST_RECORDS = ("mitdb:217",)` solely for the 7-class `beat7` task so paced `Q` and `LBBB` beats exist across `fit`, `val`, and `test` without changing the 3-class `DS1/DS2` benchmark split. Because per-beat `L`, `R`, and especially `Q` come from a small number of unique patients — e.g., `Q` has `2` patients in `val` (`mitdb:107, 207`) and `1` in `test` (`mitdb:217`) — `common_data.patient_counts()` prints and logs unique patient counts alongside beat counts in every training JSON, and `beat7` `L/R/Q` results should be presented in the thesis as single-lead screening alongside patient counts and record-level `LBBB`/`RBBB` cohorts from `PTB-XL`, `Chapman`, and `CPSC 2018`.)*
 
 Memory-friendly loading and intra-record `RR` interval computation:
 
@@ -1114,7 +1114,7 @@ rr_next = np.r_[np.where(same, gap, np.nan), np.nan]
 
 ### 6.3 Model Training, Augmentation, and Google Colab Pipeline
 
-- **Multi-Task, Early Stopping, and Class Weights (`common_data.class_weights()`):** `train_common_nn.py` and `train_common_classical.py` (`--task beat|beat7|rhythm`) support all three tasks: `beat` (`3`-class: `N 0.046`, `S 0.585`, `V 0.24`), `beat7` (`7`-class `N, L, R, S, V, F, Q`: smoothed inverse-frequency weights), and `rhythm` (`6`-class `SR, AFIB, AFL, BRADY, TACHY, OTHER`). `train_common_nn.py` supports `--stop-on auto|macro_f1|accuracy` (`auto` monitors `val_macro_f1` for `beat7`/`rhythm`/`--deploy`, preventing premature epoch-1 stopping on imbalanced multi-DB data).
+- **Multi-Task, Early Stopping, and Class Weights (`common_data.class_weights()`):** `train_common_nn.py` and `train_common_classical.py` (`--task beat|beat7|rhythm`) support all three tasks: `beat` (`3`-class: `--weights v1` default uses `V1_COUNTS`-scaled weights `N 0.046`, `S 0.585`, `V 0.24` to preserve minority `S/V` gradient share; `--weights smoothed` enables `(N / (K * n_c))^0.65` clipped to `[0.25, 15.0]` for ablation), `beat7` (`7`-class `N, L, R, S, V, F, Q`: smoothed `^0.65` inverse-frequency weights + `patient_counts()` logging), and `rhythm` (`4`-class `SR, AFIB, AFL, OTHER`, orthogonal to Brady/Tachy rate). `train_common_nn.py` defaults to `--stop-on macro_f1` AND uses the expanded `MIT-BIH + SVDB val` (`28,411` beats) across all tasks (including Process 1 `beat`), preventing majority-`N` early stopping. For `SVDB` `S`-F1 cross-database reporting run `test_c_by_database.py`; for `--task rhythm` cross-database generalization run `python -I src/evaluation/rhythm_lodo.py --lodo`.
 - **Input Order and Batch Generation:** `common_bench.convert` arranges calibration samples according to the input order in the TFLite graph (`rr` first, `window` second), and the `batches()` generator is used to keep sequence models (`9, 10`) within memory limits.
 
 ```bash
@@ -1171,8 +1171,8 @@ python tests/test_common_tasks.py                    # beat7, rhythm, classical 
     </tr>
     <tr>
       <td style="text-align: left;"><strong>4. Rhythm Classifier (<code>rhythm</code>)</strong></td>
-      <td style="text-align: left;"><code>SR</code>, <code>AFIB</code>, <code>AFL</code>, <code>BRADY</code>, <code>TACHY</code>, <code>OTHER</code> (<code>SVT/WPW</code>)</td>
-      <td style="text-align: left;"><code>1..10kd</code> multi-task models on <code>master_rhythm.npz</code> and recording-averaged predictions</td>
+      <td style="text-align: left;"><code>SR</code>, <code>AFIB</code>, <code>AFL</code>, <code>OTHER</code> (<code>SVT/WPW</code>; Brady/Tachy handled by Rate Engine)</td>
+      <td style="text-align: left;"><code>9, 10</code> sequence-prioritized models on <code>master_rhythm.npz</code> (<code>336,036</code> rows) and recording-averaged predictions + <code>rhythm_lodo.py</code></td>
       <td style="text-align: left;"><code>360</code>-sample windows of <code>360 Hz</code> balanced 20-beat blocks + <code>4</code> <code>RR</code> / 5-beat context</td>
     </tr>
   </tbody>
@@ -1308,12 +1308,12 @@ Script command: `python -I src/evaluation/mixing_checks.py` (output: `docs/mixin
     <tr>
       <td style="text-align: left;"><code>FAIL</code> in validate or audit</td>
       <td style="text-align: left;">Inconsistency in processed data</td>
-      <td style="text-align: left;">Halt model training until the error is resolved</td>
+      <td style="text-align: left;">Model training must remain halted until the error is resolved</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>Killed</code> (OOM)</td>
       <td style="text-align: left;">Insufficient RAM while running <code>validate_master.py</code> (<code>~6.5 GB</code>)</td>
-      <td style="text-align: left;">Close heavy background programs and preserve code-encoded access</td>
+      <td style="text-align: left;">Heavy background processes should be closed and code-encoded access preserved</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>Chapman</code> header <code>list index out of range</code></td>
@@ -1502,5 +1502,5 @@ When electrodes (`RA` vs. `LA`) are swapped, the R-peak detector remains functio
 </table>
 
 **Mitigation Strategy:**
-1. **`--augment all,shift` (incl. `polarity`) Training:** Train polarity-invariant models by inverting the sign of half of the beats in the `fit` set during training (active in the augmentation preset).
-2. **Electrode Placement & Future Firmware Polarity Guard:** Always place `RA / LA / RL` electrodes properly; as a planned firmware enhancement, auto-invert the window prior to inference if the maximum QRS deflection is negative (`CardioEdgeAI.ino` currently feeds `(window[i] - mean) / sd` directly).
+1. **`--augment all,shift` (incl. `polarity`) Training:** Polarity-invariant models should be trained by inverting the sign of half of the beats in the `fit` set; accordingly, this transform is active in the augmentation preset.
+2. **Electrode Placement & Planned Firmware Polarity Guard:** When live ECG acquisition is performed, particular care must be taken to place `RA / LA / RL` electrodes in the proper orientation; as a planned firmware enhancement to be completed in the next phase, the window will be auto-inverted prior to inference whenever the maximum QRS deflection is negative (`CardioEdgeAI.ino` currently feeds `(window[i] - mean) / sd` directly).

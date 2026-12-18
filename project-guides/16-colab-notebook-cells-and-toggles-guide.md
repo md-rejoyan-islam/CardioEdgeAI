@@ -10,7 +10,7 @@ Rather than executing training directly inside cells like a conventional Colab n
 
 1. **Detached Background Sessions (`run.sh` and `deploy.sh`):** To prevent training from stopping immediately if the browser tab is closed, the launcher cells use `subprocess.Popen(..., start_new_session=True)` and `trap '' INT TERM` to run jobs in an independent Linux session.
 2. **Multi-Task and Per-Process Execution (`TASK`):** Each task in the selected `TASK` (`beat7+rhythm`, `all`, `beat`, `beat7`, or `rhythm`) and each individual model runs in an isolated subprocess so that the free Colab instance's `12.7 GB` RAM is completely reclaimed after every model.
-3. **Interactive ON / OFF Toggles and Session Cap (`Cell 3a` → `/content/colab_toggles.env`):** Without editing code, users can configure `Plain`, `Augmentation`, `Deploy`, `Neural`, or `Classical` models (all 13 models) and `MAX_MODELS_PER_SESSION` via form controls.
+3. **Interactive ON / OFF Toggles and Session Cap (`Cell 3a` → `/content/colab_toggles.env`):** Without editing source code, `Plain`, `Augmentation`, `Deploy`, `Neural`, or `Classical` models (all 13 models) and `MAX_MODELS_PER_SESSION` can be configured via form controls.
 4. **1-by-1 Live Sync After Each Model (`save_live()` → `live/`):** Immediately upon each model's completion, `rsync` and `sync` flush `live/trained_models/`, `live/rhythm_models/`, and `live/optimized_models/` to Drive; upon reconnection, completed `.json` files are detected so training resumes from the remaining models.
 5. **Memory, INT8, and Auto-Exit Monitor Safeguards:** Sequence models (`9, 10`) stream batch-by-batch, `common_bench.convert` aligns TFLite input ordering (`rr`, `window`) during INT8 quantization, and the monitor cell automatically exits once tasks finish to conserve idle GPU quota.
 
@@ -44,9 +44,9 @@ Rather than executing training directly inside cells like a conventional Colab n
 |---|---|---|
 | `RUN_PLAIN_NN` / `PLAIN_NN_MODELS` | `True` / `"6,7,8,5,10,10kd,9"` | Trains selected Neural models on unaugmented data in fastest-to-slowest order. |
 | `RUN_PLAIN_CLASSICAL` / `PLAIN_CLASSICAL_MODELS` | `True` / `"1,4l,3l,3x,4r,2"` | Trains selected Classical ML models (`--task beat|beat7|rhythm`) on `35` unaugmented features in fastest-to-slowest order. |
-| `RUN_AUG_NN` / `AUG_NN_MODELS` | `True` / `"6,7,8,5,10,10kd,9"` | Trains Neural models in `--augment all --tag aug` mode (`NSTDB noise + 128 Hz + polarity flip`). |
-| `RUN_AUG_CLASSICAL` / `AUG_CLASSICAL_MODELS` | `True` / `"1,4l,3l,3x,4r,2"` | Trains Classical ML models on the same `--augment all --tag aug` data. |
-| `RUN_DEPLOY` / `DEPLOY_MODELS` | `False` / `"6,7,8"` | Trains deployment models (`_deploy`) for the device with expanded validation, `val_macro_f1` early stopping, and `--augment all`. |
+| `RUN_AUG_NN` / `AUG_NN_MODELS` | `True` / `"6,7,8,5,10,10kd,9"` | Trains Neural models in `--augment all,shift --tag aug` mode (`NSTDB noise + 128 Hz + polarity flip + ±6-sample SVDB shift`). |
+| `RUN_AUG_CLASSICAL` / `AUG_CLASSICAL_MODELS` | `True` / `"1,4l,3l,3x,4r,2"` | Trains Classical ML models on the same `--augment all,shift --tag aug` data. |
+| `RUN_DEPLOY` / `DEPLOY_MODELS` | `False` / `"6,7,8"` | Trains deployment models (`_deploy`) for the device with expanded validation, `val_macro_f1` early stopping, and `--augment all,shift`. |
 | `RUN_DEPLOY_NOAUG` | `False` | Trains with the same `--deploy` settings without augmentation (`--tag deploynoaug`) for comparison. |
 | `MAX_MODELS_PER_SESSION` | `0` | When `> 0`, safely pauses and prints `PAUSED AT` after the specified number of models in a session (`0` = unlimited). |
 | `CLASSICAL_JOBS` | `2` | Number of CPU threads in `train_common_classical.py` (set to `2` to protect free Colab's `12.7 GB` RAM). |
@@ -65,8 +65,10 @@ Rather than executing training directly inside cells like a conventional Colab n
 | Zip Produced by Task Mode | Packaged Contents | Command to Apply on Local Computer |
 |---|---|---|
 | **`cardio_results_beat7_plain.zip` / `aug.zip`** *(or `cardio_results_plain.zip` / `aug.zip` for single task)* | `models/trained_models/` + `models/optimized_models/` (`beat` or `beat7` weights, `.json`, and `.h` headers) | `tools/colab_takeback.sh ~/Downloads/cardio_results_*.zip` |
-| **`cardio_results_rhythm_plain.zip` / `aug.zip`** | `models/rhythm_models/` + `models/optimized_models/` (`rhythm` 6-class weights and `rhythm_*.json`) | `tools/colab_takeback.sh ~/Downloads/cardio_results_rhythm_*.zip` |
+| **`cardio_results_rhythm_plain.zip` / `aug.zip`** | `models/rhythm_models/` + `models/optimized_models/` (`rhythm` 4-class weights and `rhythm_*.json`) | `tools/colab_takeback.sh ~/Downloads/cardio_results_rhythm_*.zip` |
 | **`cardio_results_[<task>_]deploy.zip`** *(if `RUN_DEPLOY` is enabled)* | `models/trained_models/*deploy*` or `models/rhythm_models/*deploy*` + `models/optimized_models/` | `tools/colab_takeback.sh` |
 | **`live-*.zip`** *(when downloading Drive `live/` folder)* | Latest 1-by-1 synced `trained_models/`, `rhythm_models/`, and `optimized_models/` | `tools/colab_takeback.sh ~/Downloads/live-*.zip` |
 
 `tools/colab_takeback.sh` merges the files into the appropriate project directories and, if Neural models are present in the zip, re-runs INT8 verification and latency measurement on the local computer's CPU (otherwise it safely unpacks Classical and Rhythm results and completes the `website/` export).
+
+> **Colab ↔ Local Environment Mismatch Note:** The local `.venv` runs `Python 3.14.4` with `tensorflow==2.22.0-rc0`, whereas Google Colab uses an earlier `Python` + `TensorFlow 2.21` stack. Accordingly, `.weights.h5`, `.tflite`, and result `.json` artifacts should be exchanged across machines rather than `.keras` graphs (`train_common_nn.py` saves `model.weights.h5` alongside `model.keras`, and `load_keras_or_weights()` is implemented to rebuild architectures safely during local `--quantize`).

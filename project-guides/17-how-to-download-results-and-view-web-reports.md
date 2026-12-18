@@ -22,8 +22,8 @@ Once training finishes, the monitor cell displays **`ALL DONE`** (or **`PAUSED A
 - **Live Backup (`live/`):** `My Drive/cardio_colab/live/` is updated after every model; even if a session stops midway, the entire `live/` folder can be downloaded as **`live-*.zip`** and used.
 
 ### Two Download Channels
-1. **From Google Drive:** Open `My Drive/cardio_colab/` in your browser and directly download the required `.zip` files (or the `live/` folder).
-2. **Directly from Google Colab (when Drive is not mounted):** In Colab's left **Files** panel, select **`⋮` → Download** next to each `.zip` file inside `/content/`.
+1. **From Google Drive:** `My Drive/cardio_colab/` should be opened in a browser to download the required `.zip` archives (or the `live/` folder) directly.
+2. **Directly from Google Colab (when Drive is not mounted):** In Colab's left **Files** panel, **`⋮` → Download** should be selected next to each `.zip` file inside `/content/`.
 
 ---
 
@@ -33,21 +33,21 @@ Inside every `.zip` or `live-*.zip` file, files are organized by task and model 
 
 | Model Type & Task | Model Weights / Binary Files (Inside Archive) | Metrics & Report Files |
 |---|---|---|
-| **Neural (`beat` / `beat7`: `5..10kd`)** | `model.keras`, `float32.tflite`, `int8.tflite` (`models/trained_models/[beat7/aug/beat7_aug/deploy*]/<key>/`) | `<key>[_<tag>].json` in the same folder (Accuracy, Macro-F1, `N/S/V` or `N/L/R/S/V/F/Q` P/R/F1, Confusion Matrix, Size, Arena, Latency) |
+| **Neural (`beat` / `beat7`: `5..10kd`)** | `model.keras`, `model.weights.h5`, `float32.tflite`, `int8.tflite` (`models/trained_models/[beat7/aug/beat7_aug/deploy*]/<key>/`) | `<key>[_<tag>].json` in the same folder (Accuracy, Macro-F1, `N/S/V` or `N/L/R/S/V/F/Q` P/R/F1, `patient_counts`, Confusion Matrix, Size, Arena, Latency) |
 | **Classical (`beat` / `beat7`: `1..4r`)** | `model.joblib` (and `model_small.joblib` for `2`) — `models/trained_models/[<tag>/]<key>/` | `<key>[_<tag>].json` in the same folder (`float64` library and simulated `int8` C-port scores and size) |
-| **Rhythm (`--task rhythm`: `1..10kd`)** | `.keras/.tflite` or `.joblib` (`models/rhythm_models/[aug/deploy*]/<key>/`) | `rhythm_<key>[_<tag>].json` in the same folder (6 classes: `SR, AFIB, AFL, BRADY, TACHY, OTHER`) |
+| **Rhythm (`--task rhythm`: `1..10kd`)** | `.keras` / `.weights.h5` / `.tflite` or `.joblib` (`models/rhythm_models/[aug/deploy*]/<key>/`) | `rhythm_<key>[_<tag>].json` in the same folder (`4` classes: `SR, AFIB, AFL, OTHER` orthogonal to Brady/Tachy Rate Engine) |
 
 ---
 
 ## Step 3: Unpack and Integrate into Local Directory (`tools/colab_takeback.sh`)
 
-1. Place the downloaded `.zip` or `live-*.zip` files in `~/Downloads/` on your local computer (or copy them to the `CardioEdgeAI/` root).
-2. Without manually unzipping, run the following command from the `CardioEdgeAI/` root:
+1. The downloaded `.zip` or `live-*.zip` archives should be placed in `~/Downloads/` on the local computer (or copied to the `CardioEdgeAI/` root).
+2. Without manually extracting the archives, the following command should be executed from the `CardioEdgeAI/` root:
    ```bash
    cd CardioEdgeAI
    ./tools/colab_takeback.sh
    ```
-   *(Note: To process a specific archive, specify `./tools/colab_takeback.sh ~/Downloads/live-*.zip` or `cardio_results_beat7_plain.zip`.)*
+   *(Note: If a specific archive is to be processed, `./tools/colab_takeback.sh ~/Downloads/live-*.zip` or `cardio_results_beat7_plain.zip` should be specified.)*
 
 ### What `colab_takeback.sh` Performs
 - Unpacks all matching `cardio_results_*.zip` or `live-*.zip` files found in `./` and `~/Downloads/` into their proper locations.
@@ -70,7 +70,7 @@ cd CardioEdgeAI
 ./tools/launch_web.sh
 ```
 
-Then open in a browser:
+Subsequently, the following URLs should be opened in a browser:
 - **Trained & Optimized Models Lab:** `http://localhost:8080/models.html`
 - **Live ECG File Analyzer:** `http://localhost:8080/index.html`
 
@@ -78,15 +78,15 @@ Then open in a browser:
 
 | Tab | Key Features & Comparisons |
 |---|---|
-| **★ Trained Models** | • **Top Filters:** `Run variant`, `Test set` (`Test A..D`), `Optimization stage` (`After INT8/C-port` vs. `Before float32/float64`)<br>• **KPI Summary Cards & `Macro-F1` Bar Chart:** Real trained runs, highest `Macro-F1`, smallest Edge size (`KB`), and fastest Latency (`ms`)<br>• **Comparison Table & Detail Cards:** `Accuracy`, `Macro-F1`, per-class P/R/F1, Confusion Matrix, training metadata, TFLite operators, saved file list, and CSV export |
-| **⚡ Optimized Models (ESP32-S3)** | • `Before → After` size, Compression Ratio, `Acc (After)`, `Macro-F1 (Before → After)`, `Δ F1`, Latency, `Arena / RAM`, `ESP32_READY / PC_ONLY` verdict, and exported `.h` / `.tflite` file paths + CSV export for `Full-INT8` and `C-port` models stored in `models/optimized_models/` |
-| **⇄ Comparison (Trained vs Optimized)** | • Side-by-side bar charts, comparison matrix, and CSV export contrasting **Unoptimized (`float32/float64`) vs. Optimized (`INT8/C-port`)** Size, `Macro-F1`, Latency, and Accuracy for every model |
+| **Trained Models** | • **Top Filters:** `Run variant`, `Test set` (`Test A..D`), `Optimization stage` (`After INT8/C-port` vs. `Before float32/float64`)<br>• **KPI Summary Cards & `Macro-F1` Bar Chart:** Real trained runs, highest `Macro-F1`, smallest Edge size (`KB`), and fastest Latency (`ms`)<br>• **Comparison Table & Detail Cards:** `Accuracy`, `Macro-F1`, per-class P/R/F1, Confusion Matrix, training metadata, TFLite operators, saved file list, and CSV export |
+| **Optimized Models (ESP32-S3)** | • `Before → After` size, Compression Ratio, `Acc (After)`, `Macro-F1 (Before → After)`, `Δ F1`, Latency, `Arena / RAM`, `ESP32_READY / PC_ONLY` verdict, and exported `.h` / `.tflite` file paths + CSV export for `Full-INT8` and `C-port` models stored in `models/optimized_models/` |
+| **Comparison (Trained vs Optimized)** | • Side-by-side bar charts, comparison matrix, and CSV export contrasting **Unoptimized (`float32/float64`) vs. Optimized (`INT8/C-port`)** Size, `Macro-F1`, Latency, and Accuracy for every model |
 
 ---
 
 ## Essential Checks and Additional Commands
 
-To refresh the optimization summary (`models/optimized_models/reports/optimization_summary.json`), web exports, or an optional Markdown benchmark report after integrating new models, run:
+To refresh the optimization summary (`models/optimized_models/reports/optimization_summary.json`), web exports, or an optional Markdown benchmark report after integrating new models, the following commands should be executed:
 
 ```bash
 .venv/bin/python tools/optimize_models.py

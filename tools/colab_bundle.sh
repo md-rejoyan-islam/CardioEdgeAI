@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Everything Google Colab needs to train all beat (3-class & 7-class) and rhythm
-# (6-class) networks there, in one folder to upload to Google Drive: the code,
-# master_train.npz (N/L/R/S/V/F/Q), master_rhythm.npz (SR/AFIB/AFL/BRADY/TACHY/OTHER),
+# (4-class SR/AFIB/AFL/OTHER) networks there, in one folder to upload to Google Drive: the code,
+# master_train.npz (N/L/R/S/V/F/Q), master_rhythm.npz (balanced 4-class rhythm),
 # and the two NSTDB files. notebooks/Train_Common_Colab.ipynb reads My Drive/cardio_colab/.
 #
 #   tools/colab_bundle.sh             # build missing/stale files into data/.cache/colab/

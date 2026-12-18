@@ -590,7 +590,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--task", choices=tuple(common_data.TASK_CLASSES), default="beat",
                         help="beat (3-class N/S/V), beat7 (7-class N/L/R/S/V/F/Q), or "
-                             "rhythm (6-class SR/AFIB/AFL/BRADY/TACHY/OTHER)")
+                             "rhythm (4-class SR/AFIB/AFL/OTHER)")
     parser.add_argument("--models", default=",".join(MODELS), help="models to train, comma separated")
     parser.add_argument("--jobs", type=int, default=4, help="threads of the tree libraries and the forest")
     parser.add_argument("--smoke", action="store_true", help="dry run on a few beats")

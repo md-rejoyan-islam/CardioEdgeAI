@@ -55,7 +55,7 @@ In a `12-Lead ECG`, `10` electrodes observe the heart across **two planes (`Fron
 
 | Lead | Positive/Negative Direction | Cardiac View | Primary Function |
 | :--- | :--- | :--- | :--- |
-| **Lead I** | `RA (-) → LA (+)` | Left side (High Lateral) | General rhythm and left lateral view (`AD8232` can also be used in this lead if desired) |
+| **Lead I** | `RA (-) → LA (+)` | Left side (High Lateral) | General rhythm and left lateral view (`AD8232` can also be configured for this lead) |
 | **Lead II** | `RA (-) → LL (+)` | Upper-right to lower-left (along the heart's main electrical axis) | Produces the largest `P-wave` and `QRS`; **primary lead for viewing Arrhythmia & Rhythm (`Sinus, AFib, PAC, PVC, AV Block`)** (the project's `Modified Lead II` / `MLII` format aligns with this lead) |
 | **Lead III** | `LA (-) → LL (+)` | Inferior wall | Identifies Inferior Wall abnormalities alongside `Lead II` and `aVF` |
 
@@ -77,7 +77,7 @@ In a `12-Lead ECG`, `10` electrodes observe the heart across **two planes (`Fron
 
 ---
 
-## 4. Which Leads Are Most Important for Which Condition (Summary)
+## 4. Primary Diagnostic Leads by Clinical Condition (Summary)
 
 | Clinical Domain / Condition | Primary Diagnostic Leads | Feasibility with Single-Lead (`AD8232`) |
 | :--- | :--- | :--- |
@@ -92,6 +92,6 @@ In a `12-Lead ECG`, `10` electrodes observe the heart across **two planes (`Fron
 ## 5. Role of These Two Systems in the `CardioEdgeAI` Project
 
 1. **`AD8232` (Single-Lead — Modified Lead II, On-Device `ESP32-S3`):**
-   - Acts as a low-cost portable screening device to detect real-time **BPM**, **Beat (`N, S, V` / `beat7`: `N, L, R, S, V, F, Q`)**, **Rhythm (`SR, AFIB, AFL, BRADY, TACHY, OTHER`)**, and **Pattern Rules** (`VT`, `Bigeminy / Couplet`, `Sinus Pause`).
+   - Acts as a low-cost portable screening device to detect real-time **BPM**, **Beat (`N, S, V` / `beat7`: `N, L, R, S, V, F, Q`)**, **Rhythm (`SR, AFIB, AFL, OTHER`) + orthogonal Rate Engine (`BRADY <60`, `TACHY >100`)**, and **Pattern Rules** (`VT`, `Bigeminy / Couplet`, `Sinus Pause`).
 2. **`Bionet CardioTouch 3000` (12-Lead Clinical Reference Machine):**
-   - Used in the lab to validate and compare the output of your `CardioEdgeAI` device and model against the **Lead II** signal of the same subject, while the clinical report from the remaining leads serves as the reference ground truth.
+   - Used in the lab to validate and compare the output of the `CardioEdgeAI` device and model against the **Lead II** signal of the same subject, while the clinical report from the remaining leads serves as the reference ground truth.

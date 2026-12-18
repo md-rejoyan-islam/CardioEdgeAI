@@ -1,18 +1,16 @@
-# 📋 Recording & Exporting ECG Data from the CardioTouch 3000
+# Recording & Exporting ECG Data from the CardioTouch 3000
 
-The complete lab-session protocol, from subject to classified file.
-Follow it top-to-bottom every time so every recording is usable.
+Standard lab-session acquisition and export protocol, ensuring consistent data formatting, patient anonymization, and pipeline compatibility across all clinical recordings. External human data collection will be carried out under this protocol in the upcoming validation phase.
 
-## 0. Before any subject (one-time setup)
+## 0. Pre-Session Hardware & Software Preparation
 
-- [ ] LAN cable machine ↔ PC; machine **Device Setup → Network Setup**
-      with a fixed IP in the PC's subnet
-- [ ] BMS-Plus / EKG Viewer installed on the PC, device added & reachable
-- [ ] Export folder fixed, e.g. `C:\BMS-Plus\Exports` — this is what
-      `tools/watch_folder.py` monitors
-- [ ] Fresh electrodes, alcohol swabs, marker, consent forms
-- [ ] Watch-folder running on the PC:
-      `py tools/watch_folder.py --folder "C:/BMS-Plus/Exports"`
+Before starting subject recordings, the following setup items should be verified:
+
+- [ ] LAN connection established between machine and PC; **Device Setup → Network Setup** configured with a fixed IP in the PC's subnet
+- [ ] BMS-Plus / EKG Viewer installed on the PC with the machine added and reachable
+- [ ] Export directory created (e.g., `C:\BMS-Plus\Exports`) for continuous monitoring by `tools/watch_folder.py`
+- [ ] Fresh Ag/AgCl electrodes, alcohol swabs, non-identifying markers, and signed consent forms prepared
+- [ ] Watch-folder monitor active on host PC (`py tools/watch_folder.py --folder "C:/BMS-Plus/Exports"`)
 
 ## 1. Record (per subject, ~5 minutes)
 
@@ -35,23 +33,20 @@ Follow it top-to-bottom every time so every recording is usable.
 4. If the machine only produces SCP-ECG: keep the `.scp` file (the
    pipeline detects and explains it) and convert it in the Viewer to CSV.
 
-## 3. Anonymize — non-negotiable
+## 3. Data Anonymization & Ethical Considerations
 
-- File name must contain **no name, no ID, no date of birth**:
-  use `ct_<seq>_<session>.csv` (e.g. `ct_007_s03.csv`).
-- Open the CSV and strip any header lines carrying patient metadata.
-- The consent ↔ subject-code linking sheet stays **offline**, never in
-  this repository.
-- Record age group / sex / rhythm in a separate `subjects.csv` keyed by
-  the anonymous code only.
+If clinical recordings are exported into the project directory, strict privacy controls must be observed:
 
-## 4. After the session
+- File names must exclude patient names, national IDs, and dates of birth; standardized identifiers such as `ct_<seq>_<session>.csv` (e.g., `ct_007_s03.csv`) should be used.
+- Any CSV header lines containing identifying patient metadata should be removed prior to ingestion.
+- The consent-to-subject-code mapping table must remain offline and never be committed to this repository.
+- Demographic metadata (age group, sex, clinical rhythm) should be logged separately in `subjects.csv` keyed solely by the anonymous code.
 
-- Copy the whole export folder into `captures/` (git-ignored) for
-  analysis; keep the raw originals on a backup drive.
-- Any arrhythmia findings a clinician labels beat-by-beat become the
-  only ground truth for external S/V performance.
-- Update [`../../project-guides/10-all-models-and-architectures-compared.md`](../../project-guides/10-all-models-and-architectures-compared.md) or benchmark JSONs as the collection grows.
+## 4. Post-Session Archival & Validation Steps
+
+- Exported recordings should be copied to `captures/` (git-ignored) with raw originals archived on a backup drive.
+- Clinician beat-by-beat annotations serve as the gold-standard ground truth for external `S`/`V` performance evaluation.
+- Benchmark tables in [`../../project-guides/12-all-models-and-architectures-compared.md`](../../project-guides/12-all-models-and-architectures-compared.md) and evaluation JSONs will be updated as clinical datasets are collected in upcoming sessions.
 
 ## Quick command reference
 

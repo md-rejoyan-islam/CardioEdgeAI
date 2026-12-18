@@ -266,15 +266,14 @@ def _deploy_beats() -> dict:
 
 
 def test_deploy_validation_set() -> None:
-    """A --deploy run validates on the MIT-BIH records and on the validation
-    split of SVDB — on nothing it trains or is tested on — and every other
-    set is the plain one's."""
+    """Both plain beat and --deploy now validate on MIT-BIH val + SVDB val
+    — on nothing trained or tested on — keeping all other sets aligned."""
     from src.models import common_data
 
     beats = _deploy_beats()
     plain = common_data.masks(beats, extra=True)
     deploy = common_data.masks(beats, extra=True, deploy=True)
-    assert plain["val"].tolist() == [True, False, False, False, False, False, False]
+    assert plain["val"].tolist() == [True, False, True, False, False, False, False]
     assert deploy["val"].tolist() == [True, False, True, False, False, False, False]
     assert list(deploy) == list(plain)
     assert all(np.array_equal(plain[name], deploy[name]) for name in plain if name != "val")
@@ -283,9 +282,8 @@ def test_deploy_validation_set() -> None:
 
 
 def test_deploy_data() -> None:
-    """What a --deploy run is given: more validation rows, the training rows
-    as they were — for a beat model, and for one that needs the four beats
-    before."""
+    """Plain beat and --deploy receive the expanded MIT-BIH + SVDB val set
+    and identical fit rows — for both single-beat and 5-beat context models."""
     from src.models import train_common_nn as nn     # imports TensorFlow
 
     beats = _beats()
@@ -293,8 +291,8 @@ def test_deploy_data() -> None:
     beats["split"] = np.array(["val"] * 700 + ["fit"] * 400)
     for key, missing in (("6", 0), ("9", 4)):            # the first four beats have no context
         plain, deploy = nn.Data(key, beats), nn.Data(key, beats, deploy=True)
-        assert len(plain.rows["val"]) == 300 - missing and len(deploy.rows["val"]) == 700 - missing
-        assert deploy.y["val"][:300 - missing].tolist() == plain.y["val"].tolist()
+        assert len(plain.rows["val"]) == 700 - missing and len(deploy.rows["val"]) == 700 - missing
+        assert deploy.y["val"].tolist() == plain.y["val"].tolist()
         assert np.array_equal(plain.rows["fit"], deploy.rows["fit"])
 
 
@@ -381,6 +379,10 @@ def test_deploy_fit() -> None:
             nn.MODEL_DIR = Path(scratch)
             model, log = nn.fit("6", data, smoke=False)
             assert (Path(scratch) / "6" / "model.keras").exists()
+            assert (Path(scratch) / "6" / "model.weights.h5").exists()
+            reloaded = nn.load_keras_or_weights(Path(scratch) / "6", "6", 3)
+            val_in = data.inputs("val")
+            assert np.allclose(model.predict(val_in, verbose=0), reloaded.predict(val_in, verbose=0), atol=1e-6)
     finally:
         nn.MODEL_DIR = saved
     assert log["stopped_on"] == "val_macro_f1" and log["val_beats"] == 300

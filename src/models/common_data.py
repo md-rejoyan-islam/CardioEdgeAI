@@ -57,7 +57,7 @@ result file says which one it belongs to ("task" and "classes"):
               training, validation and test sets — the 3-class sets stay as
               they were
     rhythm    a beat's window and RR features, labelled with the rhythm
-              around it: SR, AFIB, AFL, BRADY, TACHY, OTHER. The balanced set
+              around it: SR, AFIB, AFL, OTHER (orthogonal to BPM rate). The balanced set
               data/processed/master_rhythm.npz (src/data/slim_master.py
               --rhythm) holds pieces of twenty beats of every class, and a
               model classifies each beat that has its four predecessors; the
@@ -75,7 +75,7 @@ from src.data import common  # noqa: E402
 
 CLASSES = ("N", "S", "V")
 BEAT7_CLASSES = ("N", "L", "R", "S", "V", "F", "Q")
-RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "BRADY", "TACHY", "OTHER")
+RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "OTHER")
 TASK_CLASSES = {"beat": CLASSES, "beat7": BEAT7_CLASSES, "rhythm": RHYTHM_CLASSES}
 
 CONTEXT = 5                       # a sequence model sees the beat and the 4 before it
@@ -88,7 +88,7 @@ ORIGINAL = ("mitdb", "ptbxl", "chapman", "afdb")     # the databases of the firs
 EXTRA_SETS = {"svdb_incart": ("svdb", "incartdb"),   # test C
               "cpsc_challenge": ("cpsc2018", "challenge2017")}   # test D
 VALIDATION = {
-    "plain": "the four MIT-BIH records 215 / 220 / 223 / 230",
+    "plain": "the four MIT-BIH records 215 / 220 / 223 / 230 plus SVDB val (28,411 beats)",
     "deploy": "those MIT-BIH records and the validation records of SVDB",
     "beat7": "MIT-BIH val + paced/LBBB (107, 207) + SVDB val + INCART val",
     "rhythm": "all rhythm validation records (patient-wise across 8 databases)",
@@ -176,6 +176,7 @@ def load_beats(rr: bool = True, task: str = "beat") -> dict:
         "dataset": sub["dataset"],
         "split": sub["split"],
         "record": record,
+        "patient_id": sub.get("patient_id", record),
         "position": position,
         "has_context": has_context,
         "context": np.arange(n)[:, None] - np.arange(CONTEXT - 1, -1, -1),
@@ -206,7 +207,7 @@ def masks(beats: dict, extra: bool = False, deploy: bool = False, task: str | No
         held_out = np.isin(dataset, ("mitdb", "svdb", "incartdb")) & (split == "val")
     else:
         usable = True
-        held_out = (dataset == "mitdb") & (split == "val")
+        held_out = np.isin(dataset, ("mitdb", "svdb")) & (split == "val")
         if deploy:
             held_out |= (dataset == "svdb") & (split == "val")
     out = {
@@ -221,18 +222,41 @@ def masks(beats: dict, extra: bool = False, deploy: bool = False, task: str | No
     return out
 
 
-def class_weights(y_fit: np.ndarray, task: str = "beat") -> dict:
-    """{class: weight} for training. Keeps exact v1 formula for 3-class beat task."""
+def class_weights(y_fit: np.ndarray, task: str = "beat", mode: str = "v1") -> dict:
+    """{class: weight} for training (`mode`: `v1` preserves DS1/DS2 minority loss share; `smoothed` uses n_c^-0.65)."""
     cls_tuple = classes_for(task)
     k = len(cls_tuple)
     counts = np.bincount(y_fit, minlength=k)
-    if task == "beat":
+    if task == "beat" and mode == "v1":
         return {c: V1_WEIGHTS[c] * V1_COUNTS[c] / max(int(counts[c]), 1) for c in range(k)}
     total = float(counts.sum()) or 1.0
-    if task == "beat7":
-        # Smoothed inverse frequency prevents rare F/Q classes from exploding gradients
+    if task == "beat7" or (task == "beat" and mode == "smoothed"):
+        # Smoothed inverse frequency prevents rare F/Q or expanded-N classes from skewing gradients
         return {c: float(np.clip((total / (k * max(int(counts[c]), 1))) ** 0.65, 0.25, 15.0)) for c in range(k)}
     return {c: float(np.clip(total / (k * max(int(counts[c]), 1)), 0.25, 5.0)) for c in range(k)}
+
+
+def patient_counts(beats: dict, extra: bool = True, deploy: bool = False) -> dict:
+    """Unique patient counts per split and class (exposes sparse Q/L/R patient support in beat7)."""
+    pid_raw = beats.get("patient_id")
+    if pid_raw is None:
+        pid_raw = beats.get("record")
+    if pid_raw is None:
+        return {}
+    task = beats.get("task", "beat")
+    cls_tuple = tuple(beats.get("classes") or classes_for(task))
+    pids = np.asarray(pid_raw)
+    out = {}
+    for name, mask in masks(beats, extra, deploy, task=task).items():
+        if not np.any(mask):
+            out[name] = {cls: 0 for cls in cls_tuple} | {"patients": 0}
+            continue
+        row = {"patients": int(len(set(pids[mask])))}
+        for ci, cls in enumerate(cls_tuple):
+            cm = mask & (beats["y"] == ci)
+            row[cls] = int(len(set(pids[cm]))) if np.any(cm) else 0
+        out[name] = row
+    return out
 
 
 def describe(beats: dict, extra: bool = True, deploy: bool = False) -> dict:
@@ -247,6 +271,36 @@ def describe(beats: dict, extra: bool = True, deploy: bool = False) -> dict:
     return out
 
 
+def rare_oversample_rows(beats: dict, fit_rows: np.ndarray, factor: float = 2.0, seed: int = 42) -> np.ndarray:
+    """Oversample minority classes (<5% of fit) & rare-patient beats inside `fit` only."""
+    if factor <= 1.0 or not len(fit_rows):
+        return fit_rows
+    rng = np.random.default_rng(seed)
+    y_fit = beats["y"][fit_rows]
+    cls_tuple = tuple(beats.get("classes") or classes_for(beats.get("task", "beat")))
+    counts = np.bincount(y_fit, minlength=len(cls_tuple))
+    total = float(counts.sum()) or 1.0
+    pid_raw = beats.get("patient_id") if beats.get("patient_id") is not None else beats.get("record")
+    pids = np.asarray(pid_raw)[fit_rows] if pid_raw is not None else None
+
+    extra = [fit_rows]
+    repeats = int(round(factor)) - 1
+    for c in range(len(cls_tuple)):
+        cls_pos = np.flatnonzero(y_fit == c)
+        if not len(cls_pos):
+            continue
+        rare_share = (counts[c] / total) < 0.05
+        rare_pts = (len(set(pids[cls_pos])) <= 5) if pids is not None else False
+        if rare_share or rare_pts:
+            # Cap single-class additions at 25% of majority class so RAM stays bounded
+            max_add = max(len(cls_pos), int(0.25 * counts.max()))
+            n_add = min(max_add, len(cls_pos) * max(repeats, 1))
+            extra.append(fit_rows[rng.choice(cls_pos, size=n_add, replace=n_add > len(cls_pos))])
+    out = np.concatenate(extra)
+    rng.shuffle(out)
+    return out
+
+
 def sequences(X: np.ndarray, context: np.ndarray) -> np.ndarray:
     """(n, CONTEXT, 360) — the windows of every beat's sequence."""
     return X[context]
@@ -255,6 +309,8 @@ def sequences(X: np.ndarray, context: np.ndarray) -> np.ndarray:
 def print_counts(beats: dict, deploy: bool = False) -> None:
     task = beats.get("task", "beat")
     cls_tuple = tuple(beats.get("classes") or classes_for(task))
+    p_counts = patient_counts(beats, deploy=deploy)
     for name, counts in describe(beats, deploy=deploy).items():
-        cols = "   ".join(f"{cls} {counts[cls]:>6,}" for cls in cls_tuple)
-        print(f"  {name:8s} {counts['beats']:>7,} rows   {cols}")
+        pc = p_counts.get(name, {})
+        cols = "   ".join(f"{cls} {counts[cls]:>6,} ({pc.get(cls, 0)}pt)" for cls in cls_tuple)
+        print(f"  {name:8s} {counts['beats']:>7,} rows ({pc.get('patients', 0)} pts)   {cols}")

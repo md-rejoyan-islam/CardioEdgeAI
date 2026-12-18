@@ -32,10 +32,10 @@ Depending on the model type in the project, two distinct optimization strategies
 
 ## 2. Operational Steps (From Training to ESP32-S3)
 
-`train_common_nn.py` generates `int8.tflite` during training itself. After training on Colab or the local computer, follow these 4 steps to finalize deployment on ESP32-S3:
+`train_common_nn.py` generates `int8.tflite` during training itself. After training on Colab or the local computer, the following 4 steps should be performed to finalize deployment on ESP32-S3; accordingly, the corresponding scripts and tools are implemented:
 
 ### Step 1: Unpack, Optimize, and Save to `models/optimized_models/`
-Place `.zip` or `live-*.zip` files downloaded from Colab in `~/Downloads/` or `CardioEdgeAI/` and run:
+The `.zip` or `live-*.zip` files downloaded from Colab should be placed in `~/Downloads/` or `CardioEdgeAI/`, and the following commands should be executed:
 
 ```bash
 cd CardioEdgeAI
@@ -47,8 +47,8 @@ cd CardioEdgeAI
 - If INT8 quantization was not completed on Colab for any model, `colab_takeback.sh` automatically executes `--quantize` on the local computer to generate `int8.tflite`, measures latency on the local CPU, saves optimized files and reports for both `trained_models/` and `rhythm_models/` into `CardioEdgeAI/models/optimized_models/`, and updates the website data.
 
 ### Step 2: Before vs. After Comparison and Best Edge Model Selection
-In the web dashboard (`./tools/launch_web.sh` → **⚡ Optimized Models (ESP32-S3)** and **⇄ Comparison** tabs on `http://localhost:8080/models.html`) or in `models/optimized_models/reports/optimization_summary.json`, verify:
-- Under **Optimization Stage = `After optimization (INT8 / C-port)`**, identify which model (`deploy/6`, `deploy/7`, or `aug/10kd`) delivers the highest `Macro-F1` with minimal accuracy drop relative to `float32`, higher Compression Ratio, and lower `Size`/`Latency`.
+In the web dashboard (`./tools/launch_web.sh` → **Optimized Models (ESP32-S3)** and **Comparison** tabs on `http://localhost:8080/models.html`) or in `models/optimized_models/reports/optimization_summary.json`, the following should be verified:
+- Under **Optimization Stage = `After optimization (INT8 / C-port)`**, the model (`deploy/6`, `deploy/7`, or `aug/10kd`) delivering the highest `Macro-F1` with minimal accuracy drop relative to `float32`, higher Compression Ratio, and lower `Size`/`Latency` should be selected.
 
 ### Step 3: TFLite Micro (TFLM) Operator and RAM Arena Verification
 
@@ -57,18 +57,18 @@ In the web dashboard (`./tools/launch_web.sh` → **⚡ Optimized Models (ESP32-
 .venv/bin/python src/evaluation/tflm_arena.py --binary <path> --version <commit>
 ```
 
-- Confirm that all operators in the selected model are supported by TFLM and that the runtime activation buffer fits within `kTensorArenaSize` (`48 * 1024 = 48 KB`) in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino).
+- It should be confirmed that all operators in the selected model are supported by TFLM and that the runtime activation buffer fits within `kTensorArenaSize` (`48 * 1024 = 48 KB`) in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino).
 
 ### Step 4: Embed Final `model.h` in Firmware and Flash ESP32-S3
-Copy the selected model's header (`<tag>_<key>_model.h`) from `models/optimized_models/headers/` directly to `deploy/esp32/CardioEdgeAI/model.h`, or export it with the following command:
+The selected model's header (`<tag>_<key>_model.h`) should be copied from `models/optimized_models/headers/` directly to `deploy/esp32/CardioEdgeAI/model.h`, or exported with the following command:
 
 ```bash
 .venv/bin/python deploy/tflite/export_model_header.py --model models/optimized_models/models/deploy/6/int8.tflite
 ```
 
-*(Provide the appropriate `models/optimized_models/models/<tag>/<model_key>/int8.tflite` path as needed.)*
+*(If a different model is selected, the corresponding `models/optimized_models/models/<tag>/<model_key>/int8.tflite` path should be provided.)*
 
-- Next, compile and upload [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) (with `50 Hz notch`, `SQI Gate`, and `Rate Engine`) to the ESP32-S3 board using Arduino IDE or PlatformIO.
+- Subsequently, [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) (with `50 Hz notch`, `SQI Gate`, and `Rate Engine`) should be compiled and uploaded to the ESP32-S3 board using Arduino IDE or PlatformIO.
 
 ---
 

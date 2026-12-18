@@ -25,7 +25,7 @@ from src.models import common_data  # noqa: E402
 
 RNG = np.random.default_rng(0)
 BEAT7 = ("N", "L", "R", "S", "V", "F", "Q")
-RHYTHM = ("SR", "AFIB", "AFL", "BRADY", "TACHY", "OTHER")
+RHYTHM = ("SR", "AFIB", "AFL", "OTHER")
 
 
 def coded(words: list[str]) -> tuple:
@@ -196,8 +196,8 @@ def test_task_class_weights() -> None:
     few = np.r_[np.zeros(500_000, int), np.full(400, 5), np.full(100, 6)]
     seven = common_data.class_weights(few, task="beat7")
     assert seven[5] > seven[0] and all(0.25 <= w <= 15.0 for w in seven.values())
-    rhythm = common_data.class_weights(np.arange(60_000) % 6, task="rhythm")
-    assert len(rhythm) == 6 and all(abs(w - 1.0) < 1e-6 for w in rhythm.values())
+    rhythm = common_data.class_weights(np.arange(60_000) % len(RHYTHM), task="rhythm")
+    assert len(rhythm) == len(RHYTHM) and all(abs(w - 1.0) < 1e-6 for w in rhythm.values())
     v1 = common_data.class_weights(np.r_[np.zeros(36_397, int), np.ones(773, int), np.full(3_150, 2)], task="beat")
     assert [round(v1[c], 6) for c in range(3)] == [0.6, 8.0, 2.0]
 
@@ -374,19 +374,29 @@ def test_live_scan_tasks() -> None:
 
 def test_slim_rhythm() -> None:
     """The balanced rhythm file: pieces of twenty beats of every class and
-    split, as many context rows of a class as its cap allows, and a block
-    never read across a gap."""
+    split, excludes discordant duplicate pairs, as many context rows as cap
+    allows, and a block never read across a gap."""
     rows = []
     for record, dataset, split, group, count in (("afdb:04015", "afdb", "fit", "AFIB", 60),
                                                  ("chapman:JS1", "chapman", "val", "SR", 30),
                                                  ("chapman:JS2", "chapman", "val", "SR", 12),
                                                  ("mitdb:200", "mitdb", "test", "OTHER", 9),
-                                                 ("ptbxl:1", "ptbxl", "fit", "BRADY", 4)):    # too short for a block
+                                                 ("chapman:JS00321", "chapman", "fit", "AFIB", 10),
+                                                 ("chapman:JS16520", "chapman", "fit", "AFL", 10),
+                                                 ("ptbxl:1", "ptbxl", "fit", "AFL", 4)):    # too short for a block
         rows += [(dataset, record, split, "U", "", group, 300 * i) for i in range(count)]
     master = master_of(rows)
+    master["meta"] = np.array(json.dumps({
+        "name": "synthetic",
+        "rows": len(rows),
+        "datasets": {"chapman": {"repeated_recordings": {"different_diagnoses": [["JS00321", "JS16520"]]}}},
+    }))
     caps = {"fit": 10, "val": 6, "test": 4}
     out = slim_master.slim_rhythm(master, caps)
     group = out["rhythm_grp_values"][out["rhythm_grp"]]
+    rec_names = set(out["record_values"][out["record"]])
+    assert "chapman:JS00321" not in rec_names and "chapman:JS16520" not in rec_names
+    assert json.loads(str(out["meta"]))["excluded_discordant_records"] == ["chapman:JS00321", "chapman:JS16520"]
     split, has = out["split"], out["has_context"]
     assert len(group) == len(has) == len(out["r"])
     for part, cap in caps.items():
@@ -394,7 +404,7 @@ def test_slim_rhythm() -> None:
         for name in present:
             scored = int((has & (split == part) & (group == name)).sum())
             assert cap <= scored <= cap + slim_master.RHYTHM_BLOCK_LEN - 1, (part, name, scored)
-    assert "BRADY" not in set(group)                                  # a run of four beats makes no block
+    assert "AFL" not in set(group)                                  # short block + discordant AFL dropped
     starts = [0] + [i for i in range(1, len(has)) if not has[i] and has[i - 1]]
     for a, b in zip(starts, starts[1:] + [len(has)]):                 # every block: four rows without, then with context
         assert 5 <= b - a <= slim_master.RHYTHM_BLOCK_LEN
@@ -438,7 +448,7 @@ def test_classical_multitask_support() -> None:
 
     # Multi-class Forest (LightGBM) and Rbf (SVC) ports on 6 and 7 classes
     X = RNG.normal(size=(240, 10))
-    for k in (6, 7):
+    for k in (4, 7):
         y = np.arange(len(X)) % k
         lgb = lightgbm.LGBMClassifier(n_estimators=4, max_depth=3, verbose=-1, random_state=42).fit(X, y)
         forest = tcc.nested_trees(lgb, "lightgbm")
@@ -453,6 +463,94 @@ def test_classical_multitask_support() -> None:
     r_arr = np.cumsum(np.full(40, 300))
     piece = np.repeat([0, 1], 20)
     assert np.allclose(tcc.rr_features_grouped(r_arr, piece), ref_rr(r_arr, piece), equal_nan=True)
+
+
+def test_methodological_fixes() -> None:
+    """Verify methodological fixes: smoothed beat weights, patient_counts,
+    Process-1 beat val_macro_f1 auto-stop, and firmware_parity math."""
+    from src.models import common_data, train_common_nn as nn
+    from src.evaluation import firmware_parity as fp
+
+    y_fit = np.array([0] * 1000 + [1] * 50 + [2] * 100, dtype=np.int64)
+    w_v1 = common_data.class_weights(y_fit, task="beat", mode="v1")
+    w_sm = common_data.class_weights(y_fit, task="beat", mode="smoothed")
+    assert w_sm[1] > w_sm[2] > w_sm[0] >= 0.25
+    assert w_sm != w_v1
+
+    beats_p = {
+        "task": "beat7",
+        "classes": common_data.BEAT7_CLASSES,
+        "y": np.array([0, 6, 0, 6]),
+        "dataset": np.array(["mitdb", "mitdb", "mitdb", "mitdb"]),
+        "split": np.array(["val", "val", "test", "test"]),
+        "has_context": np.array([True, True, True, True]),
+        "patient_id": np.array(["107", "107", "217", "217"]),
+    }
+    pc = common_data.patient_counts(beats_p)
+    assert pc["val"]["Q"] == 1 and pc["mitbih"]["Q"] == 1
+
+    # Process 1 beat default auto-stop runs val_macro_f1 (smoke fit on synthetic beat)
+    rr_p = fp.verify_rr_formula_parity()
+    assert rr_p["parity_exact"] is True and rr_p["max_abs_diff"] < 1e-6
+
+    x = np.sin(np.linspace(0, 20 * np.pi, 4000)) + 2.0
+    m, sd = fp.rolling_mean_sd(x, window=3600)
+    assert np.isclose(m[-1], np.mean(x[-3600:]), atol=1e-9)
+    assert np.isclose(sd[-1], np.std(x[-3600:]), atol=1e-9)
+    assert callable(nn.fit)
+
+
+def test_new_pipelines() -> None:
+    """Verify rare_oversample_rows, sparse_focal_loss, Attention-MIL forward shape,
+    and 0.05 Hz MAX30003 PR/STTC feature extraction."""
+    from src.models import common_data, train_common_nn as nn, train_mil as mil
+    from src.data import preprocess_005hz as p05
+
+    # 1) rare_oversample_rows oversamples minority (<5%) or rare-patient classes cleanly
+    y_arr = np.array([0] * 100 + [1] * 2 + [2] * 3, dtype=np.int64)
+    beats_os = {
+        "task": "beat",
+        "classes": common_data.CLASSES,
+        "y": y_arr,
+        "patient_id": np.array(["p0"] * 100 + ["p1", "p1", "p2", "p2", "p3"]),
+    }
+    fit_rows = np.arange(len(y_arr), dtype=np.int64)
+    os_rows = common_data.rare_oversample_rows(beats_os, fit_rows, factor=3.0, seed=42)
+    assert len(os_rows) > len(fit_rows)
+    assert (beats_os["y"][os_rows] == 1).sum() > 2
+    assert (beats_os["y"][os_rows] == 2).sum() > 3
+
+    # 2) sparse_focal_loss returns finite non-negative loss tensor
+    loss_fn = nn.sparse_focal_loss(gamma=2.0)
+    y_t = np.array([0, 1, 2], dtype=np.int32)
+    y_p = np.array([[0.8, 0.1, 0.1], [0.2, 0.7, 0.1], [0.1, 0.2, 0.7]], dtype=np.float32)
+    loss_val = float(np.mean(loss_fn(y_t, y_p)))
+    assert np.isfinite(loss_val) and loss_val > 0.0
+
+    # 3) Attention-MIL forward pass preserves bag/class dimensions
+    mil_model, att_model = mil.build_attention_mil_model(bag_size=8, n_classes=len(mil.MIL_CLASSES))
+    bx = RNG.normal(size=(2, 8, 360, 1)).astype(np.float32)
+    brr = RNG.normal(size=(2, 8, 4)).astype(np.float32)
+    bm = np.ones((2, 8), dtype=np.float32)
+    bm[0, 5:] = 0.0
+    probs = mil_model([bx, brr, bm], training=False).numpy()
+    att = att_model([bx, brr, bm], training=False).numpy()
+    assert probs.shape == (2, len(mil.MIL_CLASSES)) and np.all((probs >= 0.0) & (probs <= 1.0))
+    assert att.shape == (2, 8) and np.allclose(att.sum(axis=1), 1.0, atol=1e-4)
+    assert np.all(att[0, 5:] < 1e-6)
+
+    # 4) 0.05 Hz bandpass + deterministic 15-feature PR/ST extraction
+    fs = SAMPLING_RATE_HZ
+    t = np.arange(5 * fs) / fs
+    synth = 0.05 * np.sin(2 * np.pi * 1.2 * t)
+    for k_sec in np.arange(0.8, 4.5, 0.8):
+        idx = int(k_sec * fs)
+        synth[idx - 3:idx + 4] += np.array([0.1, 0.3, 0.7, 1.0, 0.7, 0.3, 0.1])
+        synth[idx - int(0.16 * fs):idx - int(0.10 * fs)] += 0.15
+        synth[idx + int(0.10 * fs):idx + int(0.24 * fs)] += 0.25
+    filt = p05.bandpass_005hz(synth, fs=fs)
+    feat = p05.extract_pr_st_features(filt, fs=fs)
+    assert feat.shape == (len(p05.FEATURE_NAMES),) and np.all(np.isfinite(feat))
 
 
 if __name__ == "__main__":

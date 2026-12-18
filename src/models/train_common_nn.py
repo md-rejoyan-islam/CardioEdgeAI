@@ -35,7 +35,7 @@ one: --tag deploy unless --tag says otherwise.
 beat7: N, L, R, S, V, F, Q, the L and R beats taken out of N
 (common_data.load_beats) — kept apart under the tag beat7, or beat7_<tag>
 where a tag is given, so that it never replaces a 3-class run. rhythm: SR,
-AFIB, AFL, BRADY, TACHY, OTHER, the rhythm around each beat of the balanced
+AFIB, AFL, OTHER, the rhythm around each beat of the balanced
 set master_rhythm.npz — these models go to models/rhythm_models/ and their
 results to rhythm_<model>[_<tag>].json. The 7-class and the rhythm runs
 stop early on validation macro-F1 from the start — accuracy is a poor guide
@@ -145,13 +145,18 @@ class Data:
 
     def __init__(self, key: str, beats: dict, smoke: bool = False, tests_only: bool = False,
                  augmentation: dict = None, snr_db=augment.DEFAULT_SNR_DB, deploy: bool = False,
-                 stop_on: str = "auto"):
+                 stop_on: str = "auto", weights_mode: str = "v1",
+                 loss_mode: str = "ce", focal_gamma: float = 2.0, oversample_rare: float = 0.0):
         self.beats, self.sequence, self.rr = beats, is_sequence(key), candidates.uses_rr(key)
         self.task = beats.get("task", "beat")
         self.classes = tuple(beats.get("classes") or common_data.classes_for(self.task))
         self.augment, self.snr_db, self.augmented = augmentation or {}, tuple(snr_db), {}
         self.deploy = deploy            # the larger validation set of a --deploy run
         self.stop_on = stop_on
+        self.weights_mode = weights_mode
+        self.loss_mode = loss_mode
+        self.focal_gamma = float(focal_gamma)
+        self.oversample_rare = float(oversample_rare)
         self.chosen = {}            # the augmentation plan of the training beats, once made
         masks = common_data.masks(beats, extra=True, deploy=deploy, task=self.task)   # tests A to D
         self.rows = {name: np.flatnonzero(mask & beats["has_context"] if needs_context(key) else mask)
@@ -165,6 +170,10 @@ class Data:
             }
         if tests_only:
             self.rows = {name: rows for name, rows in self.rows.items() if name in common_data.TESTS}
+        if not tests_only and self.oversample_rare > 1.0 and len(self.rows.get("fit", [])):
+            self.rows["fit"] = common_data.rare_oversample_rows(
+                beats, self.rows["fit"], factor=self.oversample_rare, seed=SEED
+            )
         self.y = {name: beats["y"][rows] for name, rows in self.rows.items()}
         # a sequence model's training inputs are not held: batches() builds them
         self.x = {name: inputs(beats, rows, self.sequence, self.rr)
@@ -304,6 +313,20 @@ def macro_f1(n_classes: int = len(common_data.CLASSES)):
     return MacroF1()
 
 
+def sparse_focal_loss(gamma: float = 2.0):
+    """Sparse multi-class focal loss: -(1 - p_t)^gamma * log(p_t) for hard minority S/F beats."""
+    import keras
+
+    def loss(y_true, y_pred):
+        idx = keras.ops.cast(keras.ops.reshape(y_true, (-1,)), "int32")
+        probs = keras.ops.clip(y_pred, 1e-7, 1.0 - 1e-7)
+        oh = keras.ops.one_hot(idx, keras.ops.shape(probs)[-1])
+        pt = keras.ops.sum(probs * oh, axis=-1)
+        return -keras.ops.power(1.0 - pt, gamma) * keras.ops.log(pt)
+
+    return loss
+
+
 def distillation_loss(alpha: float, tau: float, weights: np.ndarray):
     """alpha * cross-entropy on the labels + (1 - alpha) * KL(teacher || student)
     at temperature tau, per beat, times the beat's class weight.
@@ -358,6 +381,19 @@ def uncompiled(builder, model):
     return fresh
 
 
+def load_keras_or_weights(directory: Path, key: str, n_classes: int):
+    """Load portable .weights.h5 via architecture rebuild first (immune to Colab
+    TF 2.21 <-> local TF 2.22 .keras serialization drift), else fallback to model.keras."""
+    from tensorflow import keras
+
+    weights_path = directory / "model.weights.h5"
+    if weights_path.is_file():
+        fresh = candidates.build_model(key, n_classes=n_classes)[0]
+        fresh.load_weights(weights_path)
+        return fresh
+    return keras.models.load_model(directory / "model.keras")
+
+
 def teacher_predictions(teacher, data: Data, chunk: int = 20_000) -> np.ndarray:
     """The teacher's probabilities for every training beat. The teacher reads
     five beats where the student reads one, so its inputs are built here from
@@ -388,7 +424,8 @@ def fit(key: str, data: Data, smoke: bool) -> tuple:
     cls_tuple = data.classes
     n_classes = len(cls_tuple)
     y_fit = data.y["fit"]
-    weights = common_data.class_weights(y_fit, task=data.task)
+    weights_mode = getattr(data, "weights_mode", "v1")
+    weights = common_data.class_weights(y_fit, task=data.task, mode=weights_mode)
     sample_weight = np.array([weights[c] for c in y_fit], dtype=np.float32)
     if data.augment:                # the training beats only
         data.chosen = chosen = augment.plan(len(y_fit), SEED, data.augment)
@@ -415,14 +452,14 @@ def fit(key: str, data: Data, smoke: bool) -> tuple:
     elif stop_on == "accuracy":
         use_f1_stop = False
     else:
-        use_f1_stop = data.deploy or data.task in ("beat7", "rhythm")
+        use_f1_stop = True   # Process 1 (beat) and beat7/rhythm/deploy all stop on val_macro_f1 by default
     extra = [macro_f1(n_classes)] if use_f1_stop else []
     builder = lambda: candidates.build_model(key, n_classes=n_classes)  # noqa: E731
     if key == STUDENT:
-        path = model_dir(TEACHER, smoke) / "model.keras"
-        if not path.exists():
+        tdir = model_dir(TEACHER, smoke)
+        if not (tdir / "model.weights.h5").exists() and not (tdir / "model.keras").exists():
             raise SystemExit(f"the student needs its teacher: train model {TEACHER} first")
-        teacher = keras.models.load_model(path)
+        teacher = load_keras_or_weights(tdir, TEACHER, n_classes)
         print(f"  teacher: transformer, model {TEACHER}")
         taught = np.column_stack([y_fit, teacher_predictions(teacher, data)])
         targets = {"fit": taught, "val": np.column_stack([data.y["val"], eye[data.y["val"]]])}
@@ -436,8 +473,10 @@ def fit(key: str, data: Data, smoke: bool) -> tuple:
     else:
         targets = {"fit": y_fit, "val": data.y["val"]}
         model = builder()[0]
-        model.compile(optimizer=keras.optimizers.Adam(1e-3),
-                      loss=keras.losses.SparseCategoricalCrossentropy(), metrics=["accuracy", *extra])
+        loss_mode = getattr(data, "loss_mode", "ce")
+        focal_gamma = getattr(data, "focal_gamma", 2.0)
+        loss_fn = sparse_focal_loss(focal_gamma) if loss_mode == "focal" else keras.losses.SparseCategoricalCrossentropy()
+        model.compile(optimizer=keras.optimizers.Adam(1e-3), loss=loss_fn, metrics=["accuracy", *extra])
         epochs = 1 if smoke else EPOCHS
 
     val_key = data.task if data.task in ("beat7", "rhythm") else ("deploy" if data.deploy else "plain")
@@ -460,6 +499,11 @@ def fit(key: str, data: Data, smoke: bool) -> tuple:
         "seconds": round(time.perf_counter() - start, 1),
         "fit_beats": int(len(y_fit)),
         "val_beats": int(len(data.y["val"])),
+        "patient_counts": common_data.patient_counts(data.beats, deploy=data.deploy),
+        "weights_mode": weights_mode,
+        "loss_mode": getattr(data, "loss_mode", "ce"),
+        "focal_gamma": getattr(data, "focal_gamma", 2.0) if getattr(data, "loss_mode", "ce") == "focal" else None,
+        "oversample_rare": getattr(data, "oversample_rare", 0.0),
         "class_weights": {cls: float(weights[c]) for c, cls in enumerate(cls_tuple)},
         "tensorflow": tf.__version__,                     # where it was trained
         "device": "GPU" if tf.config.list_physical_devices("GPU") else "CPU",
@@ -467,8 +511,11 @@ def fit(key: str, data: Data, smoke: bool) -> tuple:
         "snr_db": list(data.snr_db) if data.augmented.get("noise") else None,
         "history": {name: [float(v) for v in values] for name, values in history.history.items()},
     }
-    model_dir(key, smoke).mkdir(parents=True, exist_ok=True)
-    uncompiled(builder, model).save(model_dir(key, smoke) / "model.keras")
+    out_dir = model_dir(key, smoke)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    saved_net = uncompiled(builder, model)
+    saved_net.save(out_dir / "model.keras")
+    saved_net.save_weights(out_dir / "model.weights.h5")
     return model, log
 
 
@@ -632,7 +679,7 @@ def quantize(key: str, data: Data) -> None:
     print(f"\n=== model {key}: {result['name']} — INT8 on TensorFlow {tf.__version__} ===", flush=True)
     directory = model_dir(key, False)
     try:
-        blob = int8_blob(key, data, keras.models.load_model(directory / "model.keras"))
+        blob = int8_blob(key, data, load_keras_or_weights(directory, key, len(data.classes)))
     except Exception as error:  # noqa: BLE001
         print(f"  INT8 conversion failed here too: {str(error)[:300]}")
         return
@@ -652,7 +699,7 @@ def parse() -> argparse.Namespace:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--task", choices=tuple(common_data.TASK_CLASSES), default="beat",
                         help="beat (3-class N/S/V), beat7 (7-class N/L/R/S/V/F/Q), or "
-                             "rhythm (6-class SR/AFIB/AFL/BRADY/TACHY/OTHER)")
+                             "rhythm (4-class SR/AFIB/AFL/OTHER)")
     parser.add_argument("--models", default="5,6,7,8,9,10",
                         help="models to train, comma separated; 10kd is the distilled student")
     parser.add_argument("--smoke", action="store_true",
@@ -670,9 +717,17 @@ def parse() -> argparse.Namespace:
     parser.add_argument("--augment", default="",
                         help="change a share of the training beats while training: all, or any of "
                              "noise, rate, polarity, shift (or e.g. all,shift; default: none)")
-    parser.add_argument("--stop-on", choices=("auto", "macro_f1", "accuracy"), default="auto",
-                        help="early-stopping metric: auto (macro_f1 for beat7/rhythm/deploy, accuracy "
-                             "for 3-class beat comparison), or force macro_f1 / accuracy")
+    parser.add_argument("--stop-on", choices=("auto", "macro_f1", "accuracy"), default="macro_f1",
+                        help="early-stopping metric: macro_f1 (default across all tasks so minority "
+                             "S/V/F/Q/AFL classes are not ignored), auto, or accuracy")
+    parser.add_argument("--weights", choices=("v1", "smoothed"), default="v1",
+                        help="class weighting: v1 (default; preserves DS1/DS2 minority S/V share via "
+                             "V1_COUNTS) or smoothed ((total / (K * count))^0.65 clipped [0.25, 15])")
+    parser.add_argument("--loss", choices=("ce", "focal"), default="ce",
+                        help="training loss: ce (SparseCategoricalCrossentropy) or focal (default gamma=2.0)")
+    parser.add_argument("--focal-gamma", type=float, default=2.0, help="focusing parameter for --loss focal")
+    parser.add_argument("--oversample-rare", type=float, default=0.0,
+                        help="oversample minority (<5%%) & rare-patient fit rows by this factor (default: 0 off)")
     parser.add_argument("--augment-share", type=float, default=0.5,
                         help="share of the training beats each augmentation is applied to (default 0.5)")
     parser.add_argument("--snr", default="12,24", help="SNR range in dB of the noise (default 12,24)")
@@ -730,7 +785,9 @@ def main() -> None:
         # --quantize calibrates on the training beats, so it keeps them; --bench needs the test sets alone
         data = Data(key, beats, smoke=args.smoke, tests_only=args.bench,
                     augmentation=augmentation, snr_db=(low, high), deploy=args.deploy,
-                    stop_on=args.stop_on)
+                    stop_on=args.stop_on, weights_mode=args.weights,
+                    loss_mode=args.loss, focal_gamma=args.focal_gamma,
+                    oversample_rare=args.oversample_rare)
         print(f"model {key}: " + ", ".join(f"{name} {common_data.TEST_LABELS[name]} {len(rows):,}"
                                          for name, rows in data.rows.items() if len(rows)))
         if args.quantize:

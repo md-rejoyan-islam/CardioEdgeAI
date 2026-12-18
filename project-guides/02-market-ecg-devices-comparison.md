@@ -6,7 +6,7 @@
 
 ## 1. Commercial Portable and Wearable ECG Devices (Ordered Low-to-High by Price)
 
-> *For baseline reference, our complete **`CardioEdgeAI` (`ESP32-S3 + AD8232`)** prototype costs **~`BDT 2,200 – 3,500`** with **zero subscription fees**.*
+> *For baseline reference, the complete **`CardioEdgeAI` (`ESP32-S3 + AD8232`)** prototype incurs a hardware cost of **~`BDT 2,200 – 3,500`** with **zero subscription fees**.*
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
@@ -143,13 +143,13 @@
       <td style="text-align: center;"><strong>02</strong></td>
       <td style="text-align: left;"><strong>Zero Monthly Subscription</strong></td>
       <td style="text-align: left;"><code>KardiaMobile</code> charges <code>$9.99/mo</code> (~<code>$99/yr</code>) under KardiaCare to unlock <code>PVC</code> and <code>SVE (PAC)</code> analysis.</td>
-      <td style="text-align: left;">Single hardware build cost provides lifetime beat-level (<code>beat</code> / <code>beat7</code>), 6-class rhythm, and pattern analysis with zero recurring fees.</td>
+      <td style="text-align: left;">Single hardware build cost provides lifetime beat-level (<code>beat</code> / <code>beat7</code>), 4-class rhythm + Rate Engine, and pattern analysis with zero recurring fees.</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>03</strong></td>
       <td style="text-align: left;"><strong>Beat-Level <code>PVC/PAC</code> &amp; Multi-Layer Detection</strong><br><em>(Resolving Smartwatch Blind Spots)</em></td>
       <td style="text-align: left;"><code>Apple Watch</code> and <code>Samsung Watch</code> fail to classify single-beat <code>PVC/PAC</code> events natively, returning <em>Inconclusive</em> or mislabeling as <em>AFib</em>.</td>
-      <td style="text-align: left;">Combines <code>Beat AI</code> (Morphology + 4 RR features: <code>N, L, R, S, V, F, Q</code>), <code>6-Class Rhythm AI</code>, and <code>Pattern Rules</code> (<code>VT, Bigeminy, Pause, SVT</code>) across three layers covering 16 categories.</td>
+      <td style="text-align: left;">Combines <code>Beat AI</code> (Morphology + 4 RR features: <code>N, L, R, S, V, F, Q</code>), <code>4-Class Rhythm AI + Rate Engine</code>, and <code>Pattern Rules</code> (<code>VT, Bigeminy, Pause, SVT</code>) across three layers covering 16 categories.</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>04</strong></td>
@@ -182,4 +182,4 @@
 
 ## 3. Summary of Market Positioning
 
-> **Key Takeaway:** Affordable consumer monitors on the market lack on-device AI beat classification, whereas commercial systems offering AI diagnostics remain cost-prohibitive or depend on ongoing monthly subscriptions. **CardioEdgeAI** bridges this gap through quantized `TinyML` and a three-layer wearable-and-web architecture—delivering low-cost, offline, subscription-free, real-time arrhythmia screening directly on microcontroller hardware and standard web browsers.
+> **Comparative Conclusion:** Affordable consumer monitors on the market lack on-device AI beat classification, whereas commercial systems offering AI diagnostics remain cost-prohibitive or depend on ongoing monthly subscriptions. **CardioEdgeAI** bridges this gap through quantized `TinyML` and a three-layer wearable-and-web architecture—delivering low-cost, offline, subscription-free, real-time arrhythmia screening directly on microcontroller hardware and standard web browsers.

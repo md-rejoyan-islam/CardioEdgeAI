@@ -20,7 +20,7 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
 - **Calibration Rule:** **`2,000` stratified calibration beats** from the training set are used (keeping minority classes bounded; applicable across all three tasks: `beat`, `beat7`, and `rhythm`).
 - **Execution:**
   - `src/models/train_common_nn.py` automatically generates `model.keras`, `float32.tflite`, and `int8.tflite` upon completing training.
-  - If INT8 quantization is missing for a model retrieved from Google Colab, INT8 conversion and timing benchmarks are executed locally using the following commands:
+  - If INT8 quantization has not been generated for a model retrieved from Google Colab, local INT8 conversion and timing benchmarks should be executed; accordingly, the following commands are provided:
     ```bash
     tools/colab_takeback.sh
     # Or directly for specific models:
@@ -38,7 +38,7 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
   .venv/bin/python -I src/evaluation/test_c_by_database.py --tag aug
   .venv/bin/python -I src/evaluation/common_report.py
   ```
-- **Decision Criteria:** `Macro-F1` between `float32` (`before`) and `INT8` (`after`) must remain nearly identical on the `test A–D` sets, and performance under noise and inverted polarity in the `--augment all` run must remain stable.
+- **Decision Criteria:** `Macro-F1` between `float32` (`before`) and `INT8` (`after`) must remain nearly identical on the `test A–D` sets, and performance under noise and inverted polarity in the `--augment all,shift` run must remain stable (`firmware_parity.py` also confirms offline vs. causal-biquad + rolling-Z-score parity).
 
 ### Step 3: TFLite Micro (TFLM) Operator and Memory Arena Verification
 
@@ -48,7 +48,7 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
   tools/tflm_build.sh
   .venv/bin/python src/evaluation/tflm_arena.py --binary <path> --version <commit>
   ```
-- **Limits:** The model's `arena` (e.g., `13.2 KB` for Model `6`, `17.1 KB` for Model `7`, `19.3 KB` for Model `8`) must fit within the `kTensorArenaSize = 48 * 1024` (`48 KB`) buffer defined in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino). When running `beat7` and `6-Class Rhythm` (`--task rhythm`) concurrently, the combined SRAM budget of both models must be measured alongside Wi-Fi and the Web Dashboard.
+- **Limits & Dual-Model Memory Budget:** A single `~22–24 KB` INT8 model's `arena` (e.g., `13.2 KB` for Model `6`, `17.1 KB` for Model `7`, `19.3 KB` for Model `8`) fits comfortably inside `kTensorArenaSize = 48 * 1024` (`48 KB`) in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) and inside the `3 MB Huge APP` Flash partition (`2-MCU` at `3.05–3.36 MB` requires a custom `16 MB` partition). If `beat7` and `4-Class Rhythm` (`--task rhythm`) are executed concurrently alongside Wi-Fi and WebServer, careful attention must be paid to SRAM limits; accordingly, a single `~48 KB` `tensor_arena` should be shared sequentially, or the second interpreter's arena and ring buffers should be allocated in `N16R8`'s `8 MB Octal PSRAM`.
 
 ### Step 4: Conversion to C Header Array (`model.h`)
 
@@ -62,14 +62,14 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
 ### Step 5: Firmware Integration and Flashing (Upload) to ESP32-S3 Board
 
 - **Firmware Integration ([CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)):**
-  - Along with integrating the new `model.h`, keep the `0.5–40 Hz` biquad filter combined with the **`50 Hz` notch** (`g_notch`) filter and `10 s` rolling Z-score (`kZscoreBufferSec = 10`) enabled.
-  - Integrate **`SQI Gate`**, **`Rate & HRV Engine`**, **Multi-Beat Pattern Rules** (`VT, Bigeminy, Pause, SVT`), `6-Class Rhythm` (`--task rhythm`) / `beat7` (`N, L, R, S, V, F, Q`), OLED display, and Web Dashboard code.
-- **Board Upload:** Compile and flash the code onto the ESP32-S3 DevKitC board (with `GPIO4` or the designated sensor interface) via Arduino IDE or PlatformIO.
+  - Along with integrating the updated `model.h`, the `0.5–40 Hz` biquad filter combined with the **`50 Hz` notch** (`g_notch`) filter and `10 s` rolling Z-score (`kZscoreBufferSec = 10`) should remain enabled; accordingly, these causal DSP blocks are already implemented in the sketch.
+  - Integration of the **`SQI Gate`**, **`Rate & HRV Engine`**, **Multi-Beat Pattern Rules** (`VT, Bigeminy, Pause, SVT`), `6-Class Rhythm` (`--task rhythm`) / `beat7` (`N, L, R, S, V, F, Q`), OLED display, and Web Dashboard firmware modules will be completed in upcoming phases.
+- **Board Upload:** The compiled firmware should be flashed onto the ESP32-S3 DevKitC board (configured with `GPIO4` or the designated sensor interface) via Arduino IDE or PlatformIO.
 
 ### Step 6: On-Board Hardware and Lab Validation
 
-- **Device Benchmarking:** Measure per-beat/per-window **Inference Latency (`ms`)**, actual **RAM / Flash Footprint (`KB`)**, and active **Power Consumption (`mW`)** on real ESP32-S3 hardware.
-- **Clinical Validation:** Compare offline (`src/evaluation/live_analyze.py`) and live device `BPM`, `Beat` (`beat`/`beat7`), `Rhythm` (`6` classes), and pattern outputs against recordings collected from the `Bionet CardioTouch 3000` in the lab.
+- **Device Benchmarking:** Per-beat/per-window **Inference Latency (`ms`)**, actual **RAM / Flash Footprint (`KB`)**, and active **Power Consumption (`mW`)** should be measured on physical ESP32-S3 hardware during hardware bring-up.
+- **Clinical Validation:** Offline (`src/evaluation/live_analyze.py`) and live device `BPM`, `Beat` (`beat`/`beat7`), `Rhythm` (`6` classes), and pattern outputs will be compared against recordings collected from the `Bionet CardioTouch 3000` in the lab in upcoming phases.
 
 ---
 

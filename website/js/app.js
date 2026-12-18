@@ -217,7 +217,7 @@ function renderLayersCard(payload) {
     </div>`;
   }).join("");
 
-  const rhyOrder = ["SR", "AFIB", "AFL", "BRADY", "TACHY", "OTHER"];
+  const rhyOrder = ["SR", "AFIB", "AFL", "OTHER"];
   const rhyLabels = rhyLayer.labels || {};
   const rhyScores = rhyLayer.scores || {};
   const rhyRowsHtml = rhyOrder.map((code) => {
@@ -227,7 +227,9 @@ function renderLayersCard(payload) {
       <span class="layer-name">${rhyLabels[code] || code}</span>
       <span><b>${sc.toFixed(1)}%</b></span>
     </div>`;
-  }).join("");
+  }).join("") + (rhyLayer.rate_status
+    ? `<div class="layer-row"><span class="layer-name muted">Rate Engine</span><span><b>${rhyLayer.rate_status}</b></span></div>`
+    : "");
 
   const patSpecs = [
     ["Ventricular Tachycardia (VT)", patLayer.vt],

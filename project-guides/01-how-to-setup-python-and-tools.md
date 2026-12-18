@@ -74,7 +74,7 @@ CardioEdgeAI/
 
 ### 3.1 Core Package Installation (`CardioEdgeAI/.venv`)
 
-From the repository root, create the virtual environment and install [`requirements.txt`](../requirements.txt):
+The Python virtual environment should be created from the repository root and the dependencies listed in [`requirements.txt`](../requirements.txt) should be installed using the following commands:
 
 ```bash
 cd CardioEdgeAI   # Project root directory (where the repository is cloned)
@@ -156,7 +156,7 @@ sudo apt install -y build-essential git zip unzip python3-venv python3-dev
 
 ### 4.2 TFLite Micro (TFLM) Local Build (for Arena & C++ Syntax Checks)
 
-To verify the actual TFLM RAM Arena (`tflm_arena.py`) and sketch C++ compilation (`ino_syntax_check.sh`) prior to hardware upload, run the script below once (it clones and builds TFLite Micro into `data/.cache/scratch/tflm/src/`):
+To verify the actual TFLM RAM Arena (`tflm_arena.py`) and sketch C++ compilation (`ino_syntax_check.sh`) prior to hardware deployment, the following build script should be executed once (this clones and compiles TFLite Micro inside `data/.cache/scratch/tflm/src/`):
 
 ```bash
 cd CardioEdgeAI
@@ -176,24 +176,24 @@ chmod +x tools/*.sh
 Any of the following environments can be used to compile and upload [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) to the board:
 
 ### 5.1 Option A — Arduino IDE 2.x (Standard GUI)
-1. Install **Arduino IDE 2.x**.
-2. **ESP32 Board Support:** `Tools → Board → Boards Manager...` → install **`esp32` by Espressif Systems** (for `ESP32S3 Dev Module` support).
-3. **TFLite Micro Library:** `Sketch → Include Library → Manage Libraries...` → install **`TensorFlowLite_ESP32`**.
+1. **Arduino IDE 2.x** should be installed on the workstation.
+2. **ESP32 Board Support:** Under `Tools → Board → Boards Manager...`, **`esp32` by Espressif Systems** should be installed (for `ESP32S3 Dev Module` support).
+3. **TFLite Micro Library:** Under `Sketch → Include Library → Manage Libraries...`, **`TensorFlowLite_ESP32`** should be installed.
 
 ### 5.2 Option B — PlatformIO (VS Code Extension, Without Arduino IDE)
-To edit, build, upload, and monitor serial output directly inside VS Code without installing Arduino IDE separately:
-1. Install **PlatformIO IDE** from the VS Code Extensions marketplace (or via CLI: `pip install platformio`).
-2. Build and upload directly (`pio run -t upload`) using platform `espressif32`, `framework = arduino`, and library `TensorFlowLite_ESP32`.
+To edit, build, upload, and monitor serial output directly inside VS Code without a standalone Arduino IDE installation:
+1. **PlatformIO IDE** should be installed from the VS Code Extensions marketplace (or via CLI: `pip install platformio`).
+2. Firmware builds and uploads are executed directly (`pio run -t upload`) using platform `espressif32`, `framework = arduino`, and library `TensorFlowLite_ESP32`.
 
 ### 5.3 Option C — `arduino-cli` or `ESP-IDF`
-- **`arduino-cli` (Lightweight Terminal Tool):** Compile (`esp32:esp32:esp32s3`) and upload `.ino` sketches directly from the terminal without a GUI.
-- **`ESP-IDF` (Espressif Official SDK):** Port the `.ino` sketch to pure C/C++ (`CMakeLists.txt` + `main.cpp`) to utilize the full capabilities of `ESP32-S3` AI Vector (SIMD) instructions and `FreeRTOS`.
+- **`arduino-cli` (Lightweight Terminal Tool):** Compiles (`esp32:esp32:esp32s3`) and uploads `.ino` sketches directly from the terminal without a GUI.
+- **`ESP-IDF` (Espressif Official SDK):** Ports the `.ino` sketch to pure C/C++ (`CMakeLists.txt` + `main.cpp`) to utilize the full capabilities of `ESP32-S3` AI Vector (SIMD) instructions and `FreeRTOS`.
 
 ### 5.4 Linux Serial Port Permissions & Monitor
 ```bash
 sudo usermod -aG dialout "$USER"
 ```
-*(Log out and log back in after running this command to activate permissions on `/dev/ttyUSB*` or `/dev/ttyACM*` ports. `pyserial==3.5` and [`tools/serial_capture.py`](../tools/serial_capture.py) are already included in `.venv` for reading serial output.)*
+*(If group membership is updated with this command, a session log-out and log-in is required to activate permissions on `/dev/ttyUSB*` or `/dev/ttyACM*` ports. `pyserial==3.5` and [`tools/serial_capture.py`](../tools/serial_capture.py) are already included in `.venv` for reading serial output.)*
 
 ---
 
@@ -206,13 +206,13 @@ cd CardioEdgeAI
 ./tools/launch_web.sh
 ```
 
-Once the server is running, open `http://localhost:8080/index.html` (real ECG file upload, 3-layer arrhythmia analysis, and report download) and `http://localhost:8080/models.html` (3-tab model benchmarks, optimization, and comparison) in your browser.
+Once the server is active, `http://localhost:8080/index.html` (real ECG file upload, 3-layer arrhythmia analysis, and report download) and `http://localhost:8080/models.html` (3-tab model benchmarks, optimization, and comparison) become accessible in any standard web browser.
 
 ---
 
 ## 7. Environment Verification (Smoke Verification)
 
-Run the following checks from the repository root to verify that everything is properly configured:
+To verify that all dependencies and modules are properly configured, the following checks should be executed from the repository root:
 
 ```bash
 cd CardioEdgeAI

@@ -73,10 +73,12 @@ def test_signal_path() -> None:
 
 def test_labels() -> None:
     assert common.rhythm_group("SR") == "SR"
+    assert common.rhythm_group("SB") == "SR"               # rate is orthogonal to rhythm (Rate Engine handles <60 BPM)
+    assert common.rhythm_group("STACH") == "SR"            # sinus tachycardia also folds into SR rhythm morphology
     assert common.rhythm_group("AFIB", "N") == "AFIB"      # the most specific group wins
     assert common.rhythm_group("AF") == "AFL"              # Chapman's AF = atrial flutter
     assert common.rhythm_group("AFLT") == "AFL"            # and PTB-XL's AFLT
-    assert common.rhythm_group("SVT", "SB") == "BRADY"
+    assert common.rhythm_group("SVT", "SB") == "OTHER"     # SVT maps to OTHER, beating SR priority
     assert common.rhythm_group("SA") == "OTHER"
     assert common.rhythm_group() == ""
 

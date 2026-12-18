@@ -1,0 +1,131 @@
+{
+  "dataset": "ptbxl_raw_500hz",
+  "records": 2590,
+  "features": [
+    "pr_ms_median",
+    "pr_ms_iqr",
+    "pr_gt_200_frac",
+    "hr_bpm",
+    "st40_mv",
+    "st60_mv",
+    "st80_mv",
+    "st_slope_mv_s",
+    "t_amp_mv",
+    "t_inv_frac",
+    "st40_abs_mv",
+    "st60_norm",
+    "st80_norm",
+    "t_qrs_ratio",
+    "qrs_amp_mv"
+  ],
+  "telemetry": {
+    "pr_ms_median_1avb_005hz": 161.11,
+    "pr_ms_median_norm_005hz": 130.56,
+    "abs_st80_mv_sttc_005hz": 0.0327,
+    "abs_st80_mv_sttc_050hz": 0.0316
+  },
+  "1avb_005hz": {
+    "logreg": {
+      "threshold": 0.35,
+      "val_auroc": 0.9272,
+      "test_auroc": 0.912,
+      "test_accuracy": 0.8284,
+      "test_macro_f1": 0.8284,
+      "test_pos_f1": 0.8284,
+      "test_precision": 0.7778,
+      "test_recall": 0.8861,
+      "test_positives": 79,
+      "test_records": 169
+    },
+    "lightgbm": {
+      "threshold": 0.575,
+      "val_auroc": 0.9456,
+      "test_auroc": 0.9231,
+      "test_accuracy": 0.8166,
+      "test_macro_f1": 0.8159,
+      "test_pos_f1": 0.805,
+      "test_precision": 0.8,
+      "test_recall": 0.8101,
+      "test_positives": 79,
+      "test_records": 169
+    }
+  },
+  "1avb_050hz": {
+    "logreg": {
+      "threshold": 0.475,
+      "val_auroc": 0.9289,
+      "test_auroc": 0.9121,
+      "test_accuracy": 0.8521,
+      "test_macro_f1": 0.8513,
+      "test_pos_f1": 0.8408,
+      "test_precision": 0.8462,
+      "test_recall": 0.8354,
+      "test_positives": 79,
+      "test_records": 169
+    },
+    "lightgbm": {
+      "threshold": 0.375,
+      "val_auroc": 0.9503,
+      "test_auroc": 0.9336,
+      "test_accuracy": 0.8639,
+      "test_macro_f1": 0.8639,
+      "test_pos_f1": 0.8639,
+      "test_precision": 0.8111,
+      "test_recall": 0.9241,
+      "test_positives": 79,
+      "test_records": 169
+    }
+  },
+  "sttc_005hz": {
+    "logreg": {
+      "threshold": 0.45,
+      "val_auroc": 0.9199,
+      "test_auroc": 0.8663,
+      "test_accuracy": 0.7475,
+      "test_macro_f1": 0.7474,
+      "test_pos_f1": 0.7525,
+      "test_precision": 0.8085,
+      "test_recall": 0.7037,
+      "test_positives": 108,
+      "test_records": 198
+    },
+    "lightgbm": {
+      "threshold": 0.325,
+      "val_auroc": 0.9273,
+      "test_auroc": 0.8935,
+      "test_accuracy": 0.8081,
+      "test_macro_f1": 0.8057,
+      "test_pos_f1": 0.8273,
+      "test_precision": 0.8125,
+      "test_recall": 0.8426,
+      "test_positives": 108,
+      "test_records": 198
+    }
+  },
+  "sttc_050hz": {
+    "logreg": {
+      "threshold": 0.5,
+      "val_auroc": 0.9258,
+      "test_auroc": 0.8609,
+      "test_accuracy": 0.7576,
+      "test_macro_f1": 0.7576,
+      "test_pos_f1": 0.7576,
+      "test_precision": 0.8333,
+      "test_recall": 0.6944,
+      "test_positives": 108,
+      "test_records": 198
+    },
+    "lightgbm": {
+      "threshold": 0.475,
+      "val_auroc": 0.9265,
+      "test_auroc": 0.8895,
+      "test_accuracy": 0.8131,
+      "test_macro_f1": 0.8126,
+      "test_pos_f1": 0.823,
+      "test_precision": 0.8515,
+      "test_recall": 0.7963,
+      "test_positives": 108,
+      "test_records": 198
+    }
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "dataset": "mitdb_ds2_post_warmup",
+  "beats_evaluated": 49181,
+  "skipped_warmup_beats": 112,
+  "causal_biquads": [
+    "g_notch",
+    "g_lp",
+    "g_hp"
+  ],
+  "causal_qrs_group_delay_samples": 3,
+  "rr_parity": {
+    "formula": "[(pre-0.8)/0.3, (post-0.8)/0.3, (local-0.8)/0.3, (pre/local - 1.0)/0.3]",
+    "max_abs_diff": 0.0,
+    "parity_exact": true
+  },
+  "tag": "plain",
+  "models": {
+    "6": {
+      "offline": {
+        "accuracy": 0.9395,
+        "macro_f1": 0.7513,
+        "per_class_f1": {
+          "N": 0.9692,
+          "S": 0.3681,
+          "V": 0.9167
+        },
+        "per_class_recall": {
+          "N": 0.9634,
+          "S": 0.4316,
+          "V": 0.9016
+        }
+      },
+      "firmware_at_r": {
+        "accuracy": 0.932,
+        "macro_f1": 0.732,
+        "per_class_f1": {
+          "N": 0.9649,
+          "S": 0.3596,
+          "V": 0.8715
+        },
+        "per_class_recall": {
+          "N": 0.9565,
+          "S": 0.4251,
+          "V": 0.8857
+        }
+      },
+      "firmware_aligned": {
+        "accuracy": 0.9314,
+        "macro_f1": 0.7397,
+        "per_class_f1": {
+          "N": 0.9641,
+          "S": 0.3606,
+          "V": 0.8945
+        },
+        "per_class_recall": {
+          "N": 0.9546,
+          "S": 0.4523,
+          "V": 0.8857
+        }
+      },
+      "delta_macro_f1_at_r": -0.0193,
+      "delta_macro_f1_aligned": -0.0116
+    },
+    "7": {
+      "offline": {
+        "accuracy": 0.913,
+        "macro_f1": 0.7387,
+        "per_class_f1": {
+          "N": 0.9531,
+          "S": 0.3827,
+          "V": 0.8801
+        },
+        "per_class_recall": {
+          "N": 0.9265,
+          "S": 0.636,
+          "V": 0.886
+        }
+      },
+      "firmware_at_r": {
+        "accuracy": 0.898,
+        "macro_f1": 0.7067,
+        "per_class_f1": {
+          "N": 0.945,
+          "S": 0.3254,
+          "V": 0.8496
+        },
+        "per_class_recall": {
+          "N": 0.9125,
+          "S": 0.5706,
+          "V": 0.8863
+        }
+      },
+      "firmware_aligned": {
+        "accuracy": 0.9067,
+        "macro_f1": 0.7246,
+        "per_class_f1": {
+          "N": 0.9498,
+          "S": 0.3504,
+          "V": 0.8736
+        },
+        "per_class_recall": {
+          "N": 0.9208,
+          "S": 0.5962,
+          "V": 0.8904
+        }
+      },
+      "delta_macro_f1_at_r": -0.032,
+      "delta_macro_f1_aligned": -0.0141
+    },
+    "8": {
+      "offline": {
+        "accuracy": 0.9328,
+        "macro_f1": 0.7197,
+        "per_class_f1": {
+          "N": 0.9673,
+          "S": 0.325,
+          "V": 0.8668
+        },
+        "per_class_recall": {
+          "N": 0.9582,
+          "S": 0.376,
+          "V": 0.9019
+        }
+      },
+      "firmware_at_r": {
+        "accuracy": 0.9038,
+        "macro_f1": 0.6234,
+        "per_class_f1": {
+          "N": 0.9532,
+          "S": 0.2545,
+          "V": 0.6625
+        },
+        "per_class_recall": {
+          "N": 0.9316,
+          "S": 0.2283,
+          "V": 0.9084
+        }
+      },
+      "firmware_aligned": {
+        "accuracy": 0.9196,
+        "macro_f1": 0.6576,
+        "per_class_f1": {
+          "N": 0.9627,
+          "S": 0.1934,
+          "V": 0.8167
+        },
+        "per_class_recall": {
+          "N": 0.9505,
+          "S": 0.2202,
+          "V": 0.8941
+        }
+      },
+      "delta_macro_f1_at_r": -0.0963,
+      "delta_macro_f1_aligned": -0.0621
+    }
+  }
+}

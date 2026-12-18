@@ -7,13 +7,14 @@ validated master:
   1) master_train.npz  (~770k rows, y != 'U'): keeps N (incl. L/R in beat_sym),
                        S, V, F, Q — supports both 3-class (N/S/V) and
                        7-class (N/L/R/S/V/F/Q) beat training.
-  2) master_rhythm.npz (~360k rows): stratified contiguous-block subset across
-                       SR, AFIB, AFL, BRADY, TACHY, OTHER with valid
-                       predecessor context (has_context).
+  2) master_rhythm.npz (~340k rows): stratified contiguous-block subset across
+                       SR, AFIB, AFL, OTHER (excluding discordant duplicate
+                       recordings) with valid predecessor context (has_context).
 
     python -I src/data/slim_master.py                      # master_train.npz
     python -I src/data/slim_master.py --rhythm             # master_rhythm.npz
     python -I src/data/slim_master.py --all                # both files
+    python -I src/data/slim_master.py --refresh-rhythm     # recompute rhythm_grp in master_common.npz from raw `rhythm`
 """
 import argparse
 import json
@@ -32,10 +33,39 @@ DEFAULT_OUT = DATA_CACHE_DIR.parent / "colab" / "master_train.npz"
 DEFAULT_RHYTHM_OUT = DATA_CACHE_DIR.parent / "colab" / "master_rhythm.npz"
 LOCAL_RHYTHM_OUT = DATA_PROCESSED_DIR / "master_rhythm.npz"
 
-RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "BRADY", "TACHY", "OTHER")
-RHYTHM_SPLIT_CAPS = {"fit": 45_000, "val": 6_000, "test": 12_000}
+RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "OTHER")
+RHYTHM_SPLIT_CAPS = {"fit": 60_000, "val": 8_000, "test": 16_000}
 RHYTHM_BLOCK_LEN = 20
 RHYTHM_CONTEXT = 5
+
+
+def recompute_rhythm_grp(master: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Recompute harmonised `rhythm_grp` & vocabulary from raw `rhythm` using `common.rhythm_group`."""
+    if "rhythm" not in master or "rhythm_values" not in master:
+        vocab = master["rhythm_grp_values"]
+        return np.asarray(master["rhythm_grp"]), np.asarray(vocab)
+    r_vocab = master["rhythm_values"]
+    mapped = np.array([
+        common.rhythm_group(*(str(raw_s).split(","))) if str(raw_s) else ""
+        for raw_s in r_vocab
+    ])
+    new_vocab = np.array(sorted(set(mapped)), dtype=str)
+    v_lookup = {s: i for i, s in enumerate(new_vocab)}
+    vocab_map = np.array([v_lookup[s] for s in mapped], dtype=master["rhythm_grp"].dtype)
+    return vocab_map[master["rhythm"]], new_vocab
+
+
+def discordant_duplicate_records(master: dict) -> list[str]:
+    """Return sorted `dataset:record` IDs for duplicate groups carrying conflicting diagnoses/rhythms."""
+    info = json.loads(str(master["meta"]))
+    bad: set[str] = set()
+    for ds, ds_info in (info.get("datasets") or {}).items():
+        rr = (ds_info or {}).get("repeated_recordings") or {}
+        for group in rr.get("different_diagnoses") or []:
+            for name in group:
+                rec = str(name)
+                bad.add(rec if ":" in rec else f"{ds}:{rec}")
+    return sorted(bad)
 
 
 def _slice_master(master: dict, keep_indices: np.ndarray, desc: str) -> dict:
@@ -71,22 +101,38 @@ def slim(master: dict, classes=("N", "S", "V", "F", "Q")) -> dict:
 
 
 def slim_rhythm(master: dict, caps: dict = None) -> dict:
-    """Extract a balanced, contiguous-context rhythm subset across 6 rhythm_grp classes.
+    """Extract a balanced, contiguous-context rhythm subset across 4 rhythm_grp classes.
 
-    Samples contiguous blocks of up to RHYTHM_BLOCK_LEN beats (balanced across datasets)
-    up to `caps[split]` target beats per (split, rhythm_grp). Marks `has_context` so
-    sequence models never read across separated blocks from the same recording.
+    Recomputes `rhythm_grp` from raw `rhythm` (so `SVT -> OTHER` and sinus rate codes
+    -> `SR` take effect cleanly), drops discordant duplicate groups (e.g., Chapman's
+    43 AFIB/AFL pairs), samples contiguous blocks of up to RHYTHM_BLOCK_LEN beats
+    balanced across datasets up to `caps[split]` target beats per (split, rhythm_grp),
+    and marks `has_context` so sequence models never read across block boundaries.
     """
     caps = caps or RHYTHM_SPLIT_CAPS
     rng = np.random.default_rng(SEED)
 
-    rgrp = master["rhythm_grp_values"][master["rhythm_grp"]]
+    new_codes, new_vocab = recompute_rhythm_grp(master)
+    rgrp = new_vocab[new_codes]
     record = master["record"]
+    rec_vocab = master.get("record_values")
+    rec_str = rec_vocab[record] if rec_vocab is not None else record
     dataset = master["dataset"]
     split = master["split"]
     n = len(rgrp)
 
-    # Identify contiguous runs where record AND rhythm_grp stay constant
+    excluded = discordant_duplicate_records(master)
+    excluded_mask = np.zeros(n, dtype=bool)
+    if excluded:
+        bad_set = set(excluded)
+        if rec_vocab is not None:
+            bad_codes = np.array([i for i, v in enumerate(rec_vocab) if str(v) in bad_set], dtype=record.dtype)
+            if len(bad_codes):
+                excluded_mask = np.isin(record, bad_codes)
+        else:
+            excluded_mask = np.isin(rec_str, excluded)
+
+    # Identify contiguous runs where record AND rhythm_grp stay constant (excluding discordant duplicates)
     same_prev = np.zeros(n, dtype=bool)
     same_prev[1:] = (record[1:] == record[:-1]) & (rgrp[1:] == rgrp[:-1]) & (split[1:] == split[:-1])
     run_starts = np.flatnonzero(~same_prev)
@@ -96,6 +142,8 @@ def slim_rhythm(master: dict, caps: dict = None) -> dict:
     # Only include chunks >= RHYTHM_CONTEXT beats so sequence models have 4 predecessors.
     chunks_by_bucket: dict[tuple[str, str, str], list[tuple[int, int]]] = {}
     for rs, re_ in zip(run_starts, run_ends):
+        if excluded_mask[rs]:
+            continue
         grp = str(rgrp[rs])
         if grp not in RHYTHM_CLASSES:
             continue
@@ -149,9 +197,14 @@ def slim_rhythm(master: dict, caps: dict = None) -> dict:
     keep_indices = np.concatenate(indices_parts)
     has_context = np.concatenate(has_ctx_parts)
     out = _slice_master(
-        master, keep_indices,
-        "CardioEdgeAI rhythm-level dataset — balanced SR/AFIB/AFL/BRADY/TACHY/OTHER",
+        {**master, "rhythm_grp": new_codes, "rhythm_grp_values": new_vocab},
+        keep_indices,
+        "CardioEdgeAI rhythm-level dataset — balanced SR/AFIB/AFL/OTHER",
     )
+    info = json.loads(str(out["meta"]))
+    info["excluded_discordant_records"] = excluded
+    info["rhythm_groups"] = common.RHYTHM_GROUPS
+    out["meta"] = np.array(json.dumps(info, ensure_ascii=False))
     out["has_context"] = has_context
     return out
 
@@ -195,16 +248,35 @@ def build_rhythm_copy(master: dict, target: Path) -> None:
           + " ".join(f"{name} {count:,}" for name, count in per_split.items()))
 
 
+def refresh_master_rhythm() -> None:
+    """Recompute `rhythm_grp` and `rhythm_grp_values` in `data/processed/master_common.npz` in place."""
+    from src.config import MASTER_DATASET_PATH
+    with np.load(MASTER_DATASET_PATH, allow_pickle=False) as d:
+        data = {k: d[k] for k in d.files}
+    new_codes, new_vocab = recompute_rhythm_grp(data)
+    info = json.loads(str(data["meta"]))
+    info["rhythm_groups"] = common.RHYTHM_GROUPS
+    data["rhythm_grp"] = new_codes
+    data["rhythm_grp_values"] = new_vocab
+    data["meta"] = np.array(json.dumps(info, ensure_ascii=False))
+    _atomic_save(MASTER_DATASET_PATH, data)
+    print(f"refreshed rhythm_grp in {MASTER_DATASET_PATH}: {list(new_vocab)}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=None, help=f"beat output path (default: {DEFAULT_OUT})")
     parser.add_argument("--rhythm-out", type=Path, default=None, help=f"rhythm output path (default: {DEFAULT_RHYTHM_OUT})")
     parser.add_argument("--rhythm", action="store_true", help="write master_rhythm.npz instead of master_train.npz")
     parser.add_argument("--all", action="store_true", help="write both master_train.npz and master_rhythm.npz")
+    parser.add_argument("--refresh-rhythm", action="store_true",
+                        help="recompute rhythm_grp in master_common.npz from raw rhythm column first")
     args = parser.parse_args()
 
+    if args.refresh_rhythm:
+        refresh_master_rhythm()
     master = common.load_master(mmap_x=True)
-    if args.all or not args.rhythm:
+    if args.all or (not args.rhythm and not args.refresh_rhythm):
         build_beat_copy(master, args.out or DEFAULT_OUT)
     if args.all or args.rhythm:
         rhy_target = args.rhythm_out or DEFAULT_RHYTHM_OUT

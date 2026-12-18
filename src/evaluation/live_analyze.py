@@ -39,7 +39,8 @@ CLASSES_3 = ("N", "S", "V")
 CLASSES_5 = ("N", "S", "V", "F", "Q")
 CLASSES_7 = ("N", "L", "R", "S", "V", "F", "Q")
 CLASSES = CLASSES_3
-RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "BRADY", "TACHY", "OTHER")
+RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "OTHER")
+LEGACY_RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "BRADY", "TACHY", "OTHER")
 PREVIEW_FS = 200
 PREVIEW_MAX_SEC = 30
 RR_HIGH_S = 2.0
@@ -59,8 +60,6 @@ RHYTHM_LABELS = {
     "SR":    "Sinus Rhythm",
     "AFIB":  "Atrial Fibrillation (AFib)",
     "AFL":   "Atrial Flutter",
-    "BRADY": "Sinus Bradycardia",
-    "TACHY": "Sinus Tachycardia",
     "OTHER": "SVT / Other Rhythm",
 }
 
@@ -339,6 +338,8 @@ def _resolve_model_classes(n_out: int, explicit=None, task: str = "beat") -> tup
     if task == "rhythm":
         if n_out == len(RHYTHM_CLASSES):
             return RHYTHM_CLASSES
+        if n_out == len(LEGACY_RHYTHM_CLASSES):
+            return LEGACY_RHYTHM_CLASSES
         return tuple(f"R{i}" for i in range(n_out))
     if n_out == 7:
         return CLASSES_7
@@ -373,7 +374,7 @@ def _scan_tflite_models(stage: str = "after", want_task: str = "beat") -> list[d
                 task == "rhythm"
                 or root.name == "rhythm_models"
                 or stem.startswith("rhythm")
-                or meta.get("classes") == list(RHYTHM_CLASSES)
+                or meta.get("classes") in (list(RHYTHM_CLASSES), list(LEGACY_RHYTHM_CLASSES))
             )
             if (want_task == "rhythm") != is_rhythm:
                 continue
@@ -434,7 +435,14 @@ def _scan_tflite_models(stage: str = "after", want_task: str = "beat") -> list[d
             or (t == "plain" and f"trained_models/{k}/" in deployed_src)
             or (t != "plain" and f"/{t}/{k}/" in deployed_src)
         )
-    items.sort(key=lambda x: (not x["is_deployed"], x["tag"] != "plain", -x["mitbih_f1"], x["key"]))
+    if want_task == "rhythm":
+        # Prefer multi-beat sequence models (9, 10) over 1.0 s single-beat CNNs for rhythm
+        items.sort(key=lambda x: (
+            not (x["sequence"] or x["key"].endswith(("9", "10"))),
+            not x["is_deployed"], x["tag"] != "plain", -x["mitbih_f1"], x["key"],
+        ))
+    else:
+        items.sort(key=lambda x: (not x["is_deployed"], x["tag"] != "plain", -x["mitbih_f1"], x["key"]))
     return items
 
 
@@ -444,7 +452,7 @@ def _discover_runnable_models(stage: str = "after") -> list[dict]:
 
 
 def _discover_rhythm_models(stage: str = "after") -> list[dict]:
-    """Find every trained Rhythm TFLite model (6 classes: SR/AFIB/AFL/BRADY/TACHY/OTHER)."""
+    """Find every trained Rhythm TFLite model (4 classes: SR/AFIB/AFL/OTHER; prefers multi-beat sequence models)."""
     return _scan_tflite_models(stage=stage, want_task="rhythm")
 
 
@@ -695,9 +703,17 @@ def _evaluate_rhythm_layer(
     mean_conf: float,
     patterns: dict,
 ) -> dict:
-    """Layer 2: Run trained Rhythm AI model if present, else transparent RR/HR clinical screening."""
+    """Layer 2: Run 4-class Rhythm AI model (SR/AFIB/AFL/OTHER) + orthogonal Rate Engine (Brady/Tachy)."""
+    brady_score = min(97.0, 75.0 + (60.0 - hr_mean) * 1.1) if hr_mean < 60.0 else max(1.0, 20.0 - (hr_mean - 60.0) * 0.5)
+    tachy_score = min(97.0, 75.0 + (hr_mean - 100.0) * 0.9) if hr_mean > 100.0 else max(1.0, 20.0 - (100.0 - hr_mean) * 0.5)
+    rate_status = "Bradycardia (<60 BPM)" if hr_mean < 60.0 else ("Tachycardia (>100 BPM)" if hr_mean > 100.0 else "Normal Rate (60–100 BPM)")
+    rate_scores = {"BRADY": round(brady_score, 1), "TACHY": round(tachy_score, 1)}
+
     if rhythm_out is not None and rhythm_meta is not None:
-        probs = {r: float(rhythm_out["mean_probs"].get(r, 0.0)) for r in RHYTHM_CLASSES}
+        raw_probs = rhythm_out["mean_probs"]
+        probs = {r: float(raw_probs.get(r, 0.0)) for r in RHYTHM_CLASSES}
+        # Collapse legacy 6-class BRADY/TACHY outputs cleanly into Sinus Rhythm (SR)
+        probs["SR"] += float(raw_probs.get("BRADY", 0.0)) + float(raw_probs.get("TACHY", 0.0))
         top_code = max(RHYTHM_CLASSES, key=lambda k: probs[k])
         return {
             "source": "ai_model",
@@ -708,6 +724,8 @@ def _evaluate_rhythm_layer(
             "ms_per_beat": rhythm_out["ms_per_beat"],
             "primary_code": top_code,
             "primary_name": RHYTHM_LABELS[top_code],
+            "rate_status": rate_status,
+            "rate_scores": rate_scores,
             "scores": {r: round(probs[r], 1) for r in RHYTHM_CLASSES},
         }
 
@@ -721,8 +739,6 @@ def _evaluate_rhythm_layer(
     elif rr_sd_ms > 55:
         afib_score = min(45.0, (rr_sd_ms - 45.0) * 0.8)
 
-    brady_score = min(97.0, 75.0 + (60.0 - hr_mean) * 1.1) if hr_mean < 60.0 else max(1.0, 20.0 - (hr_mean - 60.0) * 0.5)
-    tachy_score = min(97.0, 75.0 + (hr_mean - 100.0) * 0.9) if hr_mean > 100.0 else max(1.0, 20.0 - (100.0 - hr_mean) * 0.5)
     afl_score = min(88.0, 35.0 + (hr_mean - 115.0) * 0.8) if (125.0 <= hr_mean <= 170.0 and rr_sd_ms < 25.0 and pct_n > 65.0) else 2.0
 
     svt_run = patterns.get("svt_run", {})
@@ -732,19 +748,17 @@ def _evaluate_rhythm_layer(
         else min(68.0, 22.0 + pct_s * 1.4) if (hr_mean > 110.0 and pct_s >= 10.0) else 2.0
     )
 
-    ab_max = max(afib_score, afl_score, brady_score, tachy_score, svt_other_score)
+    ab_max = max(afib_score, afl_score, svt_other_score)
     sr_score = max(4.0, min(98.5, pct_n * 0.98))
     if ab_max >= 55.0:
         sr_score = min(sr_score, max(5.0, 100.0 - ab_max * 0.8))
-    elif 60.0 <= hr_mean <= 100.0 and pct_s < 5.0 and pct_v < 5.0 and rr_sd_ms < 85.0:
+    elif pct_s < 5.0 and pct_v < 5.0 and rr_sd_ms < 85.0:
         sr_score = max(sr_score, min(98.0, mean_conf))
 
     scores = {
         "SR": round(sr_score, 1),
         "AFIB": round(afib_score, 1),
         "AFL": round(afl_score, 1),
-        "BRADY": round(brady_score, 1),
-        "TACHY": round(tachy_score, 1),
         "OTHER": round(svt_other_score, 1),
     }
     top_code = max(RHYTHM_CLASSES, key=lambda k: scores[k])
@@ -757,6 +771,8 @@ def _evaluate_rhythm_layer(
         "ms_per_beat": None,
         "primary_code": top_code,
         "primary_name": RHYTHM_LABELS[top_code],
+        "rate_status": rate_status,
+        "rate_scores": rate_scores,
         "scores": scores,
     }
 
@@ -805,10 +821,11 @@ def _score_categories(
     paced_score = (min(95.0, pct_q * 2.2 + (22.0 if c_q >= 2 else 0.0)) if c_q > 0 else 1.0) if has_fq else 0.0
 
     r_scores = rhythm_layer["scores"]
+    rate_scores = rhythm_layer.get("rate_scores") or {}
     afib_score = r_scores["AFIB"]
     afl_score = r_scores["AFL"]
-    brady_score = r_scores["BRADY"]
-    tachy_score = r_scores["TACHY"]
+    brady_score = rate_scores.get("BRADY", 97.0 if hr_mean < 60.0 else 5.0)
+    tachy_score = rate_scores.get("TACHY", 97.0 if hr_mean > 100.0 else 5.0)
     svt_other_score = r_scores["OTHER"]
 
     vt_score = patterns["vt"]["score"]

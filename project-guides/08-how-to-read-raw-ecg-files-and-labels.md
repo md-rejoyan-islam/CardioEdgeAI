@@ -61,7 +61,7 @@ Most raw datasets follow the **WFDB (WaveForm Database)** standard. Each recordi
 
 ### 2.1 Structure of `.hea` Header Files
 
-Any `.hea` file can be opened directly in a text editor.
+Header metadata in `.hea` files is stored as plain text and should be inspected directly in a text editor when verifying recording parameters.
 
 #### Example A — `mitdb/100.hea`
 ```text

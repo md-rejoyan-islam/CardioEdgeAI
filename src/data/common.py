@@ -39,7 +39,7 @@ trustworthy, so every label keeps its provenance in its own column:
                           cpsc2018, challenge2017)
     rhythm     rhythm in effect at the beat, as annotated by the source; ''
                when unannotated
-    rhythm_grp harmonised group: SR / AFIB / AFL / BRADY / TACHY / OTHER
+    rhythm_grp harmonised group: SR / AFIB / AFL / OTHER (orthogonal to BPM rate)
     rhythm_src 'segment' the beat lies inside an annotated rhythm segment
                           (mitdb, svdb, incartdb, afdb .atr — expert, resolved
                           per beat)
@@ -118,19 +118,21 @@ KNOWN_PATIENT_OVERLAPS = {
                  "drop record 202 from the test set for a strictly patient-wise score",
 }
 
-# Source rhythm codes -> harmonised group. Codes missing here (SA, PACE, P,
-# VT, and INCART's PREX = pre-excitation and WPWAF = WPW with AF, ...) stay
-# verbatim in `rhythm` and are grouped as OTHER.
+# Source rhythm codes -> harmonised group. Rate (Brady <60 / Tachy >100 BPM) is
+# handled independently by the deterministic Rate Engine, so sinus brady/tachy
+# fold into SR while supraventricular arrhythmias (SVT/AT/PSVT/AVRT/AVNRT) and
+# codes missing here (SA, PACE, P, VT, PREX, WPWAF, ...) map to OTHER.
 RHYTHM_GROUPS = {
     "N": "SR", "SR": "SR",
-    "AFIB": "AFIB", "AFL": "AFL", "AFLT": "AFL", "AF": "AFL",   # AF = Chapman, AFLT = PTB-XL
-    "B": "BRADY", "SB": "BRADY", "SBRAD": "BRADY",
-    "T": "TACHY", "ST": "TACHY", "STACH": "TACHY",
-    "SVT": "TACHY", "SVTAC": "TACHY", "PSVT": "TACHY", "AT": "TACHY",
-    "AVNRT": "TACHY", "AVRT": "TACHY",
+    "B": "SR", "SB": "SR", "SBRAD": "SR",
+    "T": "SR", "ST": "SR", "STACH": "SR",
+    "AFIB": "AFIB",
+    "AFL": "AFL", "AFLT": "AFL", "AF": "AFL",   # AF = Chapman, AFLT = PTB-XL
+    "SVT": "OTHER", "SVTAC": "OTHER", "PSVT": "OTHER",
+    "AT": "OTHER", "AVNRT": "OTHER", "AVRT": "OTHER",
 }
 # A record carrying several rhythm codes gets its most specific group.
-_RHYTHM_PRIORITY = ("AFIB", "AFL", "BRADY", "TACHY", "OTHER", "SR")
+_RHYTHM_PRIORITY = ("AFIB", "AFL", "OTHER", "SR")
 
 
 def rhythm_group(*codes: str) -> str:

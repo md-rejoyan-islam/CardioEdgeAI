@@ -37,67 +37,67 @@ flowchart TD
     <tr>
       <td style="text-align: center;"><strong>1</strong></td>
       <td style="text-align: left;"><strong>Single-Lead ECG Sensor & Lead Selection</strong></td>
-      <td style="text-align: left;">Select <strong><code>AD8232</code></strong> (<code>Analog 0.5–40 Hz</code>, 3-electrode) or <strong><code>MAX30003</code></strong> (<code>18-bit SPI</code>, <code>0.05/0.5 Hz</code>) sensor and Modified Lead II electrode placement based on target categories.</td>
+      <td style="text-align: left;">Selection of the <strong><code>AD8232</code></strong> (<code>Analog 0.5–40 Hz</code>, 3-electrode) or <strong><code>MAX30003</code></strong> (<code>18-bit SPI</code>, <code>0.05/0.5 Hz</code>) front-end sensor and Modified Lead II electrode placement according to target diagnostic categories.</td>
       <td style="text-align: left;">Biomedical signal & lead selection</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>2</strong></td>
       <td style="text-align: left;"><strong>MCU, Power & Full Circuit Setup</strong></td>
-      <td style="text-align: left;">Wire <code>ESP32-S3</code> / equivalent MCU, <code>I2C OLED</code>, <code>Active Buzzer</code>, <code>Push Button</code>, battery % divider, and regulated power chain (<code>LiPo/18650 → TP4056 → SPDT → MT3608 Fixed 5.00V → VIN</code>).</td>
+      <td style="text-align: left;">Hardware integration of the <code>ESP32-S3</code> / equivalent MCU, <code>I2C OLED</code>, <code>Active Buzzer</code>, <code>Push Button</code>, battery % voltage divider, and regulated power chain (<code>LiPo/18650 → TP4056 → SPDT → MT3608 Fixed 5.00V → VIN</code>).</td>
       <td style="text-align: left;">Complete portable hardware platform</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>3</strong></td>
-      <td style="text-align: left;"><strong>Acquire 9 Raw Datasets</strong></td>
-      <td style="text-align: left;">Acquire nine open-source databases (<code>data/raw/</code>): <strong>1.</strong> <code>mitdb</code>, <strong>2.</strong> <code>ptbxl</code>, <strong>3.</strong> <code>afdb</code>, <strong>4.</strong> <code>chapman</code>, <strong>5.</strong> <code>svdb</code>, <strong>6.</strong> <code>incartdb</code>, <strong>7.</strong> <code>challenge2017</code>, <strong>8.</strong> <code>nstdb</code>, <strong>9.</strong> <code>cpsc2018</code>.</td>
+      <td style="text-align: left;"><strong>Acquisition of 9 Raw Datasets</strong></td>
+      <td style="text-align: left;">Collection of nine open-source databases (<code>data/raw/</code>): <strong>1.</strong> <code>mitdb</code>, <strong>2.</strong> <code>ptbxl</code>, <strong>3.</strong> <code>afdb</code>, <strong>4.</strong> <code>chapman</code>, <strong>5.</strong> <code>svdb</code>, <strong>6.</strong> <code>incartdb</code>, <strong>7.</strong> <code>challenge2017</code>, <strong>8.</strong> <code>nstdb</code>, <strong>9.</strong> <code>cpsc2018</code>.</td>
       <td style="text-align: left;">Raw <code>.dat/.mat/.hea/.atr/.csv</code> & metadata</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>4</strong></td>
       <td style="text-align: left;"><strong>Common Format & Multi-Task Data Construction</strong></td>
-      <td style="text-align: left;">Standardize all signals to <strong><code>360 Hz</code></strong>, <strong><code>0.5–40 Hz</code> bandpass</strong>, Z-score normalization, and <strong><code>360</code>-sample beat windows + RR features</strong>; prepare 3 tasks (<code>beat</code> 3-class, <code>beat7</code> 7-class, <code>rhythm</code> 6-class balanced) and pass validation and audit checks.</td>
+      <td style="text-align: left;">Standardization of all signals to <strong><code>360 Hz</code></strong>, <strong><code>0.5–40 Hz</code> bandpass</strong>, Z-score normalization, and <strong><code>360</code>-sample beat windows + RR features</strong>; construction of 3 tasks (<code>beat</code> 3-class, <code>beat7</code> 7-class, <code>rhythm</code> 4-class balanced excluding discordant duplicates) verified through validation and audit checks.</td>
       <td style="text-align: left;"><code>master_common.npz</code>, <code>master_train.npz</code>, <code>master_rhythm.npz</code>, <code>nstdb_*.npz</code></td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>5</strong></td>
       <td style="text-align: left;"><strong>Multi-Task Model Training (13 Models)</strong></td>
-      <td style="text-align: left;">Train 7 Neural (<code>5, 6, 7, 8, 9, 10, 10kd</code>) and 6 Classical/Benchmark (<code>1, 2, 3x, 3l, 4l, 4r</code>) models on laptop or Google Colab T4 GPU in Plain and <code>--augment all</code> modes across <code>beat</code> / <code>beat7</code> / <code>rhythm</code> tasks (with <code>1-by-1</code> Drive sync after each model on Colab).</td>
+      <td style="text-align: left;">Training of 7 Neural (<code>5, 6, 7, 8, 9, 10, 10kd</code>) and 6 Classical/Benchmark (<code>1, 2, 3x, 3l, 4l, 4r</code>) models on local hardware or Google Colab T4 GPU in Plain and <code>--augment all,shift</code> modes across <code>beat</code> / <code>beat7</code> / <code>rhythm</code> tasks (<code>val_macro_f1</code> stopping, <code>.weights.h5</code> export, <code>1-by-1</code> Drive sync, and <code>rhythm_lodo.py</code>).</td>
       <td style="text-align: left;"><code>models/trained_models/</code> (<code>beat</code> / <code>beat7*</code>) & <code>models/rhythm_models/</code></td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>6</strong></td>
       <td style="text-align: left;"><strong>Pre-Optimization Performance Verification</strong></td>
-      <td style="text-align: left;">Evaluate Tests A–D Accuracy, Macro-F1, Per-class F1, and Noise/Polarity robustness for every model to identify the top Edge and Benchmark candidates.</td>
+      <td style="text-align: left;">Evaluation of Tests A–D Accuracy, Macro-F1, Per-class F1, and Noise/Polarity robustness across all models to identify optimal Edge and Benchmark candidates.</td>
       <td style="text-align: left;">Trained model benchmarks & candidate selection</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>7</strong></td>
       <td style="text-align: left;"><strong>MCU Optimization & Arena Verification</strong></td>
-      <td style="text-align: left;">Convert Neural models to <strong>Full-INT8 TFLite</strong> and Arduino C-headers (<code>_model.h</code>) and Classical models to <strong><code>int8</code> C-Ports</strong>; verify model size, compression, Accuracy delta, and <strong>TFLM RAM Arena (<code><= 48 KB</code>)</strong>.</td>
+      <td style="text-align: left;">Conversion of Neural models to <strong>Full-INT8 TFLite</strong> and Arduino C-headers (<code>_model.h</code>) and Classical models to <strong><code>int8</code> C-Ports</strong>; verification of model size, compression ratio, Accuracy delta, and <strong>TFLM RAM Arena (<code><= 48 KB</code>)</strong>.</td>
       <td style="text-align: left;"><code>models/optimized_models/</code> (<code>int8.tflite</code>, <code>_model.h</code>, <code>optimization_summary.json</code>)</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>8</strong></td>
-      <td style="text-align: left;"><strong>Web Dashboard & Live ECG Upload Test</strong></td>
-      <td style="text-align: left;">Inspect 3-tab model comparisons in the browser dashboard (<code>website/</code>) prior to hardware flashing, upload real ECG files to test <strong>3-layer arrhythmia detection</strong> (<code>Beat7</code> + <code>Rhythm</code> + <code>VT / Bigeminy / Pause / SVT Run</code> rules), <code>float32 vs INT8</code> outputs, and printable reports.</td>
+      <td style="text-align: left;"><strong>Web Dashboard & Live ECG Upload Testing</strong></td>
+      <td style="text-align: left;">Inspection of 3-tab model comparisons in the browser dashboard (<code>website/</code>) prior to hardware flashing, alongside live ECG file uploads to evaluate <strong>3-layer arrhythmia detection</strong> (<code>Beat7</code> + <code>Rhythm</code> + <code>VT / Bigeminy / Pause / SVT Run</code> rules), <code>float32 vs INT8</code> outputs, and printable reports.</td>
       <td style="text-align: left;">Software-level clinical & model validation</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>9</strong></td>
-      <td style="text-align: left;"><strong>Host Full ESP32-S3 Firmware</strong></td>
-      <td style="text-align: left;">Flash ESP32-S3 via Arduino IDE / PlatformIO with selected <code>Beat</code> and <code>Rhythm</code> <code>_model.h</code> headers, <strong><code>LO+/LO- SQI Gate</code></strong>, <strong><code>Rate & HRV Engine</code></strong>, <strong>3-layer pattern rules</strong>, <code>OLED</code>, and <code>Wi-Fi</code> code.</td>
+      <td style="text-align: left;"><strong>Full ESP32-S3 Firmware Deployment</strong></td>
+      <td style="text-align: left;">Flashing of the ESP32-S3 via Arduino IDE / PlatformIO with selected <code>Beat</code> and <code>Rhythm</code> <code>_model.h</code> headers, <strong><code>LO+/LO- SQI Gate</code></strong>, <strong><code>Rate & HRV Engine</code></strong>, <strong>3-layer pattern rules</strong>, <code>OLED</code>, and <code>Wi-Fi</code> firmware modules.</td>
       <td style="text-align: left;">Operational full on-device <code>ESP32-S3</code> firmware</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>10</strong></td>
-      <td style="text-align: left;"><strong>Live Device Monitoring & Report</strong></td>
-      <td style="text-align: left;">View real-time ECG waveform, BPM, arrhythmia category, and battery % on the device <strong>I2C OLED display</strong> and <strong>Wi-Fi webpage (<code>192.168.4.1</code>)</strong>, receive Buzzer alerts, and download a full <strong>ECG report</strong>.</td>
+      <td style="text-align: left;"><strong>Live Device Monitoring & Reporting</strong></td>
+      <td style="text-align: left;">Real-time display of the ECG waveform, BPM, arrhythmia category, and battery % on the device <strong>I2C OLED display</strong> and <strong>Wi-Fi webpage (<code>192.168.4.1</code>)</strong>, accompanied by Buzzer alerts and downloadable <strong>ECG reports</strong>.</td>
       <td style="text-align: left;">Real-time portable ECG monitoring & reporting</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>11</strong></td>
       <td style="text-align: left;"><strong>Final Hardware & Lab Validation</strong></td>
-      <td style="text-align: left;">Measure <strong>Inference Latency (<code>ms/beat</code>)</strong>, <strong>SRAM/Flash Footprint (<code>KB</code>)</strong>, and <strong>Power Consumption (<code>mW</code>)</strong> on the physical ESP32-S3 board and cross-check clinical accuracy against <code>Bionet CardioTouch 3000</code> (<code>.ekg/.pdf</code>) in the lab.</td>
+      <td style="text-align: left;">Measurement of <strong>Inference Latency (<code>ms/beat</code>)</strong>, <strong>SRAM/Flash Footprint (<code>KB</code>)</strong>, and <strong>Power Consumption (<code>mW</code>)</strong> on the physical ESP32-S3 board, followed by clinical cross-validation against <code>Bionet CardioTouch 3000</code> (<code>.ekg/.pdf</code>) in the laboratory.</td>
       <td style="text-align: left;">Model benchmark evaluation & clinical validation</td>
     </tr>
   </tbody>

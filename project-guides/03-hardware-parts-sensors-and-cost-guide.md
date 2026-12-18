@@ -45,16 +45,16 @@
 
 ## 4. Battery and Voltage Regulation (`Fixed` vs. `Adjustable`) Components
 
-### 4.1 Which Components Are Available to Fix the Voltage?
+### 4.1 Voltage Regulation and Stabilization Components
 
-Yes—**four types of components/options** can be used in the project to keep the voltage fixed and stable:
+Four distinct component classes are available within the project to maintain fixed, stable supply rails:
 
 | # | Voltage Component | Conversion (`Input -> Output`) | Fixed or Tuning Required? | Technical Metadata & Role | Price (BDT) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 01 | **External Fixed `3.3V` LDO Regulator (`AMS1117-3.3` / `MCP1700-3.3` / `HT7333`)** | `5.0V` (or `4.2V`) → **`Fixed 3.30V`** | **True Fixed** *(stable `3.30V` without any tuning)* | **Why useful separately:** Isolates the ECG sensor (`AD8232`) from switching noise of the board's own LDO or `MT3608` boost converter to deliver ultra-low-noise **`3.3V`** (`HT7333` / `MCP1700` provide ultra-low quiescent current and low noise) | BDT 10–30 |
 | 02 | **TP4056 Type-C Charger (`DW01A + FS8205A`)** | `5V USB` → **`Fixed 4.20V ±1%`** | **True Fixed** (for battery charging) | **Current:** `1A` default (`Rprog = 1.2 kΩ`) · Auto-cutoff, over-discharge (`~2.4V`), and short-circuit protection | BDT 32–40 |
-| 03 | **Fixed 5V Step-Up Boost Module (`CE8301` / `5V Fixed Boost`)** | `0.9V–4.5V` → **`5.0V` Pre-Fixed** | **True Fixed** *(no potentiometer; outputs `5.0V` without separate tuning)* | Eliminates risk of accidental over-voltage (`>5.5V`); typically delivers up to `~500 mA – 600 mA` (verify sufficient current rating for ESP32 Wi-Fi TX peaks) | BDT 40–80 |
-| 04 | **MT3608 DC-DC Step-Up Boost** | `2V–24V` → `Fixed 5.00V` *(after tuning)* | **Adjustable** *(must turn the trimpot initially to fix at `5.00V` using a multimeter)* | **Freq:** `1.2 MHz` · **Max Current:** `2A` · **Efficiency:** `~93%` · Adding a `100 µF` capacitor at the output reduces ripple | BDT 55–89 |
+| 03 | **Fixed 5V Step-Up Boost Module (`CE8301` / `5V Fixed Boost`)** | `0.9V–4.5V` → **`5.0V` Pre-Fixed** | **True Fixed** *(no potentiometer; outputs `5.0V` without separate tuning)* | Eliminates risk of accidental over-voltage (`>5.5V`); typically delivers up to `~500 mA – 600 mA` (if selected, sufficient current rating for ESP32 Wi-Fi TX peaks must be verified) | BDT 40–80 |
+| 04 | **MT3608 DC-DC Step-Up Boost** | `2V–24V` → `Fixed 5.00V` *(after tuning)* | **Adjustable** *(requires initial trimpot calibration with a multimeter to fix output at `5.00V`)* | **Freq:** `1.2 MHz` · **Max Current:** `2A` · **Efficiency:** `~93%` · Adding a `100 µF` capacitor at the output reduces ripple | BDT 55–89 |
 | — | **ESP32/MCU Onboard LDO Regulator** | `5.0V (VIN)` → **`Fixed 3.30V`** | **True Fixed** (built into the board) | When supplied with `5V` input, the board internally generates a fixed `3.3V` for internal circuits and the `3V3` pin | Built-in |
 
 ### 4.2 Rechargeable Batteries, Switch, and Monitoring Components
@@ -72,7 +72,7 @@ Yes—**four types of components/options** can be used in the project to keep th
 
 | # | Item | Category | Specifications & Metadata | Price (BDT) | Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 01 | **Active Buzzer (`3.3V / 5V`)** | Alert | 1 pc (`3.3V` direct without transistor or `~20–30 mA`, `2.7 kHz` fixed tone) | BDT 20–30 | Immediate audio warning when arrhythmia is detected |
+| 01 | **Active Buzzer (`3.3V / 5V`) + NPN Driver** | Alert | 1 buzzer (`~20–30 mA`, `2.7 kHz` fixed tone) + `2N2222`/`S8050` NPN transistor + `1 kΩ` base resistor (+ `1N4148` flyback diode if magnetic) | BDT 25–40 | Safe audio warning on arrhythmia without stressing `GPIO 15` |
 | 02 | **Tactile Push Button & Filter Capacitors** | Control & Filter | 2 buttons (`6×6 mm`) + 2 `100 µF (16V/25V)` electrolytic + `0.1 µF (104)` ceramic capacitors | BDT 20–30 | Screen/session switching and high/low-frequency power-line noise filtering |
 | 03 | **Alcohol Prep Pads / Cotton** | Biomedical | 1 box/bottle (`70%` Isopropyl Alcohol) | BDT 50–100 | Wiping skin sweat and oil to reduce Baseline Wander and motion noise |
 | 04 | **Jumper Wires** | Prototyping | 40+ pcs (`M-to-M` and `M-to-F`, `22–26 AWG` Dupont) | BDT 120–150 | Color-coded connections between sensor, board, display, and power modules |
@@ -86,6 +86,6 @@ Yes—**four types of components/options** can be used in the project to keep th
 
 ## 6. General Hardware Safety and Critical Technical Precautions
 
-1. **Wi-Fi and `ADC1` Pin Precaution:** On `ESP32` and `ESP32-S3`, `ADC2` channels become unusable when Wi-Fi is active; therefore, the analog ECG sensor's `OUTPUT` pin and battery voltage divider must strictly be connected to **`ADC1` pins** (and the voltage input must never exceed `3.3V`).
-2. **Voltage Tuning and Polarity:** When using `MT3608`, always verify **`5.00V`** with a multimeter before connecting it to the board's `5V (VIN)` pin; incorrect polarity or excessive voltage can damage the `3.3V` sensor and MCU.
-3. **Electrical Safety During Human Testing:** Never keep an AC wall charger or a USB cable connected to a wall-plugged laptop attached while ECG electrodes are placed on the human body—always collect data exclusively on isolated battery power.
+1. **Wi-Fi and `ADC1` Pin Precaution:** If Wi-Fi is active on `ESP32` or `ESP32-S3`, `ADC2` channels become inoperable; therefore, the analog ECG sensor's `OUTPUT` pin and battery voltage divider must strictly be connected to **`ADC1` pins**, and care must be taken that the analog input voltage never exceeds `3.3V`.
+2. **Voltage Tuning and Polarity:** If the adjustable `MT3608` boost converter is used, the output voltage must be verified at **`5.00V`** with a multimeter prior to connecting it to the board's `5V (VIN)` pin; otherwise, incorrect polarity or excessive voltage can damage the `3.3V` sensor and MCU.
+3. **Electrical Safety During Human Testing:** If ECG electrodes are placed on a human subject, the circuit must never remain attached to an AC wall charger or a USB cable connected to a wall-plugged laptop; all human subject recordings must be acquired exclusively under isolated battery power.

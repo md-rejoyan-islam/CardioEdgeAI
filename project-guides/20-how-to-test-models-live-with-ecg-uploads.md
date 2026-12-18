@@ -13,7 +13,7 @@
 ## 2. Steps to Launch the Web Server and Run Tests
 
 ### Step 1: Start the Live Inference Server
-Run the following command from the project root directory:
+The following command should be executed from the project root directory:
 
 ```bash
 cd CardioEdgeAI
@@ -22,31 +22,31 @@ cd CardioEdgeAI
 
 This command first updates the website model data using `optimize_models.py` and `export_web_models.py`, and then launches [tools/web_server.py](../tools/web_server.py) (`GET /api/models`, `POST /api/analyze`).
 
-Open in your browser:
+Subsequently, the following URLs should be opened in a browser:
 - **Live ECG File Analyzer and Report Page:** `http://localhost:8080/index.html`
 - **Trained & Optimized Model Benchmarks (3-Tab Lab):** `http://localhost:8080/models.html`
 
-> **Important:** Opening `file:///.../website/index.html` directly from the file manager will not connect the browser to the Python backend `/api/analyze`. For live file inference, you must start the server via `./tools/launch_web.sh` and access `http://localhost:8080/index.html`.
+> **Important:** Opening `file:///.../website/index.html` directly from the file manager will not connect the browser to the Python backend `/api/analyze`. For live file inference, the server must be started via `./tools/launch_web.sh`, and `http://localhost:8080/index.html` should be accessed.
 
 ---
 
 ### Step 2: File Upload and 3-Layer Analysis
 
-Upload an ECG file directly in the **Upload ECG recording** panel on [website/index.html](../website/index.html) (every trained model runs simultaneously with no extra sample-selection step and without manual model selection):
+An ECG file should be uploaded directly in the **Upload ECG recording** panel on [website/index.html](../website/index.html); accordingly, every trained model is executed simultaneously with no extra sample-selection step and without manual model selection:
 
 1. **File Selection (`Dropzone` or `browse files`):**
-   - **For WFDB files:** Select **both** `.dat` and `.hea` (or `.mat` and `.hea`) **together** (`Ctrl + Click`) to upload, or place them inside a single `.zip` archive.
+   - **For WFDB files:** Both `.dat` and `.hea` (or `.mat` and `.hea`) should be selected **together** (`Ctrl + Click`) for upload, or placed inside a single `.zip` archive.
    - **For single files:** A single `.csv`, `.txt`, `.edf`, `.wav`, or `.mat` file is sufficient. *(Note: Uploading `.scp` / `.ecg` binaries prompts instructions to convert them to `CSV` or `WFDB` before uploading.)*
 2. **Recording info (Optional):**
    - `Patient ID`, `Age`, `Sex`, and if needed `Sample rate Fs (Hz)` (`auto` default — automatically determined from `.hea`, `.edf`, `.wav`, or 2-column CSV). *(Note: if `Age < 12` is entered, the analyzer appends a pediatric heart-rate threshold notice because the `< 60 / > 100 BPM` rules reflect adult resting limits.)*
-3. **Analyze ECG (All Models) →** and **↺ Reset:**
-   - Clicking **Analyze ECG (All Models) →** executes **all trained models on disk (`models/trained_models/` and `models/rhythm_models/`)** using `NeuroKit2` R-peak detection + signal-quality/short-clip (`< 10 s`) checks and displays analysis across 3 layers:
+3. **Analyze ECG (All Models) and Reset:**
+   - Selecting **Analyze ECG (All Models)** executes **all trained models on disk (`models/trained_models/` and `models/rhythm_models/`)** using `NeuroKit2` R-peak detection + signal-quality/short-clip (`< 10 s`) checks and displays analysis across 3 layers:
      - **Beat Layer:** `beat` (`N, S, V`) and/or `beat7` (`N, L [LBBB], R [RBBB], S, V, F, Q`)
-     - **Rhythm Layer (`6` classes):** `SR, AFIB, AFL, BRADY, TACHY, OTHER` (averaged predictions across all beats in the recording)
+     - **Rhythm Layer (`4` classes + Rate Engine):** `SR, AFIB, AFL, OTHER` (prioritizing multi-beat sequence models `9/10` averaged across the recording) plus independent `Bradycardia (< 60 BPM)` / `Tachycardia (> 100 BPM)` Rate Engine
      - **Pattern Rules (`0 KB` ML):** `Ventricular Tachycardia (VT)` (`3+` consecutive `V`), `Bigeminy / Couplet` (`N-V-N-V` or `2+` consecutive `V`), `Sinus Pause / Arrest` (`RR > 2.0 s`), and `PAC Run / SVT Trigger` (`3+` consecutive `S`)
    - Simultaneously, **`Unoptimized (float32)` vs. `Optimized (INT8)`** results for every model are displayed along with `Macro`/`Per-Class` beat distributions, confidence, `ms/beat`, size (`KB`), and `f32 vs INT8 Match %`.
-   - Clicking **↺ Reset** (or **↺ New analysis**) clears previous results at any time (and the 3-tab `models.html` page is dedicated to benchmark comparisons).
-4. Inspect the full waveform under **Signal & beats** and **Analysis report**, and use **🖨 ECG printout report** → **⬇ Download PNG** or **🖨 Print** to save the report.
+   - Selecting **Reset** (or **New analysis**) clears previous results at any time (while the 3-tab `models.html` page is dedicated to benchmark comparisons).
+4. The full waveform should be inspected under **Signal & beats** and **Analysis report**, and **ECG printout report** → **Download PNG** or **Print** can be used to save the report.
 
 ---
 
@@ -58,7 +58,7 @@ The server's [live_analyze.py](../src/evaluation/live_analyze.py) parses uploade
   <thead>
     <tr>
       <th style="text-align: left;">Format</th>
-      <th style="text-align: left;">How to Upload</th>
+      <th style="text-align: left;">Upload Method</th>
       <th style="text-align: left;">Internal Data Structure &amp; Sample Rate (Fs) Rules</th>
     </tr>
   </thead>
@@ -76,7 +76,7 @@ The server's [live_analyze.py](../src/evaluation/live_analyze.py) parses uploade
     <tr>
       <td style="text-align: left;"><strong>Standalone <code>.mat</code></strong></td>
       <td style="text-align: left;">A single <code>.mat</code> file</td>
-      <td style="text-align: left;">MATLAB struct (<code>ECG.data</code>) or 1D/2D numeric array (length <code>&gt;= 100</code>). Assumes <code>Lead II</code> and <code>500 Hz</code> for 12-lead arrays; enter <code>Fs (Hz)</code> in the UI if different.</td>
+      <td style="text-align: left;">MATLAB struct (<code>ECG.data</code>) or 1D/2D numeric array (length <code>&gt;= 100</code>). Assumes <code>Lead II</code> and <code>500 Hz</code> for 12-lead arrays; if the sampling rate differs, <code>Fs (Hz)</code> should be specified in the UI.</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong><code>.csv</code> / <code>.txt</code></strong></td>
@@ -108,16 +108,16 @@ The server's [live_analyze.py](../src/evaluation/live_analyze.py) parses uploade
 
 ---
 
-## 4. Does Uploading Data from Any of the 9 Datasets Work?
+## 4. Compatibility Across the Nine Supported Datasets
 
-**Yes—ECG recordings from all 9 datasets work in live testing** (verified with actual files from each dataset). The required file combinations and 2 expected exceptions are listed below:
+**ECG recordings from all 9 datasets are supported in live testing** (verified with actual files from each dataset). The required file combinations and 2 expected exceptions are listed below:
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
     <tr>
       <th style="text-align: center;">#</th>
       <th style="text-align: left;">Dataset &amp; Folder</th>
-      <th style="text-align: left;">Files to Upload Together</th>
+      <th style="text-align: left;">Required Paired / Archive Files</th>
       <th style="text-align: left;">Operational Status &amp; Verified Examples</th>
     </tr>
   </thead>
@@ -168,7 +168,7 @@ The server's [live_analyze.py](../src/evaluation/live_analyze.py) parses uploade
       <td style="text-align: center;"><strong>8</strong></td>
       <td style="text-align: left;"><strong>PhysioNet Challenge 2017</strong><br><code>data/raw/challenge2017/training2017/</code></td>
       <td style="text-align: left;"><code>A*.mat</code> + <code>A*.hea</code></td>
-      <td style="text-align: left;"><strong>Fully functional</strong> (<code>300 Hz, ECG</code>) — e.g., <code>A00001</code>. <em>(If uploading <code>.mat</code> alone, set <code>Fs = 300</code> in the UI.)</em></td>
+      <td style="text-align: left;"><strong>Fully functional</strong> (<code>300 Hz, ECG</code>) — e.g., <code>A00001</code>. <em>(If uploading <code>.mat</code> alone, <code>Fs = 300</code> should be specified in the UI.)</em></td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>9</strong></td>
@@ -183,15 +183,15 @@ The server's [live_analyze.py](../src/evaluation/live_analyze.py) parses uploade
 
 ## 5. Command-Line (CLI) File Testing and Automated Tests
 
-To test a `.csv`/`.txt`/`.wav` file directly from the command line without a web browser:
+To test a `.csv`/`.txt`/`.wav` file directly from the command line without a web browser, the following command should be executed:
 
 ```bash
 .venv/bin/python -I src/data/cardiotouch.py --file path/to/recording.csv
 ```
 
-*(The same script now loads the latest INT8 model from `models/optimized_models/` or `models/trained_models/`.)*
+*(The same script loads the latest INT8 model from `models/optimized_models/` or `models/trained_models/`.)*
 
-To verify the entire live inference and watch-folder pipeline together:
+To verify the entire live inference and watch-folder pipeline together, the automated test suite should be executed:
 
 ```bash
 .venv/bin/python -I tests/test_live_pipeline.py

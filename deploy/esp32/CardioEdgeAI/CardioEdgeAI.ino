@@ -104,10 +104,21 @@ void setup() {
     Serial.println("AllocateTensors failed - increase kTensorArenaSize");
     while (true) {}
   }
-  // input(0) = beat window (360,1) int8; input(1) = RR features (4,) int8
-  sig_input = interpreter->input(0);
-  rr_input  = interpreter->input(1);
-  output    = interpreter->output(0);
+  // Bind window (360 bytes) and RR (4 bytes) inputs dynamically by tensor byte size
+  // so TFLite graph input reordering across TF versions never swaps inputs.
+  sig_input = nullptr;
+  rr_input  = nullptr;
+  for (size_t i = 0; i < interpreter->inputs_size(); i++) {
+    TfLiteTensor* t = interpreter->input(i);
+    if (!t || t->type != kTfLiteInt8) continue;
+    if (t->bytes == (size_t)kWindowLen && !sig_input) sig_input = t;
+    else if (t->bytes == 4 && !rr_input) rr_input = t;
+  }
+  output = interpreter->output(0);
+  if (!sig_input || !rr_input || !output || output->type != kTfLiteInt8 || output->bytes != 3) {
+    Serial.println("Model tensor shape/type mismatch (expected int8[360] + int8[4] -> int8[3])");
+    while (true) {}
+  }
   Serial.println("CardioEdgeAI ready. Classes: 0=N 1=S 2=V");
 }
 

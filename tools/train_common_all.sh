@@ -74,7 +74,7 @@ for group in "${NN_GROUPS[@]}"; do
   done
   if [ ${#pending[@]} -gt 0 ]; then
     run "networks: ${pending[*]}" $PY -I src/models/train_common_nn.py \
-        --models "$(joined "${pending[@]}")" --threads "$threads" "${pass[@]}" "${smoke[@]}"
+        --models "$(joined "${pending[@]}")" --stop-on macro_f1 --threads "$threads" "${pass[@]}" "${smoke[@]}"
   fi
 done
 echo "=== $(date '+%H:%M:%S') finished — log: $log ===" | tee -a "$log"

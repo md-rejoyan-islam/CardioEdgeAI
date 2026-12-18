@@ -6,6 +6,8 @@
 
 ## 1. Current Firmware vs. Finished Device Modules
 
+Basic real-time serial inference is implemented in [`CardioEdgeAI.ino`](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino); integration of the `SQI Gate`, `Rate & HRV Engine`, `I2C OLED`, `Buzzer`, `Battery %`, and `Wi-Fi SoftAP` web dashboard modules will be completed in upcoming phases.
+
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
     <tr>
@@ -23,31 +25,31 @@
     <tr>
       <td style="text-align: left;"><strong>AI Beat &amp; Rhythm Inference</strong></td>
       <td style="text-align: left;">Active (<code>beat</code> <code>N/S/V</code> <code>INT8</code> TFLM, <code>48 KB</code> Arena, Serial print)</td>
-      <td style="text-align: left;"><code>beat</code>/<code>beat7</code> (<code>N/L/R/S/V/F/Q</code>) + <code>6-Class Rhythm</code> + pattern rules (<code>VT, Bigeminy, Pause, SVT</code>) on clean beats passing <code>SQI Gate</code></td>
+      <td style="text-align: left;"><code>beat</code>/<code>beat7</code> (<code>N/L/R/S/V/F/Q</code>) + <code>6-Class Rhythm</code> + pattern rules (<code>VT, Bigeminy, Pause, SVT</code>) on clean beats passing <code>SQI Gate</code> (upcoming phases)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong><code>SQI Gate</code> &amp; <code>LO+/LO-</code></strong></td>
-      <td style="text-align: left;">Absent</td>
+      <td style="text-align: left;">Will be integrated in upcoming phases</td>
       <td style="text-align: left;">Checks <code>GPIO 6/7</code> (<code>LO+/LO-</code>), flat-line, and clipping to reject noisy beats</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>Rate &amp; HRV Engine</strong></td>
-      <td style="text-align: left;">Prints <code>rr_pre/rr_post</code> only</td>
+      <td style="text-align: left;">Prints <code>rr_pre/rr_post</code> only (full engine in upcoming phases)</td>
       <td style="text-align: left;">Mean <code>BPM</code> from last <code>8–16</code> beats, Bradycardia (<code>&lt;60</code>) &amp; Tachycardia (<code>&gt;100</code>) flags</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>I2C OLED Display &amp; Buzzer</strong></td>
-      <td style="text-align: left;">Absent</td>
+      <td style="text-align: left;">Will be integrated in upcoming phases</td>
       <td style="text-align: left;">2-screen display + Lead-Off/Arrhythmia Inverted flash + <code>GPIO 15</code> Buzzer beep</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>Battery % Monitoring</strong></td>
-      <td style="text-align: left;">Absent</td>
+      <td style="text-align: left;">Will be integrated in upcoming phases</td>
       <td style="text-align: left;">Live <code>0–100%</code> and voltage (<code>V</code>) computation from <code>GPIO 5</code> voltage divider</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>Wi-Fi Web Dashboard &amp; Reports</strong></td>
-      <td style="text-align: left;">Absent</td>
+      <td style="text-align: left;">Will be integrated in upcoming phases</td>
       <td style="text-align: left;"><code>SoftAP (192.168.4.1)</code> + WebSocket/HTTP live waveform, categories, and report download</td>
     </tr>
   </tbody>
@@ -112,7 +114,7 @@ Using Push Button (`GPIO 16`), two display modes and emergency alerts are shown 
 
 ### 4.1 Connection Method (Without Internet)
 1. On boot, the `ESP32-S3` creates its own Wi-Fi Access Point (e.g., SSID: `CardioEdge-Monitor`, default IP: **`192.168.4.1`**).
-2. Connect a mobile phone or local computer to that Wi-Fi network and open `http://192.168.4.1` in a browser to access the live dashboard directly.
+2. A mobile phone or local computer should be connected to that Wi-Fi network, after which opening `http://192.168.4.1` in a browser provides direct access to the live dashboard.
 
 ### 4.2 Core Web Dashboard Features
 - **Live Waveform and Telemetry:** Smooth scrolling ECG graph via WebSocket (`50–60 Hz` display-downsampled buffer), live BPM, detected arrhythmia category, and battery % (`0–100%`).
@@ -123,7 +125,7 @@ Using Push Button (`GPIO 16`), two display modes and emergency alerts are shown 
 
 ## 5. Required Arduino / PlatformIO Libraries for Complete Firmware
 
-When adding OLED and Wi-Fi dashboard support to [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino), the following libraries must be added to `platformio.ini` (`lib_deps`) or installed via the Arduino Library Manager:
+When OLED and Wi-Fi dashboard support are integrated into [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) in upcoming phases, the following libraries should be added to `platformio.ini` (`lib_deps`) or installed via the Arduino Library Manager:
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
@@ -148,4 +150,4 @@ When adding OLED and Wi-Fi dashboard support to [`deploy/esp32/CardioEdgeAI/Card
   </tbody>
 </table>
 
-*(Memory Note: When running `Wi-Fi + WebServer + OLED + TFLM` simultaneously on the `ESP32-S3 N16R8`, selecting `Huge APP (3MB No OTA/1MB SPIFFS)` as the Partition Scheme in PlatformIO / Arduino ensures sufficient Flash space and reduces pressure on the internal `512 KB SRAM`.)*
+*(Memory & Partition Consideration: On the `ESP32-S3 N16R8`, selecting `Huge APP (3MB No OTA/1MB SPIFFS)` accommodates lightweight INT8 Neural models (`6`: `23.5 KB`, `7`: `22.4 KB`, `10kd`) alongside `Wi-Fi + WebServer + OLED + TFLM`; however, if the Classical `2-MCU` C-port (`3.05–3.36 MB`) is deployed, careful attention must be paid to Flash capacity because it exceeds the `3 MB Huge APP` slot and requires a custom `16 MB` Flash partition table. Similarly, if dual-model execution (`beat/beat7` + `rhythm`) is enabled, careful attention must be paid to internal SRAM limits: either a single `~48 KB` `tensor_arena` should be shared across sequential invokes, or the second interpreter's arena and ring buffers should be allocated in the `N16R8`'s `8 MB Octal PSRAM` via `ps_malloc` so that internal `512 KB SRAM` remains available for `Wi-Fi + WebServer`.)*
