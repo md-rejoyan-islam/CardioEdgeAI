@@ -1,203 +1,6 @@
 {
   "tflite_micro": "dfa2fe5",
   "models": {
-    "1": {},
-    "10": {
-      "int8": {
-        "ops": {
-          "ADD": 2,
-          "BATCH_MATMUL": 8,
-          "CONCATENATION": 2,
-          "CONV_2D": 15,
-          "FULLY_CONNECTED": 52,
-          "MAX_POOL_2D": 15,
-          "MEAN": 5,
-          "MUL": 4,
-          "PACK": 18,
-          "QUANTIZE": 37,
-          "RESHAPE": 10,
-          "SHAPE": 10,
-          "SOFTMAX": 5,
-          "STRIDED_SLICE": 10
-        },
-        "unsupported": [],
-        "file_bytes": 81272,
-        "arena": 51632,
-        "inputs": [
-          "int8[1,360,1]",
-          "int8[1,360,1]",
-          "int8[1,360,1]",
-          "int8[1,360,1]",
-          "int8[1,360,1]",
-          "int8[1,4]"
-        ],
-        "ms": {
-          "mean": 38.6363,
-          "median": 35.7463,
-          "p95": 59.2969
-        },
-        "runs": 1,
-        "exit": 0,
-        "stderr": ""
-      },
-      "float32": {
-        "ops": {
-          "ADD": 2,
-          "BATCH_MATMUL": 8,
-          "CONCATENATION": 2,
-          "CONV_2D": 15,
-          "FULLY_CONNECTED": 52,
-          "MAX_POOL_2D": 15,
-          "MEAN": 5,
-          "MUL": 4,
-          "PACK": 18,
-          "RESHAPE": 10,
-          "SHAPE": 10,
-          "SOFTMAX": 5,
-          "STRIDED_SLICE": 10
-        },
-        "unsupported": [],
-        "file_bytes": 103704,
-        "arena": 72736,
-        "inputs": [
-          "float32[1,360,1]",
-          "float32[1,4]",
-          "float32[1,360,1]",
-          "float32[1,360,1]",
-          "float32[1,360,1]",
-          "float32[1,360,1]"
-        ],
-        "ms": {
-          "mean": 13.3104,
-          "median": 12.1518,
-          "p95": 20.7183
-        },
-        "runs": 1,
-        "exit": 0,
-        "stderr": ""
-      }
-    },
-    "10kd": {
-      "int8": {
-        "ops": {
-          "CONCATENATION": 1,
-          "CONV_2D": 3,
-          "FULLY_CONNECTED": 2,
-          "MAX_POOL_2D": 3,
-          "MEAN": 1,
-          "PACK": 1,
-          "QUANTIZE": 2,
-          "RESHAPE": 1,
-          "SHAPE": 1,
-          "SOFTMAX": 1,
-          "STRIDED_SLICE": 1
-        },
-        "unsupported": [],
-        "file_bytes": 24792,
-        "arena": 13488,
-        "inputs": [
-          "int8[1,360,1]",
-          "int8[1,4]"
-        ],
-        "ms": {
-          "mean": 7.3859,
-          "median": 6.768,
-          "p95": 11.3174
-        },
-        "runs": 1,
-        "exit": 0,
-        "stderr": ""
-      },
-      "float32": {
-        "ops": {
-          "CONCATENATION": 1,
-          "CONV_2D": 3,
-          "FULLY_CONNECTED": 2,
-          "MAX_POOL_2D": 3,
-          "MEAN": 1,
-          "PACK": 1,
-          "RESHAPE": 1,
-          "SHAPE": 1,
-          "STRIDED_SLICE": 1
-        },
-        "unsupported": [],
-        "file_bytes": 51304,
-        "arena": 38608,
-        "inputs": [
-          "float32[1,4]",
-          "float32[1,360,1]"
-        ],
-        "ms": {
-          "mean": 2.8009,
-          "median": 2.7264,
-          "p95": 4.3581
-        },
-        "runs": 1,
-        "exit": 0,
-        "stderr": ""
-      }
-    },
-    "2": {},
-    "3l": {},
-    "3x": {},
-    "4l": {},
-    "4r": {},
-    "5": {
-      "int8": {
-        "ops": {
-          "CONV_2D": 3,
-          "FULLY_CONNECTED": 2,
-          "MAX_POOL_2D": 3,
-          "MEAN": 1,
-          "PACK": 1,
-          "RESHAPE": 1,
-          "SHAPE": 1,
-          "SOFTMAX": 1,
-          "STRIDED_SLICE": 1
-        },
-        "unsupported": [],
-        "file_bytes": 23744,
-        "arena": 12960,
-        "inputs": [
-          "int8[1,360,1]"
-        ],
-        "ms": {
-          "mean": 7.2423,
-          "median": 6.4036,
-          "p95": 11.8276
-        },
-        "runs": 1,
-        "exit": 0,
-        "stderr": ""
-      },
-      "float32": {
-        "ops": {
-          "CONV_2D": 3,
-          "FULLY_CONNECTED": 2,
-          "MAX_POOL_2D": 3,
-          "MEAN": 1,
-          "PACK": 1,
-          "RESHAPE": 1,
-          "SHAPE": 1,
-          "SOFTMAX": 1,
-          "STRIDED_SLICE": 1
-        },
-        "unsupported": [],
-        "file_bytes": 50828,
-        "arena": 38528,
-        "inputs": [
-          "float32[1,360,1]"
-        ],
-        "ms": {
-          "mean": 2.7075,
-          "median": 2.5622,
-          "p95": 3.8542
-        },
-        "runs": 1,
-        "exit": 0,
-        "stderr": ""
-      }
-    },
     "6": {
       "int8": {
         "ops": {
@@ -214,16 +17,16 @@
           "STRIDED_SLICE": 1
         },
         "unsupported": [],
-        "file_bytes": 24560,
+        "file_bytes": 24096,
         "arena": 13488,
         "inputs": [
-          "int8[1,360,1]",
-          "int8[1,4]"
+          "int8[1,4]",
+          "int8[1,360,1]"
         ],
         "ms": {
-          "mean": 7.3387,
-          "median": 6.9242,
-          "p95": 11.211
+          "mean": 15.4603,
+          "median": 15.89,
+          "p95": 20.2257
         },
         "runs": 1,
         "exit": 0,
@@ -243,16 +46,16 @@
           "STRIDED_SLICE": 1
         },
         "unsupported": [],
-        "file_bytes": 51712,
+        "file_bytes": 51068,
         "arena": 38768,
         "inputs": [
           "float32[1,4]",
           "float32[1,360,1]"
         ],
         "ms": {
-          "mean": 2.155,
-          "median": 2.0811,
-          "p95": 2.588
+          "mean": 4.6024,
+          "median": 4.6833,
+          "p95": 5.6894
         },
         "runs": 1,
         "exit": 0,
@@ -276,16 +79,16 @@
           "STRIDED_SLICE": 1
         },
         "unsupported": [],
-        "file_bytes": 23184,
+        "file_bytes": 22904,
         "arena": 17520,
         "inputs": [
-          "int8[1,360,1]",
-          "int8[1,4]"
+          "int8[1,4]",
+          "int8[1,360,1]"
         ],
         "ms": {
-          "mean": 2.9801,
-          "median": 2.703,
-          "p95": 5.3618
+          "mean": 5.86,
+          "median": 5.8463,
+          "p95": 7.0336
         },
         "runs": 1,
         "exit": 0,
@@ -306,16 +109,16 @@
           "STRIDED_SLICE": 1
         },
         "unsupported": [],
-        "file_bytes": 30204,
+        "file_bytes": 29700,
         "arena": 51440,
         "inputs": [
           "float32[1,4]",
           "float32[1,360,1]"
         ],
         "ms": {
-          "mean": 0.8377,
-          "median": 0.8235,
-          "p95": 0.9361
+          "mean": 1.637,
+          "median": 1.6246,
+          "p95": 2.0819
         },
         "runs": 1,
         "exit": 0,
@@ -339,16 +142,16 @@
           "STRIDED_SLICE": 1
         },
         "unsupported": [],
-        "file_bytes": 57784,
+        "file_bytes": 55968,
         "arena": 19792,
         "inputs": [
-          "int8[1,360,1]",
-          "int8[1,4]"
+          "int8[1,4]",
+          "int8[1,360,1]"
         ],
         "ms": {
-          "mean": 13.2957,
-          "median": 11.9308,
-          "p95": 21.1099
+          "mean": 25.6553,
+          "median": 26.8791,
+          "p95": 33.0033
         },
         "runs": 1,
         "exit": 0,
@@ -369,16 +172,16 @@
           "STRIDED_SLICE": 1
         },
         "unsupported": [],
-        "file_bytes": 135292,
+        "file_bytes": 133320,
         "arena": 53712,
         "inputs": [
           "float32[1,4]",
           "float32[1,360,1]"
         ],
         "ms": {
-          "mean": 4.3643,
-          "median": 4.0108,
-          "p95": 6.1121
+          "mean": 7.9717,
+          "median": 8.0771,
+          "p95": 9.4576
         },
         "runs": 1,
         "exit": 0,
@@ -405,20 +208,20 @@
           "TANH": 5
         },
         "unsupported": [],
-        "file_bytes": 68048,
-        "arena": 44944,
+        "file_bytes": 67792,
+        "arena": 55184,
         "inputs": [
           "int8[1,360,1]",
+          "int8[1,4]",
           "int8[1,360,1]",
           "int8[1,360,1]",
           "int8[1,360,1]",
-          "int8[1,360,1]",
-          "int8[1,4]"
+          "int8[1,360,1]"
         ],
         "ms": {
-          "mean": 36.7899,
-          "median": 32.8402,
-          "p95": 56.8541
+          "mean": 64.0159,
+          "median": 61.9441,
+          "p95": 90.1603
         },
         "runs": 1,
         "exit": 0,
@@ -442,8 +245,8 @@
           "TANH": 5
         },
         "unsupported": [],
-        "file_bytes": 107772,
-        "arena": 67904,
+        "file_bytes": 106912,
+        "arena": 109408,
         "inputs": [
           "float32[1,360,1]",
           "float32[1,4]",
@@ -453,9 +256,9 @@
           "float32[1,360,1]"
         ],
         "ms": {
-          "mean": 13.7382,
-          "median": 12.9762,
-          "p95": 18.0574
+          "mean": 14.6272,
+          "median": 13.7093,
+          "p95": 19.9229
         },
         "runs": 1,
         "exit": 0,

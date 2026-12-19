@@ -23,6 +23,11 @@ from src.config import SAMPLING_RATE_HZ  # noqa: E402
 from src.data import slim_master  # noqa: E402
 from src.models import common_data  # noqa: E402
 
+# --- CI guard: skip cleanly when the (gitignored) dataset files are absent ---
+if not any(p.is_file() for p in common_data.RHYTHM_FILES):
+    print("SKIP test_common_tasks: master npz files not present (data/ is gitignored; run where the dataset exists)")
+    sys.exit(0)
+
 RNG = np.random.default_rng(0)
 BEAT7 = ("N", "L", "R", "S", "V", "F", "Q")
 RHYTHM = ("SR", "AFIB", "AFL", "OTHER")

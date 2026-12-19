@@ -10,7 +10,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 md_files = sorted(REPO.rglob("*.md"))
-md_files = [f for f in md_files if ".git" not in f.parts]
+md_files = [
+    f for f in md_files
+    if ".git" not in f.parts and ".cache" not in f.parts  # vendored scratch clones (tflite-micro flatbuffers docs)
+]
 
 broken, checked = [], 0
 for f in md_files:

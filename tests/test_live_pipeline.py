@@ -18,6 +18,12 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+
+# --- CI guard: skip cleanly when the raw recording / exported models are absent ---
+_needed = [REPO / "data" / "raw" / "mitdb", REPO / "models" / "optimized_models" / "models"]
+if not all(p.is_dir() for p in _needed):
+    print("SKIP test_live_pipeline: data/raw/mitdb and/or exported models not present (gitignored artifacts)")
+    sys.exit(0)
 sys.path.append(str(REPO))
 
 import numpy as np  # noqa: E402
