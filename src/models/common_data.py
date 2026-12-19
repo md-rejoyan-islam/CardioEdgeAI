@@ -222,8 +222,8 @@ def masks(beats: dict, extra: bool = False, deploy: bool = False, task: str | No
     return out
 
 
-def class_weights(y_fit: np.ndarray, task: str = "beat", mode: str = "v1") -> dict:
-    """{class: weight} for training (`mode`: `v1` preserves DS1/DS2 minority loss share; `smoothed` uses n_c^-0.65)."""
+def class_weights(y_fit: np.ndarray, task: str = "beat", mode: str = "smoothed") -> dict:
+    """{class: weight} for training (`mode`: `smoothed` (default) uses active-fit n_c^-0.65; `v1` preserves the legacy DS1/DS2 minority loss share for reproducing old runs)."""
     cls_tuple = classes_for(task)
     k = len(cls_tuple)
     counts = np.bincount(y_fit, minlength=k)

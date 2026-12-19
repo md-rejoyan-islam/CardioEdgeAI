@@ -103,7 +103,7 @@ The server's [live_analyze.py](../src/evaluation/live_analyze.py) parses uploade
 
 ### Minimum Requirements for Uploaded Data
 - Recording duration must be at least **`1.5` seconds**, and the signal must contain at least **`2` R-peaks** and one complete beat window (`R-0.4s` to `R+0.6s`, i.e., `360` samples @ `360 Hz`).
-- Maximum upload file size limit is `128 MB`.
+- Maximum upload file size limit is `16 MB` (raised from `128 MB` — each analysis runs real TF inference, so the cap plus a 2-slot concurrency gate keep the demo server memory-safe; increase only behind a reverse proxy).
 - During processing, the server automatically resamples the signal to `360 Hz`, applies a `0.5–40 Hz` bandpass filter, and performs full-recording Z-score normalization—so raw voltages (`mV` or `µV`) can be supplied directly.
 
 ---

@@ -115,7 +115,7 @@ pip install -r requirements.txt
       <td style="text-align: left;">R-peak detection in unannotated databases (<code>khamis2016</code>, <code>neurokit</code>, <code>pantompkins1985</code>)</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><code>tensorflow==2.22.0rc0</code></td>
+      <td style="text-align: left;"><code>tensorflow==2.22.0</code></td>
       <td style="text-align: left;">Neural model (<code>5–10kd</code>) training, <code>Full-INT8</code> quantization, and TFLite benchmarking</td>
     </tr>
     <tr>

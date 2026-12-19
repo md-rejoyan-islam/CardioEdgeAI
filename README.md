@@ -187,7 +187,7 @@ Nine public databases processed through one deterministic signal path (`360 Hz`,
 | MIT-BIH Arrhythmia | 109,436 | 90,581 | 2,780 | 7,235 | 802 | 8,038 | 0 | 40,727 / 10,265 / 58,444 |
 | PTB-XL | 242,785 | 53,775 | – | – | – | – | 189,010 | 169,573 / 24,247 / 48,965 |
 | Chapman-Shaoxing | 548,056 | 66,402 | – | – | – | – | 481,654 | 384,449 / 54,150 / 109,457 |
-| MIT-BIH Atrial Fibrillation | 1,130,164 | – | – | – | – | – | 1,130,164 | 806,399 / 105,763 / 218,002 |
+| MIT-BIH Atrial Fibrillation *(25-rec local subset of the official 234 — supplementary)* | 1,130,164 | – | – | – | – | – | 1,130,164 | 806,399 / 105,763 / 218,002 |
 | SVDB | 184,483 | 162,246 | 12,196 | 9,939 | 23 | 79 | 0 | 130,747 / 18,174 / 35,562 |
 | INCART | 175,783 | 153,596 | 1,958 | 20,004 | 219 | 6 | 0 | 131,668 / 13,062 / 31,053 |
 | CPSC 2018 | 137,706 | 16,506 | – | – | – | – | 121,200 | 97,200 / 13,710 / 26,796 |
@@ -296,7 +296,7 @@ CardioEdgeAI/
 ├── machine/                # lab CardioTouch 3000 photos, manuals, electrode & acquisition protocol
 ├── docs/                   # PHASE1–7, RESULTS, DATASETS, COMMON_MODELS, LIVE_DEMO, thesis docx plans
 ├── project-guides/         # Step-by-step project workflow, models, Colab, hardware & live testing guides
-├── requirements.txt        # pinned dependencies (Python 3.14 · TensorFlow 2.22.0rc0)
+├── requirements.txt        # pinned dependencies (Python 3.14 · TensorFlow 2.22.0)
 └── CITATION.cff · LICENSE (MIT)
 ```
 

@@ -5,7 +5,7 @@ scikit-learn==1.9.1
 matplotlib==3.11.1
 wfdb==4.3.1
 neurokit2==0.2.13
-# first TensorFlow release line with Python 3.14 wheels
-tensorflow==2.22.0rc0
+# TF 2.22 = first stable line with Python 3.14 wheels (was 2.22.0rc0 — never ship rc)
+tensorflow==2.22.0
 pyserial==3.5
 jupyterlab

@@ -216,10 +216,10 @@ def test_class_weights() -> None:
     assert len(common_data.CLASSES) == len(common_data.V1_WEIGHTS) == len(common_data.V1_COUNTS) == 3
     assert common_data.V1_COUNTS[2] == 3_150
     v1 = np.repeat(np.arange(3), common_data.V1_COUNTS)
-    weights = common_data.class_weights(v1)
+    weights = common_data.class_weights(v1, mode="v1")
     assert all(abs(weights[c] - common_data.V1_WEIGHTS[c]) < 1e-12 for c in range(3))
     grown = np.repeat(np.arange(3), (474_512, 10_577, 26_195))          # the eight-database training set
-    weights = common_data.class_weights(grown)
+    weights = common_data.class_weights(grown, mode="v1")
     counts = np.bincount(grown, minlength=3)
     for c in range(3):
         share = weights[c] * counts[c] / sum(w * n for w, n in zip(weights.values(), counts))
@@ -227,6 +227,14 @@ def test_class_weights() -> None:
                     / sum(w * n for w, n in zip(common_data.V1_WEIGHTS, common_data.V1_COUNTS)))
         assert abs(share - v1_share) < 1e-12
     assert 0.2 < weights[2] < 0.3 and 0.5 < weights[1] < 0.7 and 0.04 < weights[0] < 0.05
+
+    # The DEFAULT recipe is now smoothed inverse-frequency from the active
+    # counts (v1 stays opt-in for reproducing legacy runs).
+    default = common_data.class_weights(grown)
+    total = grown.size
+    for c, n in enumerate((474_512, 10_577, 26_195)):
+        expected = float(np.clip((total / (3 * n)) ** 0.65, 0.25, 15.0))
+        assert abs(default[c] - expected) < 1e-9
 
 
 def test_noise() -> None:

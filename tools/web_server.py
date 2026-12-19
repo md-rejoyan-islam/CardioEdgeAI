@@ -30,7 +30,13 @@ if str(REPO) not in sys.path:
 
 from src.evaluation.live_analyze import analyze_real_sample, analyze_uploaded_ecg, list_real_samples  # noqa: E402
 
-MAX_UPLOAD_BYTES = 128 * 1024 * 1024  # 128 MB
+MAX_UPLOAD_BYTES = 16 * 1024 * 1024  # 16 MB — demo-scale uploads; raise only behind a reverse proxy
+
+# Each /api/analyze call loads/runs TF models (hundreds of MB of RAM).
+# ThreadingHTTPServer spawns a thread per connection — without a gate, a few
+# parallel uploads can exhaust memory on the demo machine.
+import threading
+_ANALYZE_SLOTS = threading.BoundedSemaphore(2)
 
 
 def _parse_multipart(content_type: str, body: bytes) -> tuple[list[tuple[str, bytes]], dict[str, str]]:
@@ -88,10 +94,16 @@ class CardioHandler(SimpleHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {self.path}"})
             return
 
+        if not _ANALYZE_SLOTS.acquire(blocking=False):
+            self._send_json(
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                {"error": "Server busy — another analysis is running. Try again in a moment."},
+            )
+            return
         try:
             length = int(self.headers.get("Content-Length") or "0")
             if length <= 0 or length > MAX_UPLOAD_BYTES:
-                raise ValueError(f"Invalid upload size ({length} bytes).")
+                raise ValueError(f"Invalid upload size ({length} bytes). Max {MAX_UPLOAD_BYTES // (1024*1024)} MB.")
             content_type = self.headers.get("Content-Type") or ""
             body = self.rfile.read(length)
             files, fields = _parse_multipart(content_type, body)
@@ -122,6 +134,8 @@ class CardioHandler(SimpleHTTPRequestHandler):
         except Exception as err:  # noqa: BLE001
             traceback.print_exc()
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
+        finally:
+            _ANALYZE_SLOTS.release()
 
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         # Keep console clean; only log API requests or errors
@@ -136,6 +150,10 @@ def main() -> None:
     args = parser.parse_args()
 
     server = ThreadingHTTPServer((args.host, args.port), CardioHandler)
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print("WARNING: binding a non-localhost address. This server has NO auth and NO rate"
+              " limiting — exposing it directly to a network is unsafe. Put it behind a"
+              " reverse proxy with auth and size limits first.")
     print(f"CardioEdgeAI live server listening on http://{args.host}:{args.port}")
     try:
         server.serve_forever()

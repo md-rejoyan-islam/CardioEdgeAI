@@ -1,5 +1,14 @@
 """MIT-BIH Atrial Fibrillation Database -> common beat format (…/afdb/).
 
+SUPPLEMENTARY SUBSET NOTE: the local data/raw/afdb/ copy holds 25 recordings
+(23 with signals) — a small subset of the official 234-recording PhysioNet
+database (https://physionet.org/content/afdb/1.0.0/), selected for long AF/AFL
+episodes. Treat AFDB numbers from this repo as coming from the subset, not the
+full database. To upgrade to the complete database:
+    wget -r -N -c -np https://physionet.org/files/afdb/1.0.0/
+    # then move the *.dat/*.atr/*.qrs(*c) files into data/raw/afdb/ and re-run
+    # slim_master.py / validate_master.py to rebuild the rhythm master.
+
 One shard per record (about 10 hours), converted one at a time: a record is
 resampled (250 -> 360 Hz) and zero-phase filtered as a whole, exactly like the
 30-minute MIT-BIH records.

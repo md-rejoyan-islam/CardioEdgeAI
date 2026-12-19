@@ -192,14 +192,20 @@ def test_rhythm_file_required() -> None:
 
 def test_task_class_weights() -> None:
     """The weights of the 7-class task fall with the size of a class and stay
-    within bounds; a balanced rhythm set needs none; the 3-class rule is the v1 one."""
+    within bounds; a balanced rhythm set needs none; the 3-class v1 recipe is
+    unchanged when requested explicitly; the 3-class DEFAULT is now smoothed."""
     few = np.r_[np.zeros(500_000, int), np.full(400, 5), np.full(100, 6)]
     seven = common_data.class_weights(few, task="beat7")
     assert seven[5] > seven[0] and all(0.25 <= w <= 15.0 for w in seven.values())
     rhythm = common_data.class_weights(np.arange(60_000) % len(RHYTHM), task="rhythm")
     assert len(rhythm) == len(RHYTHM) and all(abs(w - 1.0) < 1e-6 for w in rhythm.values())
-    v1 = common_data.class_weights(np.r_[np.zeros(36_397, int), np.ones(773, int), np.full(3_150, 2)], task="beat")
+    beat_counts = np.r_[np.zeros(36_397, int), np.ones(773, int), np.full(3_150, 2)]
+    v1 = common_data.class_weights(beat_counts, task="beat", mode="v1")
     assert [round(v1[c], 6) for c in range(3)] == [0.6, 8.0, 2.0]
+    smoothed = common_data.class_weights(beat_counts, task="beat")
+    total = beat_counts.size
+    expected = [float(np.clip((total / (3 * int(n))) ** 0.65, 0.25, 15.0)) for n in (36_397, 773, 3_150)]
+    assert all(abs(smoothed[c] - expected[c]) < 1e-9 for c in range(3))
 
 
 def test_run_tag() -> None:

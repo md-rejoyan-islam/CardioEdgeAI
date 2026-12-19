@@ -720,9 +720,11 @@ def parse() -> argparse.Namespace:
     parser.add_argument("--stop-on", choices=("auto", "macro_f1", "accuracy"), default="macro_f1",
                         help="early-stopping metric: macro_f1 (default across all tasks so minority "
                              "S/V/F/Q/AFL classes are not ignored), auto, or accuracy")
-    parser.add_argument("--weights", choices=("v1", "smoothed"), default="v1",
-                        help="class weighting: v1 (default; preserves DS1/DS2 minority S/V share via "
-                             "V1_COUNTS) or smoothed ((total / (K * count))^0.65 clipped [0.25, 15])")
+    parser.add_argument("--weights", choices=("v1", "smoothed"), default="smoothed",
+                        help="class weighting: smoothed (default; computed from the ACTIVE fit counts "
+                             "as (total / (K * count))^0.65 clipped [0.25, 15], so the 8-database "
+                             "distribution sets the loss share) or v1 (legacy: preserves the old "
+                             "3-database DS1/DS2 minority S/V share — kept only to reproduce v1 runs)")
     parser.add_argument("--loss", choices=("ce", "focal"), default="ce",
                         help="training loss: ce (SparseCategoricalCrossentropy) or focal (default gamma=2.0)")
     parser.add_argument("--focal-gamma", type=float, default=2.0, help="focusing parameter for --loss focal")
