@@ -48,7 +48,7 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
   tools/tflm_build.sh
   .venv/bin/python src/evaluation/tflm_arena.py --binary <path> --version <commit>
   ```
-- **Limits & Dual-Model Memory Budget:** A single `~22–24 KB` INT8 model's `arena` (e.g., `13.2 KB` for Model `6`, `17.1 KB` for Model `7`, `19.3 KB` for Model `8`) fits comfortably inside `kTensorArenaSize = 48 * 1024` (`48 KB`) in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) and inside the `3 MB Huge APP` Flash partition (`2-MCU` at `3.05–3.36 MB` requires a custom `16 MB` partition). If `beat7` and `4-Class Rhythm` (`--task rhythm`) are executed concurrently alongside Wi-Fi and WebServer, careful attention must be paid to SRAM limits; accordingly, a single `~48 KB` `tensor_arena` should be shared sequentially, or the second interpreter's arena and ring buffers should be allocated in `N16R8`'s `8 MB Octal PSRAM`.
+- **Limits & Dual-Model Memory Budget:** A single `~22–24 KB` INT8 model's `arena` (e.g., `13.2 KB` for Model `6`, `17.1 KB` for Model `7`, `19.3 KB` for Model `8`) fits comfortably inside `kTensorArenaSize = 48 * 1024` (`48 KB`) in [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) and inside the `3 MB Huge APP` Flash partition (`2-MCU` at `3.07 MB` plain, locally verified, requires a custom `16 MB` partition). If `beat7` and `4-Class Rhythm` (`--task rhythm`) are executed concurrently alongside Wi-Fi and WebServer, careful attention must be paid to SRAM limits; accordingly, a single `~48 KB` `tensor_arena` should be shared sequentially, or the second interpreter's arena and ring buffers should be allocated in `N16R8`'s `8 MB Octal PSRAM`.
 
 ### Step 4: Conversion to C Header Array (`model.h`)
 

@@ -76,21 +76,21 @@ These models are designed for single-heartbeat (`beat` 3-class `N/S/V` and `beat
       <td style="text-align: left;"><strong>Logistic Regression (<code>int8</code> C-port)</strong></td>
       <td style="text-align: left;">Determines the performance floor achievable by a minimal linear model without deep learning</td>
       <td style="text-align: left;">Lowest memory-footprint reference baseline without requiring the TFLite Micro runtime</td>
-      <td style="text-align: left;">35 features → C-array: <strong><code>413 B</code> Flash</strong>, <strong><code>239 B</code> Arena</strong> (<code>ESP32_READY</code>)</td>
+      <td style="text-align: left;">35 features → C-array: <strong><code>413 B</code> Flash</strong>, <strong><code>239 B</code> Arena</strong>, common macro-F1 <code>0.752</code>, port check <code>1.0000</code> (<code>ESP32_READY</code>; report: <code>models/trained_models/1/1.json</code>)</td>
     </tr>
     <tr>
       <td style="text-align: center;"><code>4l</code></td>
       <td style="text-align: left;"><strong>Linear SVM (<code>int8</code> C-port)</strong></td>
       <td style="text-align: left;">Comparative evaluation of linear margin-based feature classification</td>
       <td style="text-align: left;">Used as a pure C-array linear baseline under <code>1 KB</code></td>
-      <td style="text-align: left;">35 features → C-array: <strong><code>413 B</code> Flash</strong>, <strong><code>239 B</code> Arena</strong> (<code>ESP32_READY</code>)</td>
+      <td style="text-align: left;">35 features → C-array: <strong><code>413 B</code> Flash</strong>, <strong><code>239 B</code> Arena</strong>, common macro-F1 <code>0.734</code>, port check <code>1.0000</code> (<code>ESP32_READY</code>; report: <code>models/trained_models/4l/4l.json</code>)</td>
     </tr>
     <tr>
       <td style="text-align: center;"><code>2-MCU</code></td>
       <td style="text-align: left;"><strong>Random Forest (<code>int8</code> C-port)</strong></td>
       <td style="text-align: left;">Verifies MCU deployment of a tree-based ensemble at constrained depth (<code>100</code> trees / int8 grid)</td>
       <td style="text-align: left;">On-device trade-off comparison between Classical Trees and TinyML Neural Networks</td>
-      <td style="text-align: left;">35 features · C-port size <strong><code>3.05 MB</code></strong> (plain) / <strong><code>3.36 MB</code></strong> (aug), Arena <code>239 B</code> (exceeds <code>3 MB Huge APP</code>; requires custom <code>16 MB</code> Flash partition on <code>N16R8</code>, whereas <code>6/7/10kd</code> fit in <code>~22–24 KB</code>)</td>
+      <td style="text-align: left;">35 features · C-port size <strong><code>3.07 MB</code></strong> (plain, locally verified — <code>3,219,604 B</code>, port check <code>0.9998</code>, common macro-F1 <code>0.709</code>, report: <code>models/trained_models/2/2.json</code>) / <strong><code>3.36 MB</code></strong> (aug, Colab), Arena <code>239 B</code> (exceeds <code>3 MB Huge APP</code>; requires custom <code>16 MB</code> Flash partition on <code>N16R8</code>, whereas <code>6/7/10kd</code> fit in <code>~22–24 KB</code>)</td>
     </tr>
   </tbody>
 </table>
@@ -160,14 +160,14 @@ The models below are not deployed on the `ESP32-S3` due to excessive memory cons
       <td style="text-align: left;"><strong>XGBoost (<code>300</code> trees)</strong></td>
       <td style="text-align: left;">Measures peak Gradient Boosted Tree capability on imbalanced tabular data</td>
       <td style="text-align: left;">Primary Classical ML benchmark and feature-importance analysis over 35 features</td>
-      <td style="text-align: left;">File size <code>3.40 MB</code> (simulated int8 <code>549.3 KB</code>) and no TFLM support (<code>PC_ONLY</code>)</td>
+      <td style="text-align: left;">File size <code>3.87 MB</code> (simulated int8 <code>658,002 B = 642.6 KB</code>, port check <code>1.0000</code>, common macro-F1 <code>0.721</code>; report: <code>models/trained_models/3x/3x.json</code>) and no TFLM support (<code>PC_ONLY</code>)</td>
     </tr>
     <tr>
       <td style="text-align: center;"><code>3l</code></td>
       <td style="text-align: left;"><strong>LightGBM (<code>300</code> trees)</strong></td>
       <td style="text-align: left;">Evaluates histogram-based boosting efficiency on large <code>500k+</code> beat datasets</td>
       <td style="text-align: left;">Top Classical Tree benchmark parallel to <code>XGBoost</code></td>
-      <td style="text-align: left;">File size <code>3.05 MB</code> (simulated int8 <code>240.2 KB</code>); outside MCU SRAM/architecture bounds (<code>PC_ONLY</code>)</td>
+      <td style="text-align: left;">File size <code>3.04 MB</code> (simulated int8 <code>245,984 B = 240.2 KB</code>, port check <code>1.0000</code>, common macro-F1 <code>0.718</code>; report: <code>models/trained_models/3l/3l.json</code>); outside MCU SRAM/architecture bounds (<code>PC_ONLY</code>)</td>
     </tr>
     <tr>
       <td style="text-align: center;"><code>2</code></td>
@@ -181,7 +181,7 @@ The models below are not deployed on the `ESP32-S3` due to excessive memory cons
       <td style="text-align: left;"><strong>RBF SVM (<code>SVC</code>)</strong></td>
       <td style="text-align: left;">Evaluates <code>beat</code> (<code>N/S/V</code>), <code>beat7</code>, and <code>rhythm</code> class separability via nonlinear kernel boundaries</td>
       <td style="text-align: left;">Boundary comparison between kernel-based classical and neural models (<code>20,000</code> stratified beats)</td>
-      <td style="text-align: left;">Massive Support Vector count (<code>O(n²)</code> compute and <code>205.6–224.6 KB</code> C-port); unsuitable for real-time MCU (<code>PC_ONLY</code>)</td>
+      <td style="text-align: left;">Massive Support Vector count (<code>O(n²)</code> compute and <code>120,676 B = 117.8 KB</code> C-port, port check <code>1.0000</code>, common macro-F1 <code>0.714</code>; report: <code>models/trained_models/4r/4r.json</code>); unsuitable for real-time MCU (<code>PC_ONLY</code>)</td>
     </tr>
     <tr>
       <td style="text-align: center;"><code>10</code></td>
