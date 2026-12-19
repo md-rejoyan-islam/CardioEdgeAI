@@ -16,7 +16,7 @@ Rather than executing training directly inside cells like a conventional Colab n
 
 ---
 
-## Cell-by-Cell Operation (13 Cells Total: 4 Markdown + 9 Code Cells)
+## Cell-by-Cell Operation (13 Cells Total: 5 Markdown + 8 Code Cells)
 
 | Cell # | Type / Title | How the Internal Code Works | Generated or Verified Output |
 |---|---|---|---|

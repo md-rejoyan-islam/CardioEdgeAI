@@ -16,7 +16,7 @@ No single tiny model can accurately detect all cardiac anomalies, because some a
 
 ## 1. ESP32-S3 (On-Device) Beat and Rhythm-Capable Models — 9 Candidates
 
-These models are designed for single-heartbeat (`beat` 3-class `N/S/V` and `beat7` 7-class `N/L/R/S/V/F/Q`) and `--task rhythm` (`6`-class rhythm) classification (`[window, rr]` or `35`-feature vector).
+These models are designed for single-heartbeat (`beat` 3-class `N/S/V` and `beat7` 7-class `N/L/R/S/V/F/Q`) and `--task rhythm` (4-class rhythm `SR/AFIB/AFL/OTHER`; Brady/Tachy come from the deterministic Rate Engine) classification (`[window, rr]` or `35`-feature vector).
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>

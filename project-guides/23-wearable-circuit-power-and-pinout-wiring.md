@@ -112,7 +112,7 @@ Post-Switch BAT+ (3.0V – 4.2V) ──[ 100 kΩ (R1) ]──┬──► ESP32-
 
 - **Voltage Ratio:** $V_{\text{ADC}} = V_{\text{BAT}} \times \frac{R_2}{R_1 + R_2} = \frac{V_{\text{BAT}}}{2}$ (i.e., at `4.20V`, the ADC pin receives **`2.10V`**).
 - **`0.1 µF` Capacitor:** Reduces ADC sampling noise across the high-impedance resistor divider.
-- **Percentage Mapping (10-Point LiPo LUT):** In firmware, `V_bat = analogReadMilliVolts(5) * 2.0f * 0.001f` uses a **10-point LiPo discharge curve LUT** (`4.20V=100%, 4.06V=90%, 3.98V=80%, 3.92V=70%, 3.87V=60%, 3.82V=50%, 3.79V=40%, 3.75V=30%, 3.68V=20%, 3.50V=10%, 3.20V=0%`) with piecewise linear interpolation instead of a naive linear map across `3.20V–4.20V`.
+- **Percentage Mapping (10-Point LiPo LUT):** The wearable firmware (upcoming phase) will compute `V_bat = analogReadMilliVolts(5) * 2.0f * 0.001f` and use a **10-point LiPo discharge curve LUT** (`4.20V=100%, 4.06V=90%, 3.98V=80%, 3.92V=70%, 3.87V=60%, 3.82V=50%, 3.79V=40%, 3.75V=30%, 3.68V=20%, 3.50V=10%, 3.20V=0%`) with piecewise linear interpolation instead of a naive linear map across `3.20V–4.20V`.
 
 ---
 

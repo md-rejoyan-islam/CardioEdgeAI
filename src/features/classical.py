@@ -5,12 +5,12 @@ DS1 and evaluated on DS2. Purpose: a floor for the deep models and a
 sanity check that the features carry real signal (especially RR intervals
 for S/V discrimination).
 
-Feature groups (28 total):
+Feature groups (35 total):
 - RR features (5): pre-RR, post-RR, local mean RR (5 preceding beats),
   ratio pre-RR / local RR, RR difference (post - pre).
   NOTE: post-RR delays a streaming decision by one beat — acceptable for
   a monitor, flagged here for the thesis discussion.
-- Morphology features (23): amplitudes and timings of the window
+- Morphology features (30): amplitudes and timings of the window
   (max/min/argmax/argmin in QRS and T regions), width above half-max,
   signed areas, slopes, and an 8-point coarse downsample of the window.
 """

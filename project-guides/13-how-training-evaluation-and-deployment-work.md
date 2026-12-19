@@ -1,6 +1,6 @@
 # Post-Dataset Processing, Model Training, and Deployment Pipeline
 
-*Technical guide for executing the four stages following preparation of the unified common dataset (`master_common.npz` → `master_train.npz` and `master_rhythm.npz`): (1) 13-model comparative training and robustness evaluation for Beat (`beat` / `beat7`) and Rhythm (`rhythm`), (2) deployment model optimization and 50 Hz filter alignment, (3) 3-layer web live analysis + `SQI` / `Rate` and pattern rules, and (4) multi-task `Rhythm` (`6` classes) and `LBBB/RBBB` (`beat7`).*
+*Technical guide for executing the four stages following preparation of the unified common dataset (`master_common.npz` → `master_train.npz` and `master_rhythm.npz`): (1) 13-model comparative training and robustness evaluation for Beat (`beat` / `beat7`) and Rhythm (`rhythm`), (2) deployment model optimization and 50 Hz filter alignment, (3) 3-layer web live analysis + `SQI` / `Rate` and pattern rules, and (4) multi-task `Rhythm` (4 classes + Rate Engine) and `LBBB/RBBB` (`beat7`).*
 
 ---
 

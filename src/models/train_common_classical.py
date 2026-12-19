@@ -1,5 +1,5 @@
 """Train the classical models of the ten-model comparison — models 1 to 4 of
-the plan — on the 28 hand-crafted features of the common dataset, and measure
+the plan — on the 35 hand-crafted features of the common dataset, and measure
 them before and after turning them into int8 arrays.
 
     python -I src/models/train_common_classical.py --smoke

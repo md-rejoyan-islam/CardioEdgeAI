@@ -48,7 +48,7 @@ Canonical inventory of the nine open-access ECG databases stored in `data/raw/`,
       <td style="text-align: left;"><strong>MIT-BIH Atrial Fibrillation</strong></td>
       <td style="text-align: left;"><code>afdb/</code></td>
       <td style="text-align: left;">25</td>
-      <td style="text-align: left;">25 (23 with signals)</td>
+      <td style="text-align: left;">25 local subset (23 with signals; official PhysioNet AFDB has 234)</td>
       <td style="text-align: center;">250</td>
       <td style="text-align: center;">2</td>
       <td style="text-align: left;"><code>.dat</code>, <code>.hea</code>, <code>.qrs</code>, <code>.atr</code></td>
