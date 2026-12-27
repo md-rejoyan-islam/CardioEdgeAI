@@ -56,7 +56,7 @@ Core project directory layout (both `launch_web.sh` and `export_web_models.py` u
 
 ```text
 CardioEdgeAI/
-├── project-guides/    # Step-by-step technical README and reference guides (00–19)
+├── project-guides/    # Step-by-step technical README and reference guides (00–26 + problems/)
 ├── data/              # raw/ (9 datasets), processed/ (master_common.npz, master_rhythm.npz, nstdb_*.npz), and .cache/colab/
 ├── src/               # Data converters, features, model architectures (beat/beat7/rhythm), and evaluation scripts
 ├── tools/             # Automation scripts (colab_bundle, optimize_models, launch_web, web_server, tflm_build)
@@ -180,10 +180,15 @@ Any of the following environments can be used to compile and upload [`deploy/esp
 2. **ESP32 Board Support:** Under `Tools → Board → Boards Manager...`, **`esp32` by Espressif Systems** should be installed (for `ESP32S3 Dev Module` support).
 3. **TFLite Micro Library:** Under `Sketch → Include Library → Manage Libraries...`, **`TensorFlowLite_ESP32`** should be installed.
 
-### 5.2 Option B — PlatformIO (VS Code Extension, Without Arduino IDE)
+### 5.2 Option B — PlatformIO (VS Code Extension, Recommended)
 To edit, build, upload, and monitor serial output directly inside VS Code without a standalone Arduino IDE installation:
 1. **PlatformIO IDE** should be installed from the VS Code Extensions marketplace (or via CLI: `pip install platformio`).
-2. Firmware builds and uploads are executed directly (`pio run -t upload`) using platform `espressif32`, `framework = arduino`, and library `TensorFlowLite_ESP32`.
+2. Firmware builds and uploads are executed via `deploy/esp32/CardioEdgeAI/platformio.ini` using **`platform = espressif32 @ 6.9.0`**, `framework = arduino`, and library `TensorFlowLite_ESP32 @ 1.0.0` (`esp32s3-serial`, `esp32s3-full`, or `esp32s3-dual`).
+3. **Version &amp; Windows Notes:**
+   - Pin **`espressif32 @ 6.9.0`** — newer `9.x` releases drop legacy `driver/i2s.h`, which breaks `TensorFlowLite_ESP32 @ 1.0.0`.
+   - `TensorFlowLite_ESP32 @ 1.0.0` requires passing `&amp;micro_error_reporter` as the 5th argument to `tflite::MicroInterpreter(...)`.
+   - **Windows paths with spaces:** If `%USERPROFILE%\.platformio` contains a space, GCC 8.4.0 may fail with `CreateProcess: No such file or directory`. Create a directory junction (`mklink /J C:\pio "%USERPROFILE%\.platformio"`) and run with `PLATFORMIO_CORE_DIR=C:\pio`.
+   - **Python on Windows:** Use `py -3.14` (instead of `.venv/bin/python`) when running project scripts natively on Windows PowerShell.
 
 ### 5.3 Option C — `arduino-cli` or `ESP-IDF`
 - **`arduino-cli` (Lightweight Terminal Tool):** Compiles (`esp32:esp32:esp32s3`) and uploads `.ino` sketches directly from the terminal without a GUI.

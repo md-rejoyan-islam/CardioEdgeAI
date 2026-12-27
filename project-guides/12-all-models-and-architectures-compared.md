@@ -4,6 +4,17 @@
 
 ---
 
+## Quick Summary (Easy Guide — At a Glance)
+
+Think of `CardioEdgeAI` as a **3-step team** working together on a tiny `ESP32-S3` chip:
+- **Beat AI (checks every single heartbeat):** Pick **`Model 6`** (`23.5 KB`) or **`Model 10kd`** (`24.2 KB`) — both use the ECG wave + 4 RR timing numbers and fit easily in RAM (`13.2 KB`).
+- **Rhythm AI (checks overall heart rhythm over 5 beats):** Pick **`Model 9`** (`66.2 KB`, 5-beat GRU) to catch `AFib` / `AFL` / `OTHER`.
+- **Simple Rules (`0 KB` extra AI):** Automatically detect `Brady (<60 BPM)`, `Tachy (>100 BPM)`, `VT (3+ V beats)`, `Bigeminy`, `Sinus Pause (RR > 2 s)`, and `Lead-Off / Noise`.
+- **Numbering Key:** `1–4r` = Classical ML (`LogReg, RF, XGB, LGB, SVM`) · `5–10` = Neural Networks (`CNN, ResNet, GRU, Transformer`) · `10kd` = Tiny student distilled from Transformer `10`.
+- **PC-Only Benchmarks (`3x, 3l, 2-full, 4r, 10`):** Too heavy for `ESP32-S3`; used only on Laptop/Colab for accuracy comparison and teaching `10kd`.
+
+---
+
 ## Layered System Architecture
 
 No single tiny model can accurately detect all cardiac anomalies, because some abnormalities manifest in **single-beat morphology**, some in **consecutive RR time intervals**, and some in **multi-beat continuous rhythms and patterns**. Accordingly, the project's models and algorithms are organized into three functional layers:

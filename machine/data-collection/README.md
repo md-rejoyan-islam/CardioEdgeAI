@@ -63,6 +63,13 @@ py src/data/cardiotouch.py --file ct_007_s03.csv --fs 1000
 # serial capture instead of LAN (protocol discovery)
 py tools/serial_capture.py --list
 py tools/serial_capture.py --port COM3 --baud 9600
+
+# log live ESP32-S3 telemetry, on-device latency (lat_us), and multimeter power (mW)
+.venv/bin/python tools/esp32_serial_bench.py --port /dev/ttyACM0 --duration 60 \
+    --save-log captures/esp32_001.log --voltage-v 5.00 --current-ma 92.0
+
+# run Bland-Altman BPM, PVC/PAC F1 & Cohen's Kappa agreement across captures/subjects.csv
+.venv/bin/python tools/clinical_validate.py --captures captures/
 ```
 
 ## Ethics rules (short form)

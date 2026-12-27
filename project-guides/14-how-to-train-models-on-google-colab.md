@@ -1,4 +1,4 @@
-# Model Training and Result Retrieval Guide Using Google Drive and Google Colab
+﻿# Model Training and Result Retrieval Guide Using Google Drive and Google Colab
 
 *End-to-end technical procedure for training 13 models (`beat`, `beat7`, and `rhythm`) in a Google Colab T4 GPU environment using the common dataset prepared on the local computer (`master_common.npz` → `master_train.npz` and `master_rhythm.npz`), downloading the results, and verifying latency and optimization on the local computer.*
 
@@ -27,7 +27,7 @@ This command prepares the following **5 essential files** (along with the latest
 | File | Size | Description |
 |---|---|---|
 | `master_train.npz` | `~771 MB` | Labeled `770,441` rows from `master_common.npz` (`N, S, V, F, Q` and `beat_sym` `L/R`) — for `beat` and `beat7` tasks |
-| `master_rhythm.npz` | `~412 MB` | Balanced 20-beat blocks (`336,036` rows) across 4 rhythm classes (`SR, AFIB, AFL, OTHER`; discordant `Chapman` duplicates excluded) — for `rhythm` task |
+| `master_rhythm.npz` | `~412 MB` | Balanced 20-beat blocks (`455,764` rows) across 4 rhythm classes (`SR, AFIB, AFL, OTHER`; discordant `Chapman` duplicates excluded) — for `rhythm` task |
 | `code.zip` | `~293 KB` | Latest `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, and `notebooks/Train_Common_Colab.ipynb` |
 | `nstdb_noise.npz` | `~14 MB` | NSTDB noise bank for `--augment all,shift` mode |
 | `nstdb_stress.npz` | `~54 MB` | NSTDB stress beats for robustness evaluation |

@@ -1,6 +1,6 @@
-# Guide to Live ECG File Testing on the Website Using Trained Models
+﻿# Guide to Live ECG File Testing on the Website Using Trained Models
 
-*Complete technical guide for uploading ECG files directly on the website ([website/index.html](../website/index.html)) using trained and optimized models (`models/trained_models/`, `models/rhythm_models/`, and `models/optimized_models/`), executing 3-layer live signal analysis (**Beat** `beat`/`beat7` + **6-Class Rhythm** + **Pattern Rules**), automatically comparing all models (`float32` vs. `INT8`), and downloading printable / PNG reports.*
+*Complete technical guide for uploading ECG files directly on the website ([website/index.html](../website/index.html)) using trained and optimized models (`models/trained_models/`, `models/rhythm_models/`, and `models/optimized_models/`), executing 3-layer live signal analysis (**Beat** `beat`/`beat7` + **4-Class Rhythm** + **Pattern Rules**), automatically comparing all models (`float32` vs. `INT8`), and downloading printable / PNG reports.*
 
 ---
 

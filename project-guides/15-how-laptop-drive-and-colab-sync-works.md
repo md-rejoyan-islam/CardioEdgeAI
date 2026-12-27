@@ -1,4 +1,4 @@
-# Current Colab Synchronization Architecture (Local Computer ↔ Google Drive ↔ Google Colab)
+﻿# Current Colab Synchronization Architecture (Local Computer ↔ Google Drive ↔ Google Colab)
 
 *Technical architecture detailing how source code, multi-task datasets (`beat`, `beat7`, `rhythm`), and trained models are linked and exchanged among the local computer (`CardioEdgeAI/`), Google Drive (`My Drive/cardio_colab/`), and the Google Colab runtime (`/content/CardioEdgeAI/`).*
 
@@ -31,7 +31,7 @@
 
 - Running `tools/colab_bundle.sh` on the local computer zips `src/`, `tools/`, `tests/`, `requirements.txt`, `README.md`, and `notebooks/Train_Common_Colab.ipynb` into `code.zip` and prepares 4 data files in `data/.cache/colab/` (`~1.3 GB`):
   - `master_train.npz` (`~771 MB`, `770,441` rows: `N, S, V, F, Q` and `beat_sym` `L/R`)
-  - `master_rhythm.npz` (`~412 MB`, `336,036` rows: `SR, AFIB, AFL, OTHER`)
+  - `master_rhythm.npz` (`~412 MB`, `455,764` rows: `SR, AFIB, AFL, OTHER`)
   - `nstdb_noise.npz` (`~14 MB`) and `nstdb_stress.npz` (`~54 MB`)
 - **Cell 3** of the Colab notebook mounts Google Drive and sets up the required files from **`/content/drive/MyDrive/cardio_colab/`** into `/content/CardioEdgeAI/` based on the selected `TASK` (`beat7+rhythm`, `all`, `beat`, `beat7`, or `rhythm`) — unpacking `code.zip` and copying `.npz` files to `data/processed/` (`master_train.npz` → `master_common.npz`, and `master_rhythm.npz` when `rhythm` is required).
 - **Fallback and Code Refresh:**

@@ -4,8 +4,14 @@
 
 ```
 CardioEdgeAI/
-├── CardioEdgeAI.ino   Arduino sketch: ADC -> filter -> R-peak -> classify
-└── model.h            INT8 model bytes (auto-generated — do not edit by hand)
+├── CardioEdgeAI.ino     Main sketch: Core 1 360 Hz ECG/INT8 + Core 0 UI/SoftAP task
+├── config_pins.h        Unified GPIO pinout (4/5/6/7/8/9/15/16/17) & feature flags
+├── battery_lut.h        11-point LiPo discharge LUT (3.20-4.20 V) + EMA smoothing
+├── clinical_engine.h    Layer 2 Rate Engine & Layer 3 Pattern Rules (VT/Bigeminy/Pause/SVT)
+├── oled_ui.h            128x64 I2C SSD1306 2-screen UI & emergency alert banner
+├── wifi_dashboard.h     SoftAP 192.168.4.1 live dashboard + CSV/JSON report download
+├── platformio.ini       Build envs: esp32s3-serial, esp32s3-full & esp32s3-dual (Huge APP + PSRAM)
+└── model.h              INT8 model bytes (auto-generated — do not edit by hand; --role rhythm writes rhythm_model.h)
 ```
 
 ## Bill of materials
@@ -32,6 +38,7 @@ After any retraining/quantization run:
 ```bash
 .venv/bin/python -I tools/optimize_models.py   # packages optimized INT8 + headers under models/optimized_models/
 .venv/bin/python deploy/tflite/export_model_header.py --model models/optimized_models/models/plain/6/int8.tflite
+.venv/bin/python deploy/tflite/export_model_header.py --role rhythm --model models/rhythm_models/aug/9/int8.tflite
 ```
 
 ## Memory budget

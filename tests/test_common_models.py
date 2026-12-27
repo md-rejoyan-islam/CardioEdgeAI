@@ -217,7 +217,11 @@ def test_sequence_batches() -> None:
 
     model = candidates.MODELS["9"][1]()[0]
     model.compile(optimizer="adam", loss=keras.losses.SparseCategoricalCrossentropy(), metrics=["accuracy"])
-    data.chosen, stream = {}, nn.batches(data, y, weight)
+    # Reset the plan before the batches are built: a tuple assignment evaluates
+    # nn.batches() first, which would keep the noise plan of the loop and load
+    # the NSTDB noise bank — a database this test does not need.
+    data.chosen = {}
+    stream = nn.batches(data, y, weight)
     history = model.fit(stream, shuffle=False, epochs=2, verbose=0)
     assert len(history.history["loss"]) == 2 and history.epoch == [0, 1]
 

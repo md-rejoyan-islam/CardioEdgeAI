@@ -1,4 +1,4 @@
-# Post-Training Workflow: From Optimization to ESP32-S3 Deployment
+﻿# Post-Training Workflow: From Optimization to ESP32-S3 Deployment
 
 *Technical workflow covering optimization, verification, and hardware deployment to ESP32-S3 after completing `float32` model (`beat`, `beat7`, and `rhythm`) training on a local workstation or Google Colab GPU.*
 
@@ -63,7 +63,7 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
 
 - **Firmware Integration ([CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino)):**
   - Along with integrating the updated `model.h`, the `0.5–40 Hz` biquad filter combined with the **`50 Hz` notch** (`g_notch`) filter and `10 s` rolling Z-score (`kZscoreBufferSec = 10`) should remain enabled; accordingly, these causal DSP blocks are already implemented in the sketch.
-  - Integration of the **`SQI Gate`**, **`Rate & HRV Engine`**, **Multi-Beat Pattern Rules** (`VT, Bigeminy, Pause, SVT`), `6-Class Rhythm` (`--task rhythm`) / `beat7` (`N, L, R, S, V, F, Q`), OLED display, and Web Dashboard firmware modules will be completed in upcoming phases.
+  - Integration of the **`SQI Gate`**, **`Rate & HRV Engine`**, **Multi-Beat Pattern Rules** (`VT, Bigeminy, Pause, SVT`), `4-Class Rhythm` (`--task rhythm`) / `beat7` (`N, L, R, S, V, F, Q`), OLED display, and Web Dashboard firmware modules will be completed in upcoming phases.
 - **Board Upload:** The compiled firmware should be flashed onto the ESP32-S3 DevKitC board (configured with `GPIO4` or the designated sensor interface) via Arduino IDE or PlatformIO.
 
 ### Step 6: On-Board Hardware and Lab Validation

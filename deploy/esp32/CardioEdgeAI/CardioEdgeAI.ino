@@ -1,23 +1,26 @@
 /*
- * CardioEdgeAI — ESP32 real-time ECG arrhythmia classification
- * (TensorFlow Lite Micro, full-integer INT8 model from Phase 5)
+ * CardioEdgeAI — ESP32-S3 real-time ECG arrhythmia classification & wearable UI
+ * (TensorFlow Lite Micro, full-integer INT8 model)
  *
- * Pipeline on device (mirrors training exactly):
- *   ADC @ 360 Hz -> 0.5-40 Hz biquad bandpass -> 50 Hz notch -> z-score over 10 s rolling
+ * Pipeline on device (mirrors training parity):
+ *   ADC @ 360 Hz (GPIO 4) -> 0.5-40 Hz biquad bandpass -> 50 Hz notch
+ *   -> LO+/LO- (GPIO 6/7) & clipping/flatline SQI gate -> z-score over 10 s rolling
  *   buffer -> derivative R-peak detector (adaptive threshold + refractory)
  *   -> on each new R peak: classify the PREVIOUS beat (its window is
- *   complete and post-RR is now known) -> class N/S/V on Serial.
+ *   complete and post-RR is now known) -> Layer 2 Rate Engine (<60 / >100 BPM)
+ *   + Layer 3 Pattern Rules (VT, Couplet, Bigeminy, Sinus Pause, SVT Run)
+ *   -> Serial output + optional I2C OLED (GPIO 8/9), Buzzer (GPIO 15),
+ *   Buttons (GPIO 16/17), Battery % LUT (GPIO 5), and SoftAP 192.168.4.1 dashboard.
  *
- * The one-beat latency comes from post-RR (the model's strongest S-class
- * feature); it is the same trade-off documented in the thesis (Phase 4).
+ * Hardware pinout matches project-guides/23-wearable-circuit-power-and-pinout-wiring.md.
+ * Compile-time flags in config_pins.h / platformio.ini:
+ *   CARDIOEDGE_ENABLE_OLED       (0/1) — 128x64 SSD1306 2-screen UI
+ *   CARDIOEDGE_ENABLE_WIFI       (0/1) — SoftAP live web dashboard + CSV/JSON report
+ *   CARDIOEDGE_USE_LEADOFF_PINS  (0/1) — AD8232 LO+/LO- pins (GPIO 6/7)
  *
- * Hardware (board bring-up):
- *   ESP32-S3 DevKitC + AD8232 single-lead ECG front end
- *   AD8232 OUT -> GPIO4 (only pin this sketch uses)
- *
- * Library: TensorFlowLite_ESP32 (Arduino Library Manager)
+ * Library: TensorFlowLite_ESP32 (+ Adafruit SSD1306 & GFX when OLED=1)
  * Model:   model.h next to this sketch
- *          (regenerate: py deploy/tflite/export_model_header.py)
+ *          (regenerate: .venv/bin/python deploy/tflite/export_model_header.py)
  */
 #include <TensorFlowLite_ESP32.h>
 #include "tensorflow/lite/micro/all_ops_resolver.h"
@@ -25,7 +28,15 @@
 #include "tensorflow/lite/micro/micro_interpreter.h"
 #include "tensorflow/lite/schema/schema_generated.h"
 
+#include "config_pins.h"
+#include "battery_lut.h"
+#include "clinical_engine.h"
+#include "oled_ui.h"
+#include "wifi_dashboard.h"
 #include "model.h"
+#if CARDIOEDGE_ENABLE_RHYTHM_MODEL
+#include "rhythm_model.h"
+#endif
 
 // ---------- configuration ----------
 constexpr int           kSampleRate       = 360;    // Hz (MIT-BIH native rate)
@@ -36,11 +47,12 @@ constexpr int           kWindowLen        = kWindowBefore + kWindowAfter;  // 36
 constexpr float         kZscoreBufferSec  = 10.0f;  // rolling normalization window
 constexpr int           kZscoreLen        = (int)(kZscoreBufferSec * kSampleRate);
 constexpr int           kWarmupSamples    = 5 * kSampleRate;  // 5 s stabilization before first verdict
-constexpr int           kAdcPin           = 4;      // AD8232 OUT
+constexpr int           kAdcPin           = cardio::kAdcPin;  // AD8232 OUT (GPIO 4)
 constexpr int           kAdcClipLowMv     = 15;     // near 0 V rail saturation
 constexpr int           kAdcClipHighMv    = 3285;   // near 3.3 V rail saturation
 constexpr int           kMaxClipPerWindow = 36;     // >10% clipped samples -> SIGNAL_POOR
 constexpr int           kTensorArenaSize  = 48 * 1024;
+constexpr int           kWaveDownsample   = 10;     // 360 Hz / 10 = 36 Hz display ring
 // Fixed RR normalization from training (src/models/cnn.py)
 constexpr float         kRrMean = 0.8f, kRrStd = 0.3f;
 
@@ -51,7 +63,41 @@ tflite::MicroInterpreter* interpreter = nullptr;
 TfLiteTensor*             sig_input  = nullptr;
 TfLiteTensor*             rr_input   = nullptr;
 TfLiteTensor*             output     = nullptr;
+int                       g_numClasses = 3;        // 3 (beat) or 7 (beat7)
 static uint8_t            tensor_arena[kTensorArenaSize];
+
+#if CARDIOEDGE_ENABLE_RHYTHM_MODEL
+// Optional Layer 2 Rhythm AI (4-class SR/AFIB/AFL/OTHER; 1-beat or 5-beat sequence)
+const tflite::Model*      g_rhythm_model       = nullptr;
+tflite::MicroInterpreter* g_rhythm_interpreter = nullptr;
+TfLiteTensor*             g_rhythm_win_in[5]   = {nullptr, nullptr, nullptr, nullptr, nullptr};
+int                       g_rhythm_win_count   = 0;
+TfLiteTensor*             g_rhythm_rr_in       = nullptr;
+TfLiteTensor*             g_rhythm_out         = nullptr;
+uint8_t*                  g_rhythm_arena       = nullptr;
+float                     g_seq5[5][kWindowLen];
+int                       g_seq5_filled        = 0;
+#if !(defined(BOARD_HAS_PSRAM) && defined(ARDUINO_ARCH_ESP32))
+static uint8_t            g_rhythm_arena_static[cardio::kRhythmArenaSize];
+#endif
+#endif
+
+// ---------- wearable modules ----------
+cardio::ClinicalEngine g_clinical;
+cardio::BatteryMonitor g_battery;
+cardio::OledUi         g_oled;
+cardio::WifiDashboard  g_wifi;
+unsigned long          g_lastBatteryMs   = 0;
+unsigned long          g_lastUiMs        = 0;
+unsigned long          g_buzzerUntilMs   = 0;
+unsigned long          g_lastBtnScreenMs = 0;
+unsigned long          g_lastBtnResetMs  = 0;
+bool                   g_btnScreenPrev   = true;
+bool                   g_btnResetPrev    = true;
+int                    g_waveTick        = 0;
+#if defined(ARDUINO_ARCH_ESP32) && (CARDIOEDGE_ENABLE_OLED || CARDIOEDGE_ENABLE_WIFI)
+TaskHandle_t           g_uiTaskHandle    = nullptr;
+#endif
 
 // ---------- signal state ----------
 float g_ecg[kWindowLen];          // window being collected (current beat)
@@ -91,14 +137,83 @@ float runBiquad(Biquad& f, float x) {
   return y;
 }
 
+void updateBattery(unsigned long nowMs, bool force = false) {
+  if (!force && (nowMs - g_lastBatteryMs) < cardio::kBatteryReadMs) return;
+  g_lastBatteryMs = nowMs;
+  const float rawV = analogReadMilliVolts(cardio::kBatteryPin) * cardio::kBatteryDivMult * 0.001f;
+  g_battery.update(rawV);
+}
+
+void triggerBuzzer(unsigned long nowMs, unsigned long durMs = cardio::kBuzzerBeepMs) {
+  g_buzzerUntilMs = nowMs + durMs;
+  digitalWrite(cardio::kBuzzerPin, HIGH);
+}
+
+void serviceUi(unsigned long nowMs) {
+  // Non-blocking buzzer timeout
+  if (g_buzzerUntilMs != 0 && nowMs >= g_buzzerUntilMs) {
+    g_buzzerUntilMs = 0;
+    digitalWrite(cardio::kBuzzerPin, LOW);
+  }
+  // Debounced push buttons (active LOW with INPUT_PULLUP)
+  const bool screenBtn = (digitalRead(cardio::kBtnScreenPin) != 0);
+  if (g_btnScreenPrev && !screenBtn && (nowMs - g_lastBtnScreenMs) > cardio::kBtnDebounceMs) {
+    g_lastBtnScreenMs = nowMs;
+    g_oled.toggleScreen();
+  }
+  g_btnScreenPrev = screenBtn;
+
+  const bool resetBtn = (digitalRead(cardio::kBtnSessionPin) != 0);
+  if (g_btnResetPrev && !resetBtn && (nowMs - g_lastBtnResetMs) > cardio::kBtnDebounceMs) {
+    g_lastBtnResetMs = nowMs;
+    g_clinical.reset(nowMs);
+    Serial.println("SESSION reset via button");
+  }
+  g_btnResetPrev = resetBtn;
+
+  g_clinical.tickSession(nowMs);
+  updateBattery(nowMs);
+  if (g_clinical.consumeBuzzerTrigger()) triggerBuzzer(nowMs);
+
+  // Refresh OLED (~20 Hz) and serve SoftAP HTTP dashboard
+  if ((nowMs - g_lastUiMs) >= 50UL) {
+    g_lastUiMs = nowMs;
+    g_oled.render(g_clinical, g_battery.percent(), g_battery.voltage(), g_wifi.active(), nowMs);
+  }
+  g_wifi.poll(g_battery.percent(), g_battery.voltage());
+}
+
+#if defined(ARDUINO_ARCH_ESP32) && (CARDIOEDGE_ENABLE_OLED || CARDIOEDGE_ENABLE_WIFI)
+void uiTaskLoop(void*) {
+  for (;;) {
+    serviceUi(millis());
+    vTaskDelay(pdMS_TO_TICKS(15));
+  }
+}
+#endif
+
 void setup() {
   Serial.begin(115200);
   analogReadResolution(12);
   analogSetPinAttenuation(kAdcPin, ADC_11db);
+  analogSetPinAttenuation(cardio::kBatteryPin, ADC_11db);
 
+#if CARDIOEDGE_USE_LEADOFF_PINS
+  pinMode(cardio::kLoPlusPin, INPUT_PULLDOWN);
+  pinMode(cardio::kLoMinusPin, INPUT_PULLDOWN);
+#endif
+  pinMode(cardio::kBuzzerPin, OUTPUT);
+  digitalWrite(cardio::kBuzzerPin, LOW);
+  pinMode(cardio::kBtnScreenPin, INPUT_PULLUP);
+  pinMode(cardio::kBtnSessionPin, INPUT_PULLUP);
+
+  g_clinical.reset(millis());
+  updateBattery(millis(), true);
+
+  static tflite::MicroErrorReporter micro_error_reporter;
   model = tflite::GetModel(cardioedge_model_data);
   static tflite::MicroInterpreter static_interpreter(
-      model, resolver, tensor_arena, kTensorArenaSize);
+      model, resolver, tensor_arena, kTensorArenaSize, &micro_error_reporter);
   interpreter = &static_interpreter;
   if (interpreter->AllocateTensors() != kTfLiteOk) {
     Serial.println("AllocateTensors failed - increase kTensorArenaSize");
@@ -115,11 +230,59 @@ void setup() {
     else if (t->bytes == 4 && !rr_input) rr_input = t;
   }
   output = interpreter->output(0);
-  if (!sig_input || !rr_input || !output || output->type != kTfLiteInt8 || output->bytes != 3) {
-    Serial.println("Model tensor shape/type mismatch (expected int8[360] + int8[4] -> int8[3])");
+  if (!sig_input || !rr_input || !output || output->type != kTfLiteInt8 ||
+      (output->bytes != 3 && output->bytes != 7)) {
+    Serial.println("Model tensor shape/type mismatch (expected int8[360] + int8[4] -> int8[3|7])");
     while (true) {}
   }
-  Serial.println("CardioEdgeAI ready. Classes: 0=N 1=S 2=V");
+  g_numClasses = static_cast<int>(output->bytes);
+
+#if CARDIOEDGE_ENABLE_RHYTHM_MODEL
+  // Allocate rhythm interpreter arena in Octal PSRAM when available on N16R8
+#if defined(BOARD_HAS_PSRAM) && defined(ARDUINO_ARCH_ESP32)
+  g_rhythm_arena = static_cast<uint8_t*>(ps_malloc(cardio::kRhythmArenaSize));
+  if (!g_rhythm_arena) {
+    Serial.println("Rhythm PSRAM allocation failed");
+    while (true) {}
+  }
+#else
+  g_rhythm_arena = g_rhythm_arena_static;
+#endif
+  g_rhythm_model = tflite::GetModel(cardioedge_rhythm_model_data);
+  static tflite::MicroInterpreter static_rhythm_interpreter(
+      g_rhythm_model, resolver, g_rhythm_arena, cardio::kRhythmArenaSize, &micro_error_reporter);
+  g_rhythm_interpreter = &static_rhythm_interpreter;
+  if (g_rhythm_interpreter->AllocateTensors() != kTfLiteOk) {
+    Serial.println("Rhythm AllocateTensors failed - increase kRhythmArenaSize");
+    while (true) {}
+  }
+  g_rhythm_win_count = 0;
+  g_rhythm_rr_in = nullptr;
+  for (size_t i = 0; i < g_rhythm_interpreter->inputs_size(); i++) {
+    TfLiteTensor* t = g_rhythm_interpreter->input(i);
+    if (!t || t->type != kTfLiteInt8) continue;
+    if (t->bytes == (size_t)kWindowLen && g_rhythm_win_count < 5) {
+      g_rhythm_win_in[g_rhythm_win_count++] = t;
+    } else if (t->bytes == 4 && !g_rhythm_rr_in) {
+      g_rhythm_rr_in = t;
+    }
+  }
+  g_rhythm_out = g_rhythm_interpreter->output(0);
+  if ((g_rhythm_win_count != 1 && g_rhythm_win_count != 5) || !g_rhythm_rr_in ||
+      !g_rhythm_out || g_rhythm_out->type != kTfLiteInt8 || g_rhythm_out->bytes != 4) {
+    Serial.println("Rhythm model shape mismatch (expected 1 or 5 x int8[360] + int8[4] -> int8[4])");
+    while (true) {}
+  }
+#endif
+
+  const bool oledOk = g_oled.begin();
+  const bool wifiOk = g_wifi.begin(&g_clinical);
+#if defined(ARDUINO_ARCH_ESP32) && (CARDIOEDGE_ENABLE_OLED || CARDIOEDGE_ENABLE_WIFI)
+  // Run OLED & SoftAP on Core 0 so Core 1 stays strictly at 360 Hz ADC sampling
+  xTaskCreatePinnedToCore(uiTaskLoop, "CardioUI", 6144, nullptr, 1, &g_uiTaskHandle, 0);
+#endif
+  Serial.printf("CardioEdgeAI ready. classes=%d oled=%d wifi=%d ap=%s\n",
+                g_numClasses, oledOk ? 1 : 0, wifiOk ? 1 : 0, cardio::kSoftApIpStr);
 }
 
 float normRr(float sec)  { return (sec - kRrMean) / kRrStd; }
@@ -129,12 +292,13 @@ float meanRr(int from, int to) {  // mean of g_r_ms[from..to), seconds
   return n ? s / n : kRrMean;
 }
 
-void classifyPrevBeat(const float* window, int clipCount) {
+void classifyPrevBeat(const float* window, int clipCount, unsigned long nowMs) {
   if (g_hist_len < kWarmupSamples) {
     Serial.println("WARMUP buffering ECG...");
     return;
   }
   if (clipCount > kMaxClipPerWindow) {
+    g_clinical.setSignalPoor(true);
     Serial.printf("SIGNAL_POOR clipped=%d/%d\n", clipCount, kWindowLen);
     return;
   }
@@ -156,6 +320,7 @@ void classifyPrevBeat(const float* window, int clipCount) {
     var += (g_hist[i] - mean) * (g_hist[i] - mean);
   float sd = sqrtf(var / max(g_hist_len, 1));
   if (sd < 1e-4f) {
+    g_clinical.setSignalPoor(true);
     Serial.println("SIGNAL_POOR flat_or_leadoff");
     return;
   }
@@ -174,30 +339,93 @@ void classifyPrevBeat(const float* window, int clipCount) {
     rr_input->data.int8[i] =
         (int8_t)constrain(lroundf(rr[i] / rscale) + rzp, -128, 127);
 
+  const unsigned long t0Us = micros();
   if (interpreter->Invoke() != kTfLiteOk) { Serial.println("invoke failed"); return; }
+  const unsigned long latUs = micros() - t0Us;
   int best = 0;
-  for (int c = 1; c < 3; c++)
+  for (int c = 1; c < g_numClasses; c++)
     if (output->data.int8[c] > output->data.int8[best]) best = c;
   float oscale = output->params.scale == 0 ? 1.0f : output->params.scale;
   float conf = (output->data.int8[best] - output->params.zero_point) * oscale;
-  const char* names[3] = { "N", "S", "V" };
-  Serial.printf("BEAT %s conf=%.2f rr_pre=%.2fs rr_post=%.2fs\n",
-                names[best], conf, pre, post);
+
+  g_clinical.onBeat(best, g_numClasses, conf, pre, post, nowMs);
+
+#if CARDIOEDGE_ENABLE_RHYTHM_MODEL
+  // Update 5-beat normalized context ring and run 4-class Rhythm AI
+  if (g_seq5_filled < 5) {
+    for (int i = 0; i < kWindowLen; i++) g_seq5[g_seq5_filled][i] = (window[i] - mean) / sd;
+    g_seq5_filled++;
+  } else {
+    memmove(g_seq5[0], g_seq5[1], 4 * kWindowLen * sizeof(float));
+    for (int i = 0; i < kWindowLen; i++) g_seq5[4][i] = (window[i] - mean) / sd;
+  }
+  if (g_rhythm_interpreter && (g_rhythm_win_count == 1 || g_seq5_filled == 5)) {
+    const int latest = g_seq5_filled - 1;
+    for (int w = 0; w < g_rhythm_win_count; w++) {
+      const float* src = (g_rhythm_win_count == 1) ? g_seq5[latest] : g_seq5[w];
+      TfLiteTensor* wt = g_rhythm_win_in[w];
+      float ws = wt->params.scale == 0 ? 1.0f : wt->params.scale;
+      int wzp = wt->params.zero_point;
+      for (int i = 0; i < kWindowLen; i++)
+        wt->data.int8[i] = (int8_t)constrain(lroundf(src[i] / ws) + wzp, -128, 127);
+    }
+    float rs = g_rhythm_rr_in->params.scale == 0 ? 1.0f : g_rhythm_rr_in->params.scale;
+    int rzp2 = g_rhythm_rr_in->params.zero_point;
+    for (int i = 0; i < 4; i++)
+      g_rhythm_rr_in->data.int8[i] = (int8_t)constrain(lroundf(rr[i] / rs) + rzp2, -128, 127);
+
+    if (g_rhythm_interpreter->Invoke() == kTfLiteOk) {
+      int rbest = 0;
+      for (int c = 1; c < 4; c++)
+        if (g_rhythm_out->data.int8[c] > g_rhythm_out->data.int8[rbest]) rbest = c;
+      float ros = g_rhythm_out->params.scale == 0 ? 1.0f : g_rhythm_out->params.scale;
+      float rconf = (g_rhythm_out->data.int8[rbest] - g_rhythm_out->params.zero_point) * ros;
+      g_clinical.onRhythm(rbest, rconf, nowMs, cardio::kRhythmBuzzCooldownMs);
+    }
+  }
+#endif
+
+  const cardio::ClinicalSnapshot& snap = g_clinical.snapshot();
+  Serial.printf("BEAT %s conf=%.2f rhy=%s hr=%.0f state=%s rr_pre=%.2fs rr_post=%.2fs bat=%d%% lat_us=%lu\n",
+                cardio::beatClassName(best, g_numClasses), conf, snap.rhythmLabel, snap.bpmMean,
+                snap.statusTag, pre, post, g_battery.percent(), latUs);
 }
 
 void loop() {
   unsigned long nowUs = micros();
   if (g_lastSampleUs == 0) g_lastSampleUs = nowUs;
   unsigned long elapsedUs = nowUs - g_lastSampleUs;
-  if (elapsedUs < kSampleIntervalUs) return;  // exact 360 Hz tick (2778 us)
+  if (elapsedUs < kSampleIntervalUs) {
+#if !(defined(ARDUINO_ARCH_ESP32) && (CARDIOEDGE_ENABLE_OLED || CARDIOEDGE_ENABLE_WIFI))
+    serviceUi(millis());
+#endif
+    return;  // exact 360 Hz tick (2778 us)
+  }
   if (elapsedUs > 4 * kSampleIntervalUs) g_lastSampleUs = nowUs;
   else g_lastSampleUs += kSampleIntervalUs;
 
   unsigned long now = millis();
+#if CARDIOEDGE_USE_LEADOFF_PINS
+  const bool leadOff = (digitalRead(cardio::kLoPlusPin) == HIGH) ||
+                       (digitalRead(cardio::kLoMinusPin) == HIGH);
+  g_clinical.setLeadOff(leadOff, now);
+  if (leadOff) {
+    g_sampleIdx = -999;  // discard partial beat window during electrode detach
+    return;
+  }
+#else
+  g_clinical.setLeadOff(false, now);
+#endif
+
   int rawMv = analogReadMilliVolts(kAdcPin);
   bool clipped = (rawMv <= kAdcClipLowMv || rawMv >= kAdcClipHighMv);
   float raw = rawMv * 0.001f;
   float filtered = runBiquad(g_notch, runBiquad(g_lp, runBiquad(g_hp, raw)));
+
+  if (++g_waveTick >= kWaveDownsample) {
+    g_waveTick = 0;
+    g_clinical.pushWaveSample(filtered);
+  }
 
   if (g_hist_len < kZscoreLen) {
     g_hist[g_hist_len++] = filtered;
@@ -220,7 +448,7 @@ void loop() {
 
   if (rPeak) {
     // classify the previous beat now that its post-RR is known
-    if (g_sampleIdx >= kWindowAfter) classifyPrevBeat(g_prev, g_prevClipCount);
+    if (g_sampleIdx >= kWindowAfter) classifyPrevBeat(g_prev, g_prevClipCount, now);
     // bookkeeping: shift timestamps, start collecting the new window
     if (g_r_n < 6) g_r_ms[g_r_n++] = now;
     else { memmove(g_r_ms, g_r_ms + 1, 5 * sizeof(unsigned long));

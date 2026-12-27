@@ -20,8 +20,28 @@ Because the nine raw ECG databases were collected from different sources and ins
 ### Brief Processing and Verification Workflow
 1. **Archive Extraction:** Extracting and organizing raw files from each archive into `data/raw/<name>/` using `python src/data/extract_archives.py`.
 2. **Unified Conversion:** Via each database's `python -I src/data/convert_<name>.py` script: lead selection (`Lead II` / single lead) → `360 Hz` resampling → `0.5–40 Hz` filtering → R-peak detection → Z-score normalization → `360`-sample (`144 + 216`) window slicing and labeling (`data/.cache/common/<name>/`).
-3. **Master, Slim-Task, and NSTDB Assembly:** Combining all parts via `python src/data/build_master.py` and `python -I src/data/duplicates.py` to build `data/processed/master_common.npz` (`8` databases) with patient-based `fit / val / test` splits; creating `data/.cache/colab/master_train.npz` (`beat` / `beat7`) via `python -I src/data/slim_master.py` and `data/.cache/colab/master_rhythm.npz` (`6`-class rhythm, also supported under `data/processed/`) via `--rhythm`; and building `nstdb_noise.npz` and `nstdb_stress.npz` via `python -I src/data/convert_nstdb.py`.
+3. **Master, Slim-Task, and NSTDB Assembly:** Combining all parts via `python src/data/build_master.py` and `python -I src/data/duplicates.py` to build `data/processed/master_common.npz` (`8` databases) with patient-based `fit / val / test` splits; creating `data/.cache/colab/master_train.npz` (`beat` / `beat7`) via `python -I src/data/slim_master.py` and `data/.cache/colab/master_rhythm.npz` (`4`-class rhythm: `SR, AFIB, AFL, OTHER`, also supported under `data/processed/`) via `--rhythm`; and building `nstdb_noise.npz` and `nstdb_stress.npz` via `python -I src/data/convert_nstdb.py`.
 4. **Validation and Independent Audit:** Verifying the complete accuracy of every window, label, and split using `validate_master.py`, `audit_master.py`, and `audit_all_records.py` (only after which model training and optimization steps are executed).
+
+### Preprocessing Workflow Flowchart
+
+```mermaid
+flowchart TD
+    A["1. Raw Archives (9 ECG Databases: 128–500 Hz, 1/2/12-Lead)"] --> B["extract_archives.py -> data/raw/<name>/"]
+    B --> C["2. Per-DB Conversion (convert_<name>.py)"]
+    C --> C1["Lead II / Single-Lead Selection -> Resample to 360 Hz"]
+    C1 --> C2["0.5–40 Hz Bandpass Filter -> R-Peak Detection -> Z-Score"]
+    C2 --> C3["360-Sample Windows (144 pre + 216 post) + RR Features -> data/.cache/common/"]
+    C3 --> D["3. Assembly (build_master.py + duplicates.py)"]
+    D --> E["data/processed/master_common.npz (2,868,545 beats, patient-wise splits)"]
+    E --> F1["slim_master.py -> master_train.npz (beat / beat7)"]
+    E --> F2["slim_master.py --rhythm -> master_rhythm.npz (4-class: SR/AFIB/AFL/OTHER)"]
+    B --> F3["convert_nstdb.py -> nstdb_noise.npz & nstdb_stress.npz"]
+    F1 --> G["4. Validation & Audit (validate_master.py, audit_master.py, audit_all_records.py)"]
+    F2 --> G
+    F3 --> G
+    G --> H["Ready for Model Training (train_common_nn.py / train_common_classical.py)"]
+```
 
 ---
 

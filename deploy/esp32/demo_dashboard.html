@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CardioEdgeAI — Clinical ECG Monitor</title>
+<style>
+  :root{
+    --bg:#f5f7fa;--surface:#ffffff;--surface2:#f8fafc;--border:#d9e2ec;
+    --text:#102a43;--muted:#627d98;--navy:#1e3a8a;--teal:#047857;--teal-soft:#ecfdf5;
+    --blue:#1d4ed8;--amber:#b45309;--amber-soft:#fffbeb;
+    --red:#b91c1c;--red-soft:#fef2f2;
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:18px;min-height:100vh}
+  .wrap{max-width:1120px;margin:0 auto}
+
+  /* Top Clinical Header */
+  .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:12px 18px;margin-bottom:12px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .logo{width:38px;height:38px;border-radius:6px;background:#102a43;display:grid;place-items:center;color:#fff}
+  .brand h1{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:-.2px;color:#102a43}
+  .brand small{color:var(--muted);font-size:.75rem;display:block;margin-top:2px}
+  .status-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.81rem;font-weight:600}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);padding:5px 10px;border-radius:4px;color:var(--text)}
+  .pill.live{background:var(--teal-soft);border-color:#a7f3d0;color:var(--teal)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--teal);animation:pulse 1.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+  /* Segmented Block Battery Indicator */
+  .bat-pill{display:inline-flex;align-items:center;gap:7px;background:var(--surface2);border:1px solid var(--border);padding:4px 10px;border-radius:4px}
+  .bat-shell{display:inline-flex;align-items:center;gap:2px;height:15px;padding:2px;border:1.5px solid #334e68;border-radius:2px;position:relative;background:#fff}
+  .bat-shell::after{content:'';position:absolute;right:-4px;top:3.5px;width:2px;height:5px;background:#334e68;border-radius:0 1px 1px 0}
+  .bat-blk{width:4.5px;height:100%;border-radius:1px;background:#d9e2ec;transition:background .25s}
+  .bat-blk.on{background:var(--teal)}
+  .bat-blk.chg{background:#15803d;animation:chgPulse 1.2s infinite}
+  .bat-blk.low{background:var(--amber)}
+  .bat-blk.crit{background:var(--red)}
+  @keyframes chgPulse{0%,100%{opacity:1}50%{opacity:.45}}
+  .chg-badge{font-size:.7rem;color:var(--teal);background:var(--teal-soft);border:1px solid #a7f3d0;padding:1px 6px;border-radius:3px;font-weight:700}
+
+  /* Alert Banner */
+  .alert{display:none;background:var(--red-soft);border:1px solid #fecaca;border-left:3px solid var(--red);color:var(--red);padding:10px 14px;border-radius:6px;margin-bottom:12px;font-weight:600;font-size:.88rem}
+
+  /* ECG Strip Card */
+  .ecg-panel{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px;margin-bottom:12px}
+  .ecg-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:.81rem;color:var(--muted)}
+  .ecg-head strong{color:var(--text)}
+  .sqi-badge{background:var(--teal-soft);color:var(--teal);border:1px solid #a7f3d0;padding:2px 9px;border-radius:4px;font-weight:600;font-size:.74rem}
+  canvas{width:100%;height:230px;background:#fffafa;border:1px solid #f5c2c7;border-radius:4px;display:block}
+
+  /* KPI Grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px}
+  .lbl{font-size:.71rem;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+  .val{font-size:1.62rem;font-weight:800;margin-top:5px;line-height:1.1;letter-spacing:-.4px;color:var(--text)}
+  .subval{font-size:.77rem;color:var(--muted);margin-top:6px}
+  .bar{height:5px;background:#e2e8f0;border-radius:2px;overflow:hidden;margin-top:8px}
+  .bar>div{height:100%;background:var(--navy);border-radius:2px;transition:width .3s}
+
+  /* Beat Distribution */
+  .dist{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px;margin-bottom:12px}
+  .dist-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{flex:1;min-width:85px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:8px 10px;text-align:center}
+  .chip b{display:block;font-size:1.15rem;font-weight:800;color:var(--text)}
+  .chip span{font-size:.72rem;color:var(--muted);font-weight:500}
+
+  /* Action Toolbar */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:11px 16px}
+  .btns{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:var(--navy);color:#fff;border:1px solid var(--navy);border-radius:4px;padding:7px 13px;cursor:pointer;font-size:.82rem;font-weight:600;transition:.15s}
+  button:hover{opacity:.9}
+  button.warn{background:var(--red);border-color:var(--red)}
+  button.sec{background:#fff;border:1px solid var(--border);color:var(--text)}
+  .foot{font-size:.73rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo" aria-label="CardioEdgeAI Logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h4l2.2-5 3.4 10 2.6-6.5 1.8 1.5H21"/>
+        </svg>
+      </div>
+      <div>
+        <h1>CardioEdgeAI Clinical Monitor</h1>
+        <small>ESP32-S3 Wearable • Single-Lead MLII • <code>http://192.168.4.1</code></small>
+      </div>
+    </div>
+    <div class="status-strip">
+      <span class="pill live"><span class="dot"></span>LIVE</span>
+      <span class="pill">⏱ <span id="session">00:00</span></span>
+      <span class="bat-pill" title="Segmented LiPo Battery Indicator">
+        <span class="bat-shell" id="batBlocks">
+          <span class="bat-blk"></span>
+          <span class="bat-blk"></span>
+          <span class="bat-blk"></span>
+          <span class="bat-blk"></span>
+          <span class="bat-blk"></span>
+        </span>
+        <span id="batTop">87%</span>
+        <span class="chg-badge" id="chgBadge">⚡ Charging</span>
+      </span>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert"></div>
+
+  <div class="ecg-panel">
+    <div class="ecg-head">
+      <span><strong>LEAD MLII</strong> &nbsp;•&nbsp; 360 Hz &nbsp;•&nbsp; 0.5–40 Hz Bandpass + 50 Hz Notch &nbsp;•&nbsp; 25 mm/s, 10 mm/mV</span>
+      <span class="sqi-badge" id="sqiTxt">SQI: EXCELLENT</span>
+    </div>
+    <canvas id="ecg" width="1040" height="230"></canvas>
+  </div>
+
+  <div class="grid">
+    <div class="card hero">
+      <div class="lbl">Heart Rate</div>
+      <div class="val" id="bpm" style="color:var(--teal)">74 <span style="font-size:.95rem;font-weight:600;color:var(--muted)">BPM</span></div>
+      <div class="subval">Min 66 • Max 88 • Normal Range</div>
+    </div>
+    <div class="card">
+      <div class="lbl">Clinical Status</div>
+      <div class="val" id="status" style="color:var(--teal)">NORMAL</div>
+      <div class="subval" id="lastBeat">Last Beat: N (98% conf.)</div>
+    </div>
+    <div class="card">
+      <div class="lbl">Rhythm AI</div>
+      <div class="val" id="rhy">Sinus (SR)</div>
+      <div class="bar"><div id="rhyBar" style="width:96%"></div></div>
+      <div class="subval" id="rhyConf">Model Confidence: 96%</div>
+    </div>
+    <div class="card">
+      <div class="lbl">Battery & Power</div>
+      <div class="val" id="batPct">87%</div>
+      <div class="bar"><div id="batFill2" style="width:87%"></div></div>
+      <div class="subval" id="batV">4.05 V • Charging via USB</div>
+    </div>
+    <div class="card">
+      <div class="lbl">Arrhythmia Events</div>
+      <div class="val" id="pat">0 / 0 / 0</div>
+      <div class="subval">VT • Bigeminy • Pause</div>
+    </div>
+  </div>
+
+  <div class="dist">
+    <div class="lbl">Beat Classification Summary (Current Session)</div>
+    <div class="dist-row">
+      <div class="chip"><b id="cN">142</b><span>Normal (N)</span></div>
+      <div class="chip"><b id="cL">0</b><span>LBBB (L)</span></div>
+      <div class="chip"><b id="cR">0</b><span>RBBB (R)</span></div>
+      <div class="chip"><b id="cS" style="color:var(--amber)">2</b><span>PAC (S)</span></div>
+      <div class="chip"><b id="cV" style="color:var(--red)">1</b><span>PVC (V)</span></div>
+      <div class="chip"><b id="cF">0</b><span>Fusion (F)</span></div>
+      <div class="chip"><b id="cQ">0</b><span>Paced (Q)</span></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="btns">
+      <button id="audioBtn">Enable Audio Alert</button>
+      <button class="warn" id="pvcBtn">Simulate PVC</button>
+      <button class="sec" id="leadBtn">Toggle Lead-Off</button>
+      <button class="sec" id="chgBtn">Toggle Charging</button>
+      <button class="sec" id="csvBtn">Export CSV</button>
+      <button class="sec" id="resetBtn">Reset</button>
+    </div>
+    <div class="foot">Light Clinical UI Preview • Research Prototype (Not for diagnostic use)</div>
+  </div>
+</div>
+
+<script>
+const c=document.getElementById('ecg'),x=c.getContext('2d');
+let phase=0,sec=0,n=142,s=2,v=1,leadOff=false,alertT=0,audioOn=false,ctx=null;
+let batPct=87,charging=true;
+const wave=new Array(280).fill(0);
+
+function renderBattery(pct, isChg){
+  const blocks=document.querySelectorAll('#batBlocks .bat-blk');
+  const filled=Math.max(1,Math.min(5,Math.round(pct/20)));
+  blocks.forEach((b,i)=>{
+    b.className='bat-blk';
+    if(i<filled){
+      if(isChg) b.classList.add('chg');
+      else if(pct<=15) b.classList.add('crit');
+      else if(pct<=35) b.classList.add('low');
+      else b.classList.add('on');
+    }
+  });
+  document.getElementById('batTop').textContent=pct+'%';
+  document.getElementById('batPct').textContent=pct+'%';
+  document.getElementById('batFill2').style.width=pct+'%';
+  document.getElementById('chgBadge').style.display=isChg?'inline-block':'none';
+  document.getElementById('batV').textContent=(3.2+(pct/100)*1.0).toFixed(2)+' V • '+(isChg?'Charging via USB':'Discharging (LiPo)');
+}
+renderBattery(batPct,charging);
+
+document.getElementById('chgBtn').onclick=()=>{
+  charging=!charging;
+  renderBattery(batPct,charging);
+};
+
+function fmtDur(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+setInterval(()=>{
+  sec++;
+  document.getElementById('session').textContent=fmtDur(sec);
+},1000);
+
+document.getElementById('audioBtn').onclick=()=>{
+  audioOn=!audioOn;
+  document.getElementById('audioBtn').textContent=audioOn?'Disable Audio Alert':'Enable Audio Alert';
+  if(audioOn&&!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
+};
+function beep(){if(!audioOn||!ctx)return;const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.value=.07;o.start();o.stop(ctx.currentTime+.14);}
+
+function ecgSample(t){
+  const m=t%1.0;
+  if(m>0.10&&m<0.18)return 0.14*Math.sin((m-0.10)/0.08*Math.PI);
+  if(m>0.24&&m<0.27)return -0.18*Math.sin((m-0.24)/0.03*Math.PI);
+  if(m>=0.27&&m<0.31)return 1.18*Math.sin((m-0.27)/0.04*Math.PI);
+  if(m>=0.31&&m<0.35)return -0.34*Math.sin((m-0.31)/0.04*Math.PI);
+  if(m>0.48&&m<0.64)return 0.28*Math.sin((m-0.48)/0.16*Math.PI);
+  return 0;
+}
+
+document.getElementById('pvcBtn').onclick=()=>{
+  v++;alertT=65;
+  document.getElementById('cV').textContent=v;
+  document.getElementById('status').textContent='PVC!';
+  document.getElementById('status').style.color='var(--red)';
+  document.getElementById('lastBeat').textContent='Last Beat: V (94% conf.)';
+  const ab=document.getElementById('alertBox');
+  ab.style.display='block';ab.textContent='Alert: Premature Ventricular Contraction (PVC) detected — please review rhythm strip.';
+  beep();
+};
+document.getElementById('leadBtn').onclick=()=>{
+  leadOff=!leadOff;
+  const ab=document.getElementById('alertBox');
+  const sqi=document.getElementById('sqiTxt');
+  if(leadOff){
+    ab.style.display='block';ab.textContent='Lead Off: Check RA / LA / RL electrode contact pads.';
+    document.getElementById('status').textContent='LEAD OFF';document.getElementById('status').style.color='var(--amber)';
+    sqi.textContent='SQI: POOR (LEAD OFF)';sqi.style.background='var(--amber-soft)';sqi.style.color='#92400e';sqi.style.borderColor='#fde68a';
+  }else{
+    ab.style.display='none';
+    document.getElementById('status').textContent='NORMAL';document.getElementById('status').style.color='var(--teal)';
+    sqi.textContent='SQI: EXCELLENT';sqi.style.background='var(--teal-soft)';sqi.style.color='#065f46';sqi.style.borderColor='#a7f3d0';
+  }
+};
+document.getElementById('csvBtn').onclick=()=>{
+  const csv=`session_s,N,S,V,bpm_mean,rhythm,bat_pct\n${sec},${n},${s},${v},74,SR,${batPct}\n`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='cardioedge_report.csv';a.click();
+};
+document.getElementById('resetBtn').onclick=()=>{sec=0;n=0;s=0;v=0;document.getElementById('cN').textContent=0;document.getElementById('cS').textContent=0;document.getElementById('cV').textContent=0;};
+
+setInterval(()=>{
+  phase+=0.022;wave.shift();
+  wave.push(leadOff?(Math.random()-.5)*0.03:ecgSample(phase)+(Math.random()-.5)*0.018);
+  if(alertT>0){alertT--;if(alertT===0&&!leadOff){document.getElementById('alertBox').style.display='none';document.getElementById('status').textContent='NORMAL';document.getElementById('status').style.color='var(--teal)';document.getElementById('lastBeat').textContent='Last Beat: N (98% conf.)';}}
+  x.fillStyle='#fffafa';x.fillRect(0,0,c.width,c.height);
+  // Hospital ECG paper grid (minor + major)
+  x.strokeStyle='rgba(244,63,94,.12)';x.lineWidth=1;
+  for(let gx=0;gx<c.width;gx+=12){x.beginPath();x.moveTo(gx,0);x.lineTo(gx,c.height);x.stroke();}
+  for(let gy=0;gy<c.height;gy+=12){x.beginPath();x.moveTo(0,gy);x.lineTo(c.width,gy);x.stroke();}
+  x.strokeStyle='rgba(225,29,72,.24)';x.lineWidth=1;
+  for(let gx=0;gx<c.width;gx+=60){x.beginPath();x.moveTo(gx,0);x.lineTo(gx,c.height);x.stroke();}
+  for(let gy=0;gy<c.height;gy+=60){x.beginPath();x.moveTo(0,gy);x.lineTo(c.width,gy);x.stroke();}
+  x.strokeStyle=leadOff?'#d97706':'#0f766e';x.lineWidth=2.3;x.beginPath();
+  wave.forEach((val,i)=>{const px=i/(wave.length-1)*c.width,py=c.height*0.68-val*105;i?x.lineTo(px,py):x.moveTo(px,py);});
+  x.stroke();
+},38);
+</script>
+</body>
+</html>

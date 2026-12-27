@@ -6,7 +6,7 @@
 
 ## 1. Commercial Portable and Wearable ECG Devices (Ordered Low-to-High by Price)
 
-> *For baseline reference, the complete **`CardioEdgeAI` (`ESP32-S3 + AD8232`)** prototype incurs a hardware cost of **~`BDT 2,200 – 3,500`** with **zero subscription fees**.*
+> *For baseline reference, the complete **`CardioEdgeAI` (`ESP32-S3 + AD8232`)** prototype incurs a core hardware cost of **~`BDT 2,500 – 3,200`** with **zero subscription fees**. Note: `CardioEdgeAI` is a **research prototype** and is **not FDA/CE cleared** for clinical diagnosis.*
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
@@ -137,7 +137,7 @@
       <td style="text-align: center;"><strong>01</strong></td>
       <td style="text-align: left;"><strong>High Cost Efficiency</strong></td>
       <td style="text-align: left;"><code>KardiaMobile</code> (<code>BDT 10,000–18,000</code>), <code>myECGai</code> (<code>BDT 8,000–36,000</code>), and smartwatches (<code>BDT 35,000–100,000+</code>) are expensive for general users.</td>
-      <td style="text-align: left;">A complete portable prototype using <code>ESP32-S3</code> and <code>AD8232</code> can be built for approximately <strong><code>BDT 2,200 – 3,500</code></strong>.</td>
+      <td style="text-align: left;">A complete portable prototype using <code>ESP32-S3</code> and <code>AD8232</code> can be built for approximately <strong><code>BDT 2,500 – 3,200</code></strong>.</td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>02</strong></td>

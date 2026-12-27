@@ -12,7 +12,7 @@ Under [`src/models/common_data.py`](../src/models/common_data.py#L49-L80), the s
 |---|---|---|---|---|
 | **`beat`** *(Default)* | **3** | `N` (Normal), `S` (PAC / Supraventricular), `V` (PVC / Ventricular) | `master_common.npz` / `master_train.npz` | `models/trained_models/<key>/` *(or `aug/`, `deploy/`)* |
 | **`beat7`** | **7** | `N`, **`L` (LBBB)**, **`R` (RBBB)**, `S`, `V`, **`F` (Fusion)**, **`Q` (Paced / Unknown)** | `master_common.npz` / `master_train.npz` *(splits L, R out of N and keeps F, Q)* | `models/trained_models/beat7/<key>/` *(or `beat7_<tag>/`)* |
-| **`rhythm`** | **4** | `SR` (Sinus Rhythm / Brady / Tachy merged), `AFIB` (Atrial Fibrillation), `AFL` (Atrial Flutter), `OTHER` (`SVT / AT / WPW / Other`) | `master_rhythm.npz` *(336,036 balanced 20-beat block rows)* | `models/rhythm_models/<key>/` *(or `aug/`, `deploy/`)* |
+| **`rhythm`** | **4** | `SR` (Sinus Rhythm / Brady / Tachy merged), `AFIB` (Atrial Fibrillation), `AFL` (Atrial Flutter), `OTHER` (`SVT / AT / WPW / Other`) | `master_rhythm.npz` *(455,764 4-class rows: 240,017 fit, 32,007 val, plus test splits)* | `models/rhythm_models/<key>/` *(or `aug/`, `deploy/`)* |
 
 ### 1.1 Input Representation and Decision Scope per Task
 
@@ -29,6 +29,8 @@ Even though `beat7` (`N, L, R, S, V, F, Q`) covers the beat-level scope of 3-cla
 
 1. **Direct Literature Comparison (`AAMI N/S/V` & `MIT-BIH DS1/DS2`):**
    Standard ECG literature and the `v1` baseline report on **3-class AAMI `N / S / V`** under the fixed **`MIT-BIH DS1/DS2`** split (whereas `beat7` reassigns 4 MIT-BIH records so `L`, `R`, and `Q` appear across train, validation, and test sets). Keeping the `beat` models (`6, 7, 8, 9` plus the classical `1..4r` models trainable locally in ~2 minutes) enables exact apples-to-apples comparison against standard `AAMI N/S/V` / `DS1-DS2` benchmarks.
+   > **What is the AAMI Standard (`AAMI EC57`)?**
+   > The *Association for the Advancement of Medical Instrumentation (AAMI)* defines a universal standard for evaluating ECG arrhythmia detectors so that different papers and devices can be compared fairly. It groups all raw PhysioNet beat annotations into **5 standard classes**: **`N`** (Normal, incl. `LBBB/RBBB` & escape beats), **`S`** (Supraventricular ectopic / `PAC`), **`V`** (Ventricular ectopic / `PVC`), **`F`** (Fusion of normal and ventricular), and **`Q`** (Paced / Unclassifiable). Our 3-class `beat` task uses the core `N / S / V` subset, while `beat7` adds `L, R, F, Q`.
 2. **Optional Lightweight `beat + rhythm` Deployment on ESP32-S3:**
    When deploying to constrained microcontrollers, classifying 3 broad beat groups (`N, S, V`) instead of 7 classes can offer steadier `S`/`V` F1 or tighter flash/RAM footprints—retaining both task pipelines allows empirical benchmarking and selection of the optimal hardware trade-off.
 3. **Practical Training Strategy (`beat7+rhythm` vs `all`):**
@@ -126,12 +128,4 @@ Based on [`src/evaluation/live_analyze.py`](../src/evaluation/live_analyze.py#L6
 # Dashboard URL: http://localhost:8080/index.html
 ```
 
-> **Fallback behavior:** When `beat7` and `rhythm` models are present on disk, all 7 beat classes and 6 rhythm classes are predicted directly by AI; when only 3-class `beat` (`N/S/V`) models exist, [`live_analyze.py`](../src/evaluation/live_analyze.py) falls back to `N/S/V` + `Wide QRS` + `RR/HR` + Layer-3 pattern rules.
-
----
-
-### Related Guides
-* Complete workflow: [`00-how-the-whole-project-works.md`](00-how-the-whole-project-works.md)
-* Sensor feasibility & dataset counts: [`05-arrhythmia-types-and-detection-plan.md`](05-arrhythmia-types-and-detection-plan.md)
-* Model architectures comparison: [`12-all-models-and-architectures-compared.md`](12-all-models-and-architectures-compared.md)
-* Web dashboard & live testing: [`20-how-to-test-models-live-with-ecg-uploads.md`](20-how-to-test-models-live-with-ecg-uploads.md) & [`19-how-website-shows-benchmarks-and-all-arrhythmia-reports.md`](19-how-website-shows-benchmarks-and-all-arrhythmia-reports.md)
+> **Fallback behavior:** When `beat7` and `rhythm` models are present on disk, all 7 beat classes and 4 rhythm classes (`SR, AFIB, AFL, OTHER` + orthogonal Rate Engine `BRADY/TACHY`) are predicted directly by AI; when only 3-class `beat` (`N/S/V`) models exist, [`live_analyze.py`](../src/evaluation/live_analyze.py) falls back to `N/S/V` + `Wide QRS` + `RR/HR` + Layer-3 pattern rules.

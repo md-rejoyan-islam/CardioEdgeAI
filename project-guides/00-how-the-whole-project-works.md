@@ -56,7 +56,7 @@ flowchart TD
       <td style="text-align: center;"><strong>4</strong></td>
       <td style="text-align: left;"><strong>Common Format & Multi-Task Data Construction</strong></td>
       <td style="text-align: left;">Standardization of all signals to <strong><code>360 Hz</code></strong>, <strong><code>0.5–40 Hz</code> bandpass</strong>, Z-score normalization, and <strong><code>360</code>-sample beat windows + RR features</strong>; construction of 3 tasks (<code>beat</code> 3-class, <code>beat7</code> 7-class, <code>rhythm</code> 4-class balanced excluding discordant duplicates) verified through validation and audit checks.</td>
-      <td style="text-align: left;"><code>master_common.npz</code>, <code>master_train.npz</code>, <code>master_rhythm.npz</code>, <code>nstdb_*.npz</code></td>
+      <td style="text-align: left;"><code>data/processed/master_common.npz</code>, <code>nstdb_*.npz</code> &amp; <code>data/.cache/colab/master_train.npz</code>, <code>master_rhythm.npz</code></td>
     </tr>
     <tr>
       <td style="text-align: center;"><strong>5</strong></td>
@@ -85,7 +85,7 @@ flowchart TD
     <tr>
       <td style="text-align: center;"><strong>9</strong></td>
       <td style="text-align: left;"><strong>Full ESP32-S3 Firmware Deployment</strong></td>
-      <td style="text-align: left;">Flashing of the ESP32-S3 via Arduino IDE / PlatformIO with selected <code>Beat</code> and <code>Rhythm</code> <code>_model.h</code> headers, <strong><code>LO+/LO- SQI Gate</code></strong>, <strong><code>Rate & HRV Engine</code></strong>, <strong>3-layer pattern rules</strong>, <code>OLED</code>, and <code>Wi-Fi</code> firmware modules.</td>
+      <td style="text-align: left;">Flashing of the ESP32-S3 via <strong>PlatformIO</strong> (<code>esp32s3-serial</code> / <code>esp32s3-full</code> / <code>esp32s3-dual</code>) or Arduino IDE with selected <code>Beat</code> and <code>Rhythm</code> <code>_model.h</code> headers, <strong><code>LO+/LO- SQI Gate</code></strong>, <strong><code>Rate & HRV Engine</code></strong>, <strong>3-layer pattern rules</strong>, <code>OLED</code>, and <code>Wi-Fi</code> firmware modules.</td>
       <td style="text-align: left;">Operational full on-device <code>ESP32-S3</code> firmware</td>
     </tr>
     <tr>

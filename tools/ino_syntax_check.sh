@@ -16,7 +16,7 @@ work=$here/data/.cache/scratch/ino_check
 downloads=$src/tensorflow/lite/micro/tools/make/downloads
 rm -rf "$work"
 mkdir -p "$work/stub/tensorflow/lite/micro" "$work/stub/tensorflow/lite/schema"
-cp "$sketch/CardioEdgeAI.ino" "$sketch/model.h" "$work/"
+cp "$sketch/CardioEdgeAI.ino" "$sketch/"*.h "$work/"
 
 # The sketch includes the Arduino library's headers, which are older than
 # the sources here and laid out differently: these three forward to them.
@@ -41,11 +41,19 @@ cat > "$work/stub/arduino_stub.h" <<'EOF'
 #include <cstdint>
 #include <cstring>
 constexpr int ADC_11db = 3;
+constexpr int HIGH = 1;
+constexpr int LOW = 0;
+constexpr int OUTPUT = 1;
+constexpr int INPUT_PULLUP = 2;
+constexpr int INPUT_PULLDOWN = 3;
 inline unsigned long millis() { return 0; }
 inline unsigned long micros() { return 0; }
 inline void analogReadResolution(int) {}
 inline void analogSetPinAttenuation(int, int) {}
 inline uint32_t analogReadMilliVolts(int) { return 0; }
+inline void pinMode(int, int) {}
+inline int digitalRead(int) { return 0; }
+inline void digitalWrite(int, int) {}
 struct SerialStub {
   void begin(unsigned long) {}
   void println(const char*) {}

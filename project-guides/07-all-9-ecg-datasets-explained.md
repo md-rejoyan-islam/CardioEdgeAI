@@ -6,6 +6,13 @@ Canonical inventory of the nine open-access ECG databases stored in `data/raw/`,
 
 ## Summary Matrix
 
+> **Why 9 Datasets Instead of Just 1?**
+> Training on a single dataset (e.g., `MIT-BIH` alone, only **47 patients**) causes models to overfit to one hospital's sensors, population, and annotation style—leading to poor accuracy on real-world wearable ECGs. Combining **9 diverse databases** gives:
+> 1. **Better Generalization:** Learns across different hospitals, patients (`64,000+`), lead setups, and sampling rates (`128–500 Hz`).
+> 2. **More Rare Arrhythmias:** Supplements scarce `PAC (S)`, `PVC (V)`, `AFib`, `AFL`, `LBBB/RBBB` examples (`SVDB`, `INCART`, `AFDB`, `Chapman`, `PTB-XL`, `CPSC 2018`).
+> 3. **True Multi-Task Coverage:** Beat morphology (`MIT-BIH`, `SVDB`, `INCART`), long-term rhythm (`AFDB`, `Challenge 2017`), and real-world noise stress-testing (`NSTDB`).
+> 4. **Honest External Validation:** Enables patient-wise and cross-database testing (`Test A–D`) instead of over-optimistic single-dataset scores.
+
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
     <tr>
@@ -151,7 +158,7 @@ Canonical inventory of the nine open-access ECG databases stored in `data/raw/`,
     <tr>
       <td style="text-align: left;"><code>data/.cache/colab/master_rhythm.npz</code> *(also supported under <code>data/processed/</code>)*</td>
       <td style="text-align: left;">Balanced 4-class rhythm blocks from <code>master_common.npz</code> (<code>src/data/slim_master.py --rhythm</code>)</td>
-      <td style="text-align: left;"><code>336,036</code> balanced 20-beat block rows across 4 rhythm classes (<code>SR, AFIB, AFL, OTHER</code>; <code>SVT</code> mapped to <code>OTHER</code>, Rate orthogonal, and <code>43</code> discordant <code>Chapman</code> duplicate pairs excluded)</td>
+      <td style="text-align: left;"><code>455,764</code> balanced 20-beat block rows across 4 rhythm classes (<code>240,017</code> fit, <code>32,007</code> val, plus test splits; <code>SR, AFIB, AFL, OTHER</code>; <code>SVT</code> mapped to <code>OTHER</code>, Rate orthogonal, and <code>43</code> discordant <code>Chapman</code> duplicate pairs excluded)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><code>data/processed/nstdb_noise.npz</code></td>

@@ -12,7 +12,13 @@ deploy/
 ├── esp32/                                 # ESP32-S3 (TFLite Micro) হার্ডওয়্যার ডিপ্লয়মেন্ট
 │   ├── README.md                          # বোর্ড সেটআপ, BOM, মেমোরি বাজেট ও ফ্ল্যাশিং গাইড
 │   └── CardioEdgeAI/
-│       ├── CardioEdgeAI.ino               # Arduino স্কেচ (ADC -> ফিল্টার -> R-peak -> INT8 ইনফারেন্স)
+│       ├── CardioEdgeAI.ino               # মূল Arduino স্কেচ (Core 1: 360 Hz ECG+INT8; Core 0: UI/Wi-Fi)
+│       ├── config_pins.h                  # পিনআউট (GPIO 4/5/6/7/8/9/15/16/17) ও ফিচার ফ্ল্যাগ
+│       ├── battery_lut.h                  # ১১-পয়েন্ট LiPo ডিসচার্জ LUT (3.20–4.20V) ও EMA ফিল্টার
+│       ├── clinical_engine.h              # Rate Engine (<60/>100 BPM) ও প্যাটার্ন রুল (VT/Bigeminy/Pause/SVT)
+│       ├── oled_ui.h                      # 128×64 I2C SSD1306 ২-স্ক্রিন ও সতর্কবার্তা UI
+│       ├── wifi_dashboard.h               # SoftAP (192.168.4.1) লাইভ ড্যাশবোর্ড ও CSV/JSON রিপোর্ট
+│       ├── platformio.ini                 # esp32s3-serial ও esp32s3-full বিল্ড এনভায়রনমেন্ট
 │       └── model.h                        # C-byte অ্যারে (`cardioedge_model_data[]`) আকারে INT8 মডেল
 └── tflite/                                # TFLite থেকে C-হেডার এক্সপোর্ট ও বেঞ্চমার্ক স্ক্রিপ্ট
     ├── export_model_header.py             # .tflite -> deploy/esp32/CardioEdgeAI/model.h জেনারেটর
@@ -41,9 +47,11 @@ deploy/
 # বিকল্প ১ (প্রস্তাবিত): সব মডেলের C-header ও ওয়েব রিপোর্ট একসাথে তৈরি করা
 .venv/bin/python -I tools/optimize_models.py
 
-# বিকল্প ২: নির্দিষ্ট কোনো .tflite সরাসরি deploy/esp32/CardioEdgeAI/model.h-এ এক্সপোর্ট করা
+# বিকল্প ২: নির্দিষ্ট কোনো .tflite সরাসরি deploy/esp32/CardioEdgeAI/model.h বা rhythm_model.h-এ এক্সপোর্ট করা
 .venv/bin/python deploy/tflite/export_model_header.py \
   --model models/optimized_models/models/plain/6/int8.tflite
+.venv/bin/python deploy/tflite/export_model_header.py \
+  --role rhythm --model models/rhythm_models/aug/9/int8.tflite
 ```
 
 এরপর Arduino IDE ২.x-এ [`deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino`](esp32/CardioEdgeAI/CardioEdgeAI.ino) ওপেন করে **ESP32S3 Dev Module** সিলেক্ট করে আপলোড করা উচিত এবং `115200` baud-এ Serial Monitor-এ আউটপুট যাচাই করতে হবে। যদি এই ফার্মওয়্যারটি বাস্তব হার্ডওয়্যারে ফ্ল্যাশ করা হয়, তবে সঠিক পিন ম্যাপিং (`LO+` / `LO-` / ব্যাটারি ডিভাইডার), ফ্ল্যাশ পার্টিশন ও `48 KB` অ্যারেনা সীমার বিষয়গুলো বিশেষভাবে খেয়াল রাখা আবশ্যক; বিস্তারিত হার্ডওয়্যার টেস্ট ও ফ্ল্যাশিং প্রক্রিয়া [`project-guides/22-how-to-flash-esp32-firmware-and-run-tests.md`](../project-guides/22-how-to-flash-esp32-firmware-and-run-tests.md) নথিতে সংরক্ষিত রয়েছে।

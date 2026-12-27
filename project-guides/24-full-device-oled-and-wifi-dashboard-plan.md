@@ -6,51 +6,51 @@
 
 ## 1. Current Firmware vs. Finished Device Modules
 
-Basic real-time serial inference is implemented in [`CardioEdgeAI.ino`](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino); integration of the `SQI Gate`, `Rate & HRV Engine`, `I2C OLED`, `Buzzer`, `Battery %`, and `Wi-Fi SoftAP` web dashboard modules will be completed in upcoming phases.
+Core real-time serial inference and the modular wearable firmware stack (`config_pins.h`, `battery_lut.h`, `clinical_engine.h`, `oled_ui.h`, `wifi_dashboard.h`, `platformio.ini`) are implemented and host-verified in [`deploy/esp32/CardioEdgeAI/`](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) (unit-tested via [`tests/test_firmware_modules.py`](../tests/test_firmware_modules.py)); physical PCB flashing and volunteer hardware testing will be completed in the upcoming hardware phase.
 
 <table style="width: 100%; display: table; border-collapse: collapse;">
   <thead>
     <tr>
       <th style="text-align: left;">Firmware Module</th>
-      <th style="text-align: left;">Current Basic Sketch (<code>CardioEdgeAI.ino</code>)</th>
-      <th style="text-align: left;">Complete Finished Device Architecture</th>
+      <th style="text-align: left;">Implemented File</th>
+      <th style="text-align: left;">Status &amp; Behavior</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td style="text-align: left;"><strong>ECG Signal &amp; Filter</strong></td>
-      <td style="text-align: left;">Active (<code>360 Hz</code> ADC <code>GPIO 4</code>, <code>0.5–40 Hz + 50 Hz</code> Notch, <code>10 s</code> Z-score)</td>
-      <td style="text-align: left;">Same pipeline + polarity/saturation guard</td>
+      <td style="text-align: left;"><code>CardioEdgeAI.ino</code></td>
+      <td style="text-align: left;">Implemented (<code>360 Hz</code> ADC <code>GPIO 4</code>, <code>0.5–40 Hz + 50 Hz</code> Notch, <code>10 s</code> Z-score, clipping/flatline guard)</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>AI Beat &amp; Rhythm Inference</strong></td>
-      <td style="text-align: left;">Active (<code>beat</code> <code>N/S/V</code> <code>INT8</code> TFLM, <code>48 KB</code> Arena, Serial print)</td>
-      <td style="text-align: left;"><code>beat</code>/<code>beat7</code> (<code>N/L/R/S/V/F/Q</code>) + <code>6-Class Rhythm</code> + pattern rules (<code>VT, Bigeminy, Pause, SVT</code>) on clean beats passing <code>SQI Gate</code> (upcoming phases)</td>
+      <td style="text-align: left;"><strong>AI Beat &amp; Rhythm Dual Inference</strong></td>
+      <td style="text-align: left;"><code>CardioEdgeAI.ino</code> + <code>clinical_engine.h</code> + <code>export_model_header.py</code></td>
+      <td style="text-align: left;">Implemented for <code>beat</code> (<code>3</code>-class) / <code>beat7</code> (<code>7</code>-class) + optional 4-class <code>rhythm</code> (<code>CARDIOEDGE_ENABLE_RHYTHM_MODEL=1</code>, PSRAM arena, 1- or 5-beat context) + <code>VT, Couplet, Bigeminy, Pause, SVT</code> rules (awaits trained <code>rhythm_model.h</code> from Colab)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong><code>SQI Gate</code> &amp; <code>LO+/LO-</code></strong></td>
-      <td style="text-align: left;">Will be integrated in upcoming phases</td>
-      <td style="text-align: left;">Checks <code>GPIO 6/7</code> (<code>LO+/LO-</code>), flat-line, and clipping to reject noisy beats</td>
+      <td style="text-align: left;"><code>config_pins.h</code> + <code>CardioEdgeAI.ino</code></td>
+      <td style="text-align: left;">Implemented (<code>GPIO 6/7</code> <code>LO+/LO-</code> via <code>CARDIOEDGE_USE_LEADOFF_PINS</code>, flat-line &amp; clipping rejection)</td>
     </tr>
     <tr>
-      <td style="text-align: left;"><strong>Rate &amp; HRV Engine</strong></td>
-      <td style="text-align: left;">Prints <code>rr_pre/rr_post</code> only (full engine in upcoming phases)</td>
-      <td style="text-align: left;">Mean <code>BPM</code> from last <code>8–16</code> beats, Bradycardia (<code>&lt;60</code>) &amp; Tachycardia (<code>&gt;100</code>) flags</td>
+      <td style="text-align: left;"><strong>Rate Engine</strong></td>
+      <td style="text-align: left;"><code>clinical_engine.h</code></td>
+      <td style="text-align: left;">Implemented (16-beat RR ring, mean/min/max <code>BPM</code>, Bradycardia <code>&lt;60</code> &amp; Tachycardia <code>&gt;100</code>)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>I2C OLED Display &amp; Buzzer</strong></td>
-      <td style="text-align: left;">Will be integrated in upcoming phases</td>
-      <td style="text-align: left;">2-screen display + Lead-Off/Arrhythmia Inverted flash + <code>GPIO 15</code> Buzzer beep</td>
+      <td style="text-align: left;"><code>oled_ui.h</code> + <code>CardioEdgeAI.ino</code></td>
+      <td style="text-align: left;">Implemented behind <code>CARDIOEDGE_ENABLE_OLED=1</code> (2-screen UI, inverted alert flash, non-blocking <code>GPIO 15</code> Buzzer, debounced <code>GPIO 16/17</code> buttons)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>Battery % Monitoring</strong></td>
-      <td style="text-align: left;">Will be integrated in upcoming phases</td>
-      <td style="text-align: left;">Live <code>0–100%</code> and voltage (<code>V</code>) computation from <code>GPIO 5</code> voltage divider</td>
+      <td style="text-align: left;"><code>battery_lut.h</code></td>
+      <td style="text-align: left;">Implemented (11-point LiPo LUT <code>3.20–4.20V</code> with piecewise linear interpolation &amp; EMA smoothing on <code>GPIO 5</code>)</td>
     </tr>
     <tr>
       <td style="text-align: left;"><strong>Wi-Fi Web Dashboard &amp; Reports</strong></td>
-      <td style="text-align: left;">Will be integrated in upcoming phases</td>
-      <td style="text-align: left;"><code>SoftAP (192.168.4.1)</code> + WebSocket/HTTP live waveform, categories, and report download</td>
+      <td style="text-align: left;"><code>wifi_dashboard.h</code></td>
+      <td style="text-align: left;">Implemented behind <code>CARDIOEDGE_ENABLE_WIFI=1</code> (<code>SoftAP 192.168.4.1</code>, live Canvas waveform, Web Audio alert toggle, <code>/api/telemetry</code>, <code>/api/report.csv</code>, <code>/api/report.json</code>, <code>/api/reset</code>)</td>
     </tr>
   </tbody>
 </table>

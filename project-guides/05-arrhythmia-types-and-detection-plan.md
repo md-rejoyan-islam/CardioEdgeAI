@@ -1,6 +1,6 @@
 # Arrhythmia Categories and Single-Lead Sensor Feasibility Guide
 
-*Verified Single-Lead arrhythmia categories, capabilities of the `AD8232` and `MAX30003` sensors, and the 3-layer implementation strategy based on the project's 9 raw ECG datasets (`mitdb`, `ptbxl`, `afdb`, `chapman`, `svdb`, `incartdb`, `cpsc2018`, `challenge2017`, `nstdb`) as well as `master_common.npz` (`2,868,545` beats) + `master_rhythm.npz` (`336,036` 4-class balanced rhythm rows) + `nstdb_stress.npz` (`25,578` stressed beats).*
+*Verified Single-Lead arrhythmia categories, capabilities of the `AD8232` and `MAX30003` sensors, and the 3-layer implementation strategy based on the project's 9 raw ECG datasets (`mitdb`, `ptbxl`, `afdb`, `chapman`, `svdb`, `incartdb`, `cpsc2018`, `challenge2017`, `nstdb`) as well as `master_common.npz` (`2,868,545` beats) + `master_rhythm.npz` (`455,764` 4-class rows: `240,017` fit, `32,007` val, plus test splits) + `nstdb_stress.npz` (`25,578` stressed beats).*
 
 ---
 
