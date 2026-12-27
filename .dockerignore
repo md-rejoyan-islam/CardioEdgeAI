@@ -1,0 +1,13 @@
+.git
+.venv
+.pio
+data
+captures
+notebooks
+project-guides
+docs
+machine
+components.md
+__pycache__
+*.pyc
+*.log
