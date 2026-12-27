@@ -57,12 +57,12 @@ Every metric reported in this repository is directly measured from saved artifac
 | Stage | Status |
 |---|---|
 | v1 Beat classifier N / S / V (MIT-BIH → two-branch CNN → full-INT8 → TFLite Micro `model.h`) | Completed, measured (`23.8 KB`, `94.3%` Acc, `0.712` Macro-F1) |
-| 9-database common format (`master_common.npz`: `2,868,545` beats · `master_rhythm.npz`: `336,036` 4-class rows · `nstdb_noise/stress.npz`) | Completed, validated (`20/20`), audited (`25/25` + `2,868,545` windows), `43` discordant `Chapman` (`+1` `CPSC 2018`) duplicate pairs excluded |
-| Multi-task training & Colab pipeline (`beat` 3-class, `beat7` 7-class, `rhythm` 4-class × 13 models `1..10kd`) | Pipeline implemented (`--stop-on macro_f1`, `--weights v1\|smoothed`, `--loss focal`, `--oversample-rare`, `rhythm_lodo.py`, Attention-MIL, `0.05 Hz` `1AVB/STTC`); `4` common-DB plain models (`6, 7, 8, 9`) measured locally; full `beat7+rhythm` Colab sweep will be executed in the upcoming GPU phase |
-| MCU optimization & TFLM arena tooling (`tools/optimize_models.py` → `models/optimized_models/`) | Completed (`4/4` packaged plain models verified `ESP32_READY`, `13.2–43.9 KB` arena) |
-| Live ECG upload & benchmark web dashboard (`website/` via `./tools/launch_web.sh`) | Completed & verified end-to-end (3-layer Beat + Rhythm + Pattern Rules inference, printable ECG report, 3-tab model lab) |
-| ESP32-S3 bench firmware (`deploy/esp32/CardioEdgeAI/`) | In Progress — firmware implemented & syntax-checked; physical board bring-up will be completed next |
-| Wearable power/sensor/OLED hardware & CardioTouch 3000 clinical validation | Planned — BOM, wiring schematics, and capture/watch-folder tools are prepared; hardware assembly and volunteer recordings will be carried out in the clinical validation phase |
+| 9-database common format (`master_common.npz`: `2,868,545` beats · `master_rhythm.npz`: `455,764` 4-class rows · `nstdb_noise/stress.npz`) | Completed, validated (`20/20`), audited (`25/25` + `2,868,545` windows), `43` discordant `Chapman` (`+1` `CPSC 2018`) duplicate pairs excluded |
+| Multi-task training (`beat` 3-class, `beat7` 7-class, `rhythm` 4-class × 13 models `1..10kd`) | Completed (`21/21` plain neural INT8 models + classical `1..4r` measured locally; best `beat3`: Model **`7`** `22.6 KB`, `95.2%` Acc, `0.772` F1; best `beat7`: Model **`8`** `56.9 KB`, `71.7%` Acc, `0.458` F1; best `rhythm`: Model **`8`** `56.5 KB`, `58.1%` Acc, `0.545` F1); augmented `--augment all,shift` sweep in progress |
+| MCU optimization & TFLM arena tooling (`tools/optimize_models.py` → `models/optimized_models/`) | Completed (`18 ESP32-ready / 27 runs` verified and exported to `website/`) |
+| Live ECG upload & benchmark web dashboard (`website/` + `Dockerfile` on Dokploy) | Completed & deployed live (local `http://127.0.0.1:8080` + Dokploy Docker hosting; 3-layer Beat + Rhythm + Pattern Rules, upload guards, printable ECG report, 3-tab model lab) |
+| ESP32-S3 dual-model firmware (`deploy/esp32/CardioEdgeAI/`) | Completed & flashed on `COM7` via PlatformIO (`esp32s3-dual`: `beat3` Model `7` + `rhythm` Model `8`, Light-Theme SoftAP UI at `192.168.4.1`, `RAM 38.7%`, `Flash 35.7%`) |
+| Wearable sensor/OLED assembly & CardioTouch 3000 clinical validation | Planned — BOM, wiring schematics, and `clinical_validate.py` / `esp32_serial_bench.py` tools ready; physical `AD8232 + OLED + battery` wiring and volunteer recordings next |
 
 ## Scope: three objectives
 
