@@ -428,10 +428,39 @@ async function runAnalysis() {
   clearError();
   if (!uploadedFiles.length) return;
 
+  const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
+  const totalBytes = uploadedFiles.reduce((sum, f) => sum + (f.size || 0), 0);
+  if (totalBytes === 0) {
+    showError("Empty file:", "The selected file is 0 bytes. Please choose a valid ECG recording.");
+    return;
+  }
+  if (totalBytes > MAX_UPLOAD_BYTES) {
+    const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+    showError(
+      "File too large:",
+      `Total upload size is ${mb} MB (maximum allowed is 16 MB). Please upload a shorter ECG segment (e.g., 10–30 seconds or a few minutes).`
+    );
+    return;
+  }
+  const exts = new Set(uploadedFiles.map((f) => (f.name.split(".").pop() || "").toLowerCase()));
+  if ((exts.has("dat") || exts.has("mat")) && !exts.has("hea")) {
+    showError(
+      "Missing header file (.hea):",
+      "WFDB .dat/.mat recordings require their matching .hea file. Please select and upload both files together."
+    );
+    return;
+  }
+
   $("analyzeBtn").disabled = true;
   $("signalSection").hidden = false;
   $("report").hidden = true;
   sizeCanvas();
+  const _cv = $("ecgCanvas");
+  if (_cv) {
+    const _ctx = _cv.getContext("2d");
+    if (_ctx) _ctx.clearRect(0, 0, _cv.width, _cv.height);
+  }
+  if ($("windowRange")) $("windowRange").textContent = "—";
   $("progressOverlay").hidden = false;
   document.querySelector(".signal-stats").hidden = true;
 

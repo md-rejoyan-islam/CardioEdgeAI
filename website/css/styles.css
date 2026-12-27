@@ -47,7 +47,7 @@ code { font: .88em/1.4 ui-monospace, "Cascadia Code", Consolas, monospace;
   position: sticky; top: 0; z-index: 50;
   width: 100%;
   display: flex; align-items: center; justify-content: space-between; gap: 20px;
-  padding: 14px max(22px, calc((100% - 1180px) / 2 + 22px));
+  padding: 14px max(24px, calc((100% - 1440px) / 2 + 24px));
   background: rgba(11, 18, 32, .88);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
@@ -75,7 +75,7 @@ code { font: .88em/1.4 ui-monospace, "Cascadia Code", Consolas, monospace;
 .topbar nav a:hover { color: var(--text); background: var(--card); }
 
 main {
-  max-width: 1180px; width: 100%; margin: 0 auto; padding: 24px 22px 28px;
+  max-width: 1440px; width: 100%; margin: 0 auto; padding: 24px 22px 28px;
   flex: 1; display: flex; flex-direction: column;
 }
 
@@ -185,7 +185,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent-2); }
 .overlay[hidden] { display: none; }
 .overlay-panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: var(--shadow); width: min(1180px, 96vw);
+  box-shadow: var(--shadow); width: min(1440px, 96vw);
   max-height: 94vh; display: flex; flex-direction: column; overflow: hidden;
 }
 .overlay-head {
@@ -504,7 +504,7 @@ td .verdict   { font-weight: 700; }
 td .verdict.ok { color: var(--accent); }
 
 /* ─────────── footer ─────────── */
-footer { max-width: 1180px; margin: 0 auto; text-align: center; padding: 26px 22px 40px; color: var(--muted); font-size: .8rem; }
+footer { max-width: 1440px; margin: 0 auto; text-align: center; padding: 26px 22px 40px; color: var(--muted); font-size: .8rem; }
 footer p { margin-bottom: 6px; }
 
 /* ─────────── responsive ─────────── */

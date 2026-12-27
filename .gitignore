@@ -40,3 +40,6 @@ captures/
 # Local-only Bengali project guides & problems notes (not pushed to GitHub)
 project-guides/*-bn.md
 project-guides/problems/
+
+# Local hardware shopping/price list (do not push)
+components.md
