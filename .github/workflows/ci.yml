@@ -22,7 +22,7 @@ jobs:
           python -m pip install --upgrade pip
           # jupyterlab is a local dev tool only — skip it in CI
           grep -v '^jupyterlab' requirements.txt > requirements.ci.txt
-          pip install -r requirements.ci.txt
+          pip install -r requirements.ci.txt lightgbm xgboost
 
       - name: Syntax check every Python file
         run: python -m compileall -q src tools tests
