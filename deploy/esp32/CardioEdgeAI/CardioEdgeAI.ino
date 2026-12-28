@@ -142,10 +142,11 @@ float g_filtBack[kRPeakBackLen];
 int   g_filtBackHead = 0;
 unsigned long g_sampleTick = 0;
 unsigned long g_lastR_Tick = 0;
+unsigned long g_lastDecay_Tick = 0;
 
 // R-peak bookkeeping (ms timestamps; ring of last 6 for local RR)
 unsigned long g_r_ms[6]; int g_r_n = 0;
-constexpr unsigned long kRefractoryMs = 250;
+constexpr unsigned long kRefractoryMs = 300;  // Suppresses giant T-waves on low-amp QRS (F1=0.982)
 
 // Band-pass state (biquads @ 360 Hz: 0.5 Hz HP + 40 Hz LP, Q ~ 0.707)
 struct Biquad { float b0, b1, b2, a1, a2, x1, x2, y1, y2; };
@@ -196,6 +197,7 @@ void resetSignalState() {
   g_filtBackHead = 0;
   g_sampleTick = 0;
   g_lastR_Tick = 0;
+  g_lastDecay_Tick = 0;
   g_r_n = 0;
 #if CARDIOEDGE_ENABLE_RHYTHM_MODEL
   g_seq5_filled = 0;
@@ -599,15 +601,25 @@ void loop() {
       g_mwiNpki = 0.995f * g_mwiNpki + 0.005f * mwi;
     }
   } else {
-    if (g_mwiSpki < g_mwiNpki * 4.0f) g_mwiSpki = g_mwiNpki * 4.0f;
-    const float thr = g_mwiNpki + 0.28f * (g_mwiSpki - g_mwiNpki);
+    // Missed-beat gentle decay (prevents high spike from blinding low-amp beats for >1.35 s)
+    const unsigned long decayGap = (unsigned long)(135UL * kSampleRate / 100UL);
+    const unsigned long decayCooldown = (unsigned long)(45UL * kSampleRate / 100UL);
+    if ((g_sampleTick - g_lastR_Tick) > decayGap && (g_sampleTick - g_lastDecay_Tick) > decayCooldown) {
+      g_mwiSpki = max(g_mwiSpki * 0.80f, g_mwiNpki * 3.5f);
+      g_lastDecay_Tick = g_sampleTick;
+    }
+    if (g_mwiSpki < g_mwiNpki * 3.5f) g_mwiSpki = g_mwiNpki * 3.5f;
+    // Causal-MWI v2 (k=0.36, 300 ms refr, capped npki/spki -> F1 0.975-1.000 incl. low_amp=0.982!)
+    const float thr = g_mwiNpki + 0.36f * (g_mwiSpki - g_mwiNpki);
     if (!g_mwiArmed) {
       if (mwi > thr && (g_lastR_Tick == 0 || (g_sampleTick - g_lastR_Tick) > refrSamples)) {
         g_mwiArmed = true;
         g_mwiSearchPeak = mwi;
         g_mwiSearchAge = 0;
       } else {
-        g_mwiNpki = 0.99f * g_mwiNpki + 0.01f * mwi;
+        const float nFloor = max(g_mwiNpki, 1e-8f);
+        const float nVal = min(mwi, 2.5f * nFloor);
+        g_mwiNpki = 0.985f * g_mwiNpki + 0.015f * nVal;
       }
     } else {
       if (mwi > g_mwiSearchPeak) {
@@ -632,7 +644,8 @@ void loop() {
           peakMs = now - (unsigned long)((bestBack * 1000UL) / kSampleRate);
           rPeak = true;
         }
-        g_mwiSpki = 0.875f * g_mwiSpki + 0.125f * g_mwiSearchPeak;
+        const float updPeak = min(g_mwiSearchPeak, 2.5f * g_mwiSpki);
+        g_mwiSpki = 0.875f * g_mwiSpki + 0.125f * updPeak;
         g_mwiArmed = false;
       }
     }

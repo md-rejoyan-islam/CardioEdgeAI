@@ -168,23 +168,25 @@ def _mix_noise(sig: np.ndarray, noise: np.ndarray, snr_db: float) -> np.ndarray:
 def run_group_detector_check(label: str, items: list[tuple[np.ndarray, np.ndarray]], sections, out: dict):
     """Compare current ESP32 causal, improved causal MWI, and offline 3-detector consensus."""
     def causal_mwi_rpeaks(filtered: np.ndarray) -> np.ndarray:
-        """Causal Pan-Tompkins-lite squared-derivative moving-window integrator (100 ms MWI)."""
+        """Causal Pan-Tompkins-lite MWI v2 (k=0.36, 300 ms refr, decay + spike caps)."""
         warmup_n = 5 * SAMPLING_RATE_HZ
-        win = int(0.08 * SAMPLING_RATE_HZ)  # ~29 samples @ 360 Hz
+        win = int(0.08 * SAMPLING_RATE_HZ)  # 29 samples @ 360 Hz
+        refr = int(0.30 * SAMPLING_RATE_HZ)  # 108 samples @ 360 Hz
+        decay_gap = int(1.35 * SAMPLING_RATE_HZ)
+        decay_cd = int(0.45 * SAMPLING_RATE_HZ)
         buf = np.zeros(win, dtype=np.float64)
         b_idx = 0
         msum = 0.0
         prev = 0.0
         spki = 0.0
         npki = 0.0
-        last_r = -REFRACT_SAMPLES - 1
+        last_r = -refr - 1
+        last_decay = 0
         peaks = []
         search_peak = 0.0
         search_pos = -1
         armed = False
-        # Track refractory wait using 50 ms post-cross peak refinement
         peak_wait = int(0.05 * SAMPLING_RATE_HZ)
-        # During warmup estimate initial signal & noise energy
         for i, val in enumerate(filtered):
             fv = float(val)
             d = fv - prev
@@ -202,28 +204,33 @@ def run_group_detector_check(label: str, items: list[tuple[np.ndarray, np.ndarra
                     npki = 0.995 * npki + 0.005 * mwi
                 continue
             if i == warmup_n:
-                spki = max(spki * 0.6, npki * 4.0)
-            thr = npki + 0.28 * (spki - npki)
+                spki = max(spki * 0.5, npki * 3.5)
+            if (i - last_r) > decay_gap and (i - last_decay) > decay_cd:
+                spki = max(spki * 0.80, npki * 3.5)
+                last_decay = i
+            if spki < npki * 3.5:
+                spki = npki * 3.5
+            thr = npki + 0.36 * (spki - npki)
             if not armed:
-                if mwi > thr and (i - last_r) > REFRACT_SAMPLES:
+                if mwi > thr and (i - last_r) > refr:
                     armed = True
                     search_peak = mwi
                     search_pos = i
                 else:
-                    npki = 0.99 * npki + 0.01 * mwi
+                    n_val = min(mwi, 2.5 * max(npki, 1e-8))
+                    npki = 0.985 * npki + 0.015 * n_val
             else:
                 if mwi > search_peak:
                     search_peak = mwi
                     search_pos = i
                 if (i - search_pos) >= peak_wait or mwi < 0.5 * thr:
-                    # Pick local max |filtered| in small window back to center R-peak
                     lo = max(0, search_pos - win)
                     hi = min(len(filtered), i + 1)
                     rp = lo + int(np.argmax(np.abs(filtered[lo:hi])))
-                    if (rp - last_r) > REFRACT_SAMPLES:
+                    if (rp - last_r) > refr:
                         peaks.append(rp)
                         last_r = rp
-                    spki = 0.875 * spki + 0.125 * search_peak
+                    spki = 0.875 * spki + 0.125 * min(search_peak, 2.5 * spki)
                     armed = False
         return np.asarray(peaks, dtype=np.int64)
 

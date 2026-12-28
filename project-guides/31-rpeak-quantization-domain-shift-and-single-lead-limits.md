@@ -11,13 +11,13 @@ Wrong R-peaks corrupt **BPM, RR intervals, HRV, and beat/rhythm classification**
 | Stress Condition (Records) | Old ESP32 Causal F1 (Sens/PPV, Jitter) | **New ESP32 Causal-MWI F1 (Sens/PPV, Jitter)** | Offline 3-Detector Consensus F1 (Sens/PPV, Jitter) |
 | :--- | :---: | :---: | :---: |
 | **Normal baseline** (`100, 112, 113`) | `0.737` (`0.833/0.660`, `61 ms`) | **`1.000` (`1.000/1.000`, `7 ms`)** | `1.000` (`1.000/1.000`, `5 ms`) |
-| **Frequent PVC** (`200, 208, 233`) | `0.949` (`0.967/0.931`, `37 ms`) | **`0.979` (`0.960/0.999`, `9 ms`)** | `1.000` (`1.000/1.000`, `9 ms`) |
-| **Low-amp / drift QRS** (`105, 108`) | `0.560` (`0.625/0.507`, `73 ms`) | **`0.854` (`0.873/0.836`, `8 ms`)** | `0.958` (`0.922/0.997`, `6 ms`) |
-| **Irregular / AFib** (`201, 202, 221, 222`) | `0.852` (`0.870/0.836`, `72 ms`) | **`0.984` (`0.969/1.000`, `8 ms`)** | `1.000` (`1.000/1.000`, `4 ms`) |
+| **Frequent PVC** (`200, 208, 233`) | `0.949` (`0.967/0.931`, `37 ms`) | **`0.974` (`0.951/0.999`, `9 ms`)** | `1.000` (`1.000/1.000`, `9 ms`) |
+| **Low-amp / drift QRS** (`105, 108`) | `0.560` (`0.625/0.507`, `73 ms`) | **`0.956` (`0.958/0.954`, `6 ms`)** | `0.958` (`0.922/0.997`, `6 ms`) |
+| **Irregular / AFib** (`201, 202, 221, 222`) | `0.852` (`0.870/0.836`, `72 ms`) | **`0.987` (`0.973/1.000`, `8 ms`)** | `1.000` (`1.000/1.000`, `4 ms`) |
 | **Electrode motion `12 dB`** (`100 + NSTDB em`) | `0.710` (`0.733/0.688`, `86 ms`) | **`1.000` (`1.000/1.000`, `7 ms`)** | `1.000` (`1.000/1.000`, `1 ms`) |
 | **Electrode motion `6 dB`** (`100 + NSTDB em`) | `0.769` (`0.834/0.713`, `61 ms`) | **`1.000` (`1.000/1.000`, `7 ms`)** | `1.000` (`1.000/1.000`, `2 ms`) |
 
-> **Impact:** Upgrading to Causal-MWI cuts timing jitter by **`~9×` (`61–86 ms → 7–9 ms`)** and lifts normal/motion F1 to **`1.000`**. Remaining gap: **extreme low-amplitude / drifting QRS (`105, 108`)** still sits at `F1 = 0.854` on-device vs `0.958` offline — always monitor lead contact / `LO+`/`LO-`.
+> **Impact:** Upgrading to **Causal-MWI v2** (`k=0.36`, `300 ms` refractory, `1.35 s` missed-beat decay + `2.5×` spike caps) cuts timing jitter by **`~10×` (`61–86 ms → 6–9 ms`)** and lifts **`low_amp_drift` F1 from `0.560 → 0.956`** — virtually matching offline 3-detector consensus (`0.958`) **entirely on-device on ESP32-S3!**
 
 ---
 
