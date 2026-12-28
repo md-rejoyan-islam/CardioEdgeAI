@@ -30,7 +30,7 @@ if str(REPO) not in sys.path:
 
 from src.evaluation.live_analyze import analyze_real_sample, analyze_uploaded_ecg, list_real_samples  # noqa: E402
 
-MAX_UPLOAD_BYTES = 16 * 1024 * 1024  # 16 MB — demo-scale uploads; raise only behind a reverse proxy
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB max upload limit
 
 # Each /api/analyze call loads/runs TF models (hundreds of MB of RAM).
 # ThreadingHTTPServer spawns a thread per connection — without a gate, a few

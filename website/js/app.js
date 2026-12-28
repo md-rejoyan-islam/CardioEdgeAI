@@ -428,7 +428,7 @@ async function runAnalysis() {
   clearError();
   if (!uploadedFiles.length) return;
 
-  const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
+  const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
   const totalBytes = uploadedFiles.reduce((sum, f) => sum + (f.size || 0), 0);
   if (totalBytes === 0) {
     showError("Empty file:", "The selected file is 0 bytes. Please choose a valid ECG recording.");
@@ -438,7 +438,7 @@ async function runAnalysis() {
     const mb = (totalBytes / (1024 * 1024)).toFixed(1);
     showError(
       "File too large:",
-      `Total upload size is ${mb} MB (maximum allowed is 16 MB). Please upload a shorter ECG segment (e.g., 10–30 seconds or a few minutes).`
+      `Total upload size is ${mb} MB (maximum allowed is 100 MB). Please upload a shorter ECG segment (e.g., 10–30 seconds or a few minutes).`
     );
     return;
   }
