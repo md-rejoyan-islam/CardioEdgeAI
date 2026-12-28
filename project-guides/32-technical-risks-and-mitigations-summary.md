@@ -88,3 +88,16 @@
 - **65-paper review upgrades (XAI, RR biomarkers, personalization, dilated TCN):** [Guide 29](29-research-backed-upgrades-and-paper-citations.md)
 - **Per-class threshold calibration, Sensitivity/Specificity & FA/h:** [Guide 30](30-threshold-calibration-and-false-alarm-metrics.md)
 - **R-peak Causal-MWI upgrade, Float32→INT8 table, domain shift & single-lead limits:** [Guide 31](31-rpeak-quantization-domain-shift-and-single-lead-limits.md)
+
+---
+
+## Follow-Up Deep Audit Fixes & Real Measured Breakthroughs
+
+| Audit Item | What We Built / Fixed | Real Measured Result / Policy |
+| :--- | :--- | :--- |
+| **1. AFib Weak (`29.8%` Sens)** | Built [afib_fusion_episode_eval.py](../src/evaluation/afib_fusion_episode_eval.py): **20-beat (~15–30 s) CNN + RR-biomarker fusion** (`rr_cv`, `pnn50`, entropy, `TPR`) fitted strictly on `val` | On `6,873` patient-disjoint test episodes (`17.52 h`): **`CNN-only AUROC 0.8787 → Fusion AUROC 0.9430` (`+0.064`!)**, `Sens: 0.492 → 0.578`, `Spec: 0.953`, `Prec: 0.540`, `F1: 0.473 → 0.558`. **`AFDB` jumped `13.6% → 84.1%` Sens (`99.8%` Spec)!** Honest gap: `MIT-BIH` AFib episodes still `11.1%` Sens. |
+| **2. High False Alarm Rate** | Upgraded [clinical_engine.h](../deploy/esp32/CardioEdgeAI/clinical_engine.h) with **`AlertTier`** (`INFO` / `CLINICAL` / `CRITICAL`), **SQI / `lowConf` suppression**, **`10 s` min AFIB/AFL duration**, and **`30 s` duplicate cooldown**; isolated PVC/PAC/couplet = `INFO` (zero buzz) | Episode-level 30 s deduplication cuts AFib FA/h from **`20.1 → 7.7 FA/h`** (`CNN-only → Fusion`). Note: retrospective beat/window FA/h ≠ real-world wearable notification rate. |
+| **3. `beat7` Not Production-Ready** | Hard-suppressed `L` (LBBB) and `R` (RBBB) alert promotion in [live_analyze.py](../src/evaluation/live_analyze.py) (`enable_experimental_bbb = False`) | `L`/`R` raw counts remain visible as debug only and **cannot trigger clinical alerts** until retrained & validated on `master_beat7_diverse.npz`. |
+| **4. `AFDB` `13.6%` Root Cause Found** | Computed dataset-wise **4×4 rhythm confusion matrices** (`afib_fusion_episode_audit.json`) | **MAJOR finding:** On `AFDB`, `Chapman`, and `CPSC2018`, true `AFIB` was **not** called `SR`—it was predicted as **`AFL` (`65.4%` AFDB, `74.5%` Chapman, `52.2%` CPSC2018!)** due to `Chapman` AFL dominance. Only `MIT-BIH` confused `AFIB` with `SR` (`46.9%`). Mandatory `LODO` remains the next ML milestone. |
+| **5. INT8 Quantization Policy & QAT** | Added [esp32_deployment_policy.json](../models/calibration/esp32_deployment_policy.json) blocking PTQ-collapsed models + [train_qat.py](../src/models/train_qat.py) QAT scaffold (Python 3.11/3.12) | **BLOCKED for ESP32 PTQ:** `rhythm_10kd`, `rhythm_5`, `rhythm_7`, `rhythm_8`. **APPROVED:** `beat` `6`/`10kd`/`7`, `rhythm` `9`/`1`/`4l`. |
+| **6. Hardware Safety Honesty** | Updated [Guide 23 §6](23-wearable-circuit-power-and-pinout-wiring.md) with explicit **WARNING** | **`GPIO 10` USB interlock is software-only — NOT galvanic isolation.** All 6 IEC 60601-1 electrical tests (`leakage`, `barrier`, `applied-part`, `single fault`, `charger fault`, `compliance`) are explicitly marked **`NOT TESTED`**. |

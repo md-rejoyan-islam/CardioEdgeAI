@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "policy": "Only PTQ-verified INT8 models with <= 0.025 Macro-F1 drop (or gain) are approved for ESP32-S3 flashing. Models with severe PTQ collapse are BLOCKED until QAT passes patient-disjoint validation.",
+  "beat": {
+    "approved_int8": ["6", "10kd", "7", "1", "4l"],
+    "web_float32_preferred": ["10", "9", "6", "10kd"],
+    "blocked_ptq_int8": {
+      "10": "Attention PTQ drop -0.115 Macro-F1 (S: 0.447->0.268, V: 0.889->0.740)",
+      "9": "GRU PTQ drop -0.164 Macro-F1 (V: 0.876->0.482)"
+    }
+  },
+  "rhythm": {
+    "approved_int8": ["9", "1", "4l"],
+    "conditional_int8": {
+      "10": "Moderate drop -0.071 (AFL: 0.440->0.208, OTHER: 0.551->0.342) — pair with RR biomarkers"
+    },
+    "blocked_ptq_int8": {
+      "10kd": "SEVERE collapse -0.368 (AFIB: 0.619->0.029, OTHER: 0.727->0.330) — requires QAT",
+      "5": "SEVERE collapse -0.324 (Macro-F1: 0.491->0.167) — requires QAT",
+      "7": "SEVERE collapse -0.319 (Macro-F1: 0.485->0.166) — requires QAT",
+      "8": "OTHER collapses (0.634->0.102, Macro-F1 -0.149) — requires QAT"
+    }
+  },
+  "beat7": {
+    "status": "EXPERIMENTAL_ONLY",
+    "bbb_alerts_enabled": false,
+    "reason": "Old MIT-BIH-heavy beat7 measured LBBB Sens=0.000 and RBBB Sens=0.001 on master_beat7_diverse.npz. Retrain & validate before enabling L/R alerts."
+  }
+}

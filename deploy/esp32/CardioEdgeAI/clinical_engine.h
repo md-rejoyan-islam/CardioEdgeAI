@@ -26,10 +26,13 @@ constexpr float kBradyBpmThreshold  = 60.0f;
 constexpr float kTachyBpmThreshold  = 100.0f;
 constexpr float kPauseSecThreshold  = 2.5f;   // Strict pause threshold (matches Phase 1 web engine)
 constexpr float kLowConfThreshold   = 0.55f;  // Abstention warning threshold
-constexpr int   kRhyPersistHits     = 6;      // Require >= 6/10 AFIB/AFL beats before alarm/buzz
+constexpr int   kRhyPersistHits     = 6;      // Require >= 6/10 AFIB/AFL beats before alert
+constexpr unsigned long kRhyMinEpisodeMs = 10000UL;   // Minimum 10 s sustained episode before AFIB/AFL buzz
+constexpr unsigned long kRhyDefaultCooldownMs = 30000UL;  // 30 s duplicate-alert suppression
 constexpr unsigned long kDefaultAsystoleMs = 3000UL;
 
 enum class RateState : uint8_t { UNKNOWN = 0, BRADY = 1, NORMAL = 2, TACHY = 3 };
+enum class AlertTier : uint8_t { NONE = 0, INFO = 1, CLINICAL = 2, CRITICAL = 3 };
 
 inline const char* rateStateName(RateState s) {
   switch (s) {
@@ -97,6 +100,8 @@ struct ClinicalSnapshot {
   bool lowConf            = false;
   bool asystoleAlert      = false;
   bool usbSafetyLock      = false;
+  AlertTier alertTier     = AlertTier::NONE;
+  uint32_t suppressedAlerts = 0;  // Alerts suppressed by poor SQI / low confidence
 };
 
 class ClinicalEngine {
@@ -114,6 +119,8 @@ class ClinicalEngine {
     rhyHistHead_ = 0;
     lastRhythmBuzzMs_ = 0;
     lastAsystoleBuzzMs_ = 0;
+    rhyEpisodeStartMs_ = 0;
+    rhyEpisodeCls_ = 0;
     waveCount_ = 0;
     waveHead_ = 0;
     std::memset(rrRing_, 0, sizeof(rrRing_));
@@ -223,32 +230,33 @@ class ClinicalEngine {
     if (consecV_ >= 3) {
       snap_.countVt++;
       std::strncpy(snap_.statusTag, "VT!", sizeof(snap_.statusTag) - 1);
-      setAlert("ALERT: VT RUN DETECTED", nowMs, 2500UL, true);
+      setAlert("ALERT: VT RUN DETECTED", nowMs, 2500UL, true, AlertTier::CRITICAL);
     } else if (pauseHit) {
       snap_.countPause++;
       std::strncpy(snap_.statusTag, "PAUSE!", sizeof(snap_.statusTag) - 1);
-      setAlert("ALERT: SINUS PAUSE >2.5s", nowMs, 2500UL, true);
-    } else if (bigeminyHit) {
+      setAlert("ALERT: SINUS PAUSE >2.5s", nowMs, 2500UL, true, AlertTier::CRITICAL);
+    } else if (bigeminyHit && !snap_.lowConf && !snap_.signalPoor) {
       snap_.countBigeminy++;
       std::strncpy(snap_.statusTag, "BIGEM", sizeof(snap_.statusTag) - 1);
-      setAlert("ALERT: BIGEMINY (N-V-N-V)", nowMs, 2000UL, true);
-    } else if (consecS_ >= 3) {
+      setAlert("ALERT: BIGEMINY (N-V-N-V)", nowMs, 2000UL, true, AlertTier::CLINICAL);
+    } else if (consecS_ >= 3 && !snap_.lowConf && !snap_.signalPoor) {
       snap_.countSvtRun++;
       std::strncpy(snap_.statusTag, "SVT!", sizeof(snap_.statusTag) - 1);
-      setAlert("ALERT: SVT / PAC RUN", nowMs, 2000UL, true);
+      setAlert("ALERT: SVT / PAC RUN", nowMs, 2000UL, false, AlertTier::INFO);
     } else if (consecV_ == 2) {
       std::strncpy(snap_.statusTag, "COUPLET", sizeof(snap_.statusTag) - 1);
-      setAlert("ALERT: PVC COUPLET", nowMs, 2000UL, true);
+      setAlert("INFO: PVC COUPLET", nowMs, 2000UL, false, AlertTier::INFO);
     } else if (c == 'V') {
-      // Isolated single PVC: count & display status without firing buzzer (prevents alarm fatigue)
+      // Isolated single PVC: informational only — never buzzes (prevents alarm fatigue)
       std::strncpy(snap_.statusTag, "PVC", sizeof(snap_.statusTag) - 1);
-      setAlert("PVC DETECTED (ISOLATED)", nowMs, 1500UL, false);
+      setAlert("INFO: ISOLATED PVC", nowMs, 1500UL, false, AlertTier::INFO);
     } else if (c == 'S') {
       std::strncpy(snap_.statusTag, "PAC", sizeof(snap_.statusTag) - 1);
     } else if (snap_.lowConf) {
+      snap_.suppressedAlerts++;
       std::strncpy(snap_.statusTag, "LOW CONF", sizeof(snap_.statusTag) - 1);
     } else if (snap_.rateState == RateState::TACHY && rrCount_ >= 4) {
-      setAlert("ALERT: TACHYCARDIA", nowMs, 1800UL, false);
+      setAlert("INFO: TACHYCARDIA >100", nowMs, 1800UL, false, AlertTier::INFO);
     }
   }
 
@@ -261,7 +269,7 @@ class ClinicalEngine {
       snap_.asystoleAlert = true;
       std::strncpy(snap_.statusTag, "ASYSTOLE!", sizeof(snap_.statusTag) - 1);
       const bool shouldBuzz = (lastAsystoleBuzzMs_ == 0) || ((nowMs - lastAsystoleBuzzMs_) >= 3000UL);
-      setAlert("ALERT: NO BEAT >3s (CHECK!)", nowMs, 3000UL, shouldBuzz);
+      setAlert("ALERT: NO BEAT >3s (CHECK!)", nowMs, 3000UL, shouldBuzz, AlertTier::CRITICAL);
       if (shouldBuzz) {
         snap_.countPause++;
         lastAsystoleBuzzMs_ = nowMs;
@@ -271,15 +279,21 @@ class ClinicalEngine {
     return false;
   }
 
-  // Multi-beat persistence for AFib/AFL: requires >= kRhyPersistHits (6/10) to avoid 1-beat buzzer spam
-  void onRhythm(int cls, float conf, unsigned long nowMs, unsigned long buzzCooldownMs = 10000UL) {
+  // Episode-based persistence for AFib/AFL: requires >= 6/10 hits AND >= 10 s sustained duration
+  // plus 30 s duplicate cooldown; suppressed automatically when SQI is poor or lead is off.
+  void onRhythm(int cls, float conf, unsigned long nowMs, unsigned long buzzCooldownMs = kRhyDefaultCooldownMs) {
     if (snap_.usbSafetyLock || cls < 0 || cls >= 4) return;
     snap_.rhythmCounts[cls]++;
     snap_.rhythmConf = conf;
     std::strncpy(snap_.rhythmLabel, rhythmClassName(cls), sizeof(snap_.rhythmLabel) - 1);
     snap_.rhythmLabel[sizeof(snap_.rhythmLabel) - 1] = '\0';
 
-    const uint8_t vote = ((cls == 1 || cls == 2) && conf >= 0.55f) ? static_cast<uint8_t>(cls) : 0;
+    if (snap_.leadOff || snap_.signalPoor) {
+      snap_.suppressedAlerts++;
+      return;
+    }
+
+    const uint8_t vote = ((cls == 1 || cls == 2) && conf >= kLowConfThreshold) ? static_cast<uint8_t>(cls) : 0;
     rhyHist_[rhyHistHead_] = vote;
     rhyHistHead_ = (rhyHistHead_ + 1) % kRhyHistLen;
     if (rhyHistCount_ < kRhyHistLen) rhyHistCount_++;
@@ -288,11 +302,23 @@ class ClinicalEngine {
     for (int i = 0; i < rhyHistCount_; i++) {
       if (rhyHist_[i] == cls && (cls == 1 || cls == 2)) hitsCls++;
     }
-    if ((cls == 1 || cls == 2) && conf >= 0.55f && hitsCls >= kRhyPersistHits) {
-      const bool shouldBuzz = (lastRhythmBuzzMs_ == 0) || ((nowMs - lastRhythmBuzzMs_) >= buzzCooldownMs);
-      setAlert(cls == 1 ? "ALERT: SUSTAINED AFIB" : "ALERT: SUSTAINED AFL", nowMs, 2500UL, shouldBuzz);
-      if (shouldBuzz) lastRhythmBuzzMs_ = nowMs;
-      std::strncpy(snap_.statusTag, snap_.rhythmLabel, sizeof(snap_.statusTag) - 1);
+    if ((cls == 1 || cls == 2) && conf >= kLowConfThreshold && hitsCls >= kRhyPersistHits) {
+      if (rhyEpisodeCls_ != cls) {
+        rhyEpisodeCls_ = cls;
+        rhyEpisodeStartMs_ = nowMs;
+      }
+      const bool minDurMet = (nowMs >= rhyEpisodeStartMs_) && ((nowMs - rhyEpisodeStartMs_) >= kRhyMinEpisodeMs);
+      if (minDurMet) {
+        const bool shouldBuzz = (lastRhythmBuzzMs_ == 0) || ((nowMs - lastRhythmBuzzMs_) >= buzzCooldownMs);
+        setAlert(cls == 1 ? "ALERT: SUSTAINED AFIB" : "ALERT: SUSTAINED AFL", nowMs, 2500UL, shouldBuzz, AlertTier::CLINICAL);
+        if (shouldBuzz) lastRhythmBuzzMs_ = nowMs;
+        std::strncpy(snap_.statusTag, snap_.rhythmLabel, sizeof(snap_.statusTag) - 1);
+      } else {
+        setAlert(cls == 1 ? "INFO: POSSIBLE AFIB" : "INFO: POSSIBLE AFL", nowMs, 1500UL, false, AlertTier::INFO);
+      }
+    } else if (cls == 0 || hitsCls < 3) {
+      rhyEpisodeCls_ = 0;
+      rhyEpisodeStartMs_ = 0;
     }
   }
 
@@ -323,10 +349,12 @@ class ClinicalEngine {
   }
 
  private:
-  void setAlert(const char* text, unsigned long nowMs, unsigned long durMs, bool buzz) {
+  void setAlert(const char* text, unsigned long nowMs, unsigned long durMs, bool buzz,
+                AlertTier tier = AlertTier::INFO) {
     std::strncpy(snap_.alertText, text, sizeof(snap_.alertText) - 1);
     snap_.alertText[sizeof(snap_.alertText) - 1] = '\0';
     snap_.alertUntilMs = nowMs + durMs;
+    snap_.alertTier = tier;
     if (buzz) snap_.triggerBuzzer = true;
   }
 
@@ -367,6 +395,8 @@ class ClinicalEngine {
   int rhyHistHead_ = 0;
   unsigned long lastRhythmBuzzMs_ = 0;
   unsigned long lastAsystoleBuzzMs_ = 0;
+  unsigned long rhyEpisodeStartMs_ = 0;
+  int rhyEpisodeCls_ = 0;
   float waveRing_[kWaveRingLen]{};
   int waveCount_ = 0;
   int waveHead_ = 0;

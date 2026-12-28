@@ -1,0 +1,431 @@
+{
+  "schema_version": 1,
+  "generated_by": "src/evaluation/afib_fusion_episode_eval.py",
+  "episode_window_beats": 20,
+  "episode_stride_beats": 10,
+  "cooldown_s": 30.0,
+  "note": "AFib episode-level evaluation strictly fitting fusion combiner & threshold on patient-disjoint `val`, reporting unbiased `test` metrics.",
+  "dataset_confusion_matrices": {
+    "afdb": {
+      "beats": 39934,
+      "accuracy": 0.8297,
+      "classes": [
+        "SR",
+        "AFIB",
+        "AFL",
+        "OTHER"
+      ],
+      "confusion_matrix": [
+        [
+          32902,
+          47,
+          1756,
+          4416
+        ],
+        [
+          4,
+          231,
+          532,
+          46
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "afib_pred_breakdown_pct": {
+        "SR": 0.5,
+        "AFIB": 28.4,
+        "AFL": 65.4,
+        "OTHER": 5.7
+      }
+    },
+    "challenge2017": {
+      "beats": 15009,
+      "accuracy": 0.4738,
+      "classes": [
+        "SR",
+        "AFIB",
+        "AFL",
+        "OTHER"
+      ],
+      "confusion_matrix": [
+        [
+          2135,
+          267,
+          8,
+          6090
+        ],
+        [
+          16,
+          807,
+          0,
+          650
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          440,
+          416,
+          11,
+          4169
+        ]
+      ],
+      "afib_pred_breakdown_pct": {
+        "SR": 1.1,
+        "AFIB": 54.8,
+        "AFL": 0.0,
+        "OTHER": 44.1
+      }
+    },
+    "chapman": {
+      "beats": 15004,
+      "accuracy": 0.6558,
+      "classes": [
+        "SR",
+        "AFIB",
+        "AFL",
+        "OTHER"
+      ],
+      "confusion_matrix": [
+        [
+          6965,
+          97,
+          1349,
+          1824
+        ],
+        [
+          58,
+          81,
+          496,
+          31
+        ],
+        [
+          176,
+          311,
+          2663,
+          360
+        ],
+        [
+          380,
+          2,
+          80,
+          131
+        ]
+      ],
+      "afib_pred_breakdown_pct": {
+        "SR": 8.7,
+        "AFIB": 12.2,
+        "AFL": 74.5,
+        "OTHER": 4.7
+      }
+    },
+    "cpsc2018": {
+      "beats": 8687,
+      "accuracy": 0.5624,
+      "classes": [
+        "SR",
+        "AFIB",
+        "AFL",
+        "OTHER"
+      ],
+      "confusion_matrix": [
+        [
+          2885,
+          15,
+          31,
+          250
+        ],
+        [
+          256,
+          2001,
+          2876,
+          373
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "afib_pred_breakdown_pct": {
+        "SR": 4.6,
+        "AFIB": 36.3,
+        "AFL": 52.2,
+        "OTHER": 6.8
+      }
+    },
+    "mitdb": {
+      "beats": 15300,
+      "accuracy": 0.5501,
+      "classes": [
+        "SR",
+        "AFIB",
+        "AFL",
+        "OTHER"
+      ],
+      "confusion_matrix": [
+        [
+          6791,
+          1502,
+          544,
+          2927
+        ],
+        [
+          934,
+          923,
+          128,
+          5
+        ],
+        [
+          2,
+          81,
+          643,
+          15
+        ],
+        [
+          414,
+          80,
+          251,
+          60
+        ]
+      ],
+      "afib_pred_breakdown_pct": {
+        "SR": 46.9,
+        "AFIB": 46.4,
+        "AFL": 6.4,
+        "OTHER": 0.3
+      }
+    },
+    "ptbxl": {
+      "beats": 15005,
+      "accuracy": 0.717,
+      "classes": [
+        "SR",
+        "AFIB",
+        "AFL",
+        "OTHER"
+      ],
+      "confusion_matrix": [
+        [
+          9802,
+          490,
+          557,
+          1899
+        ],
+        [
+          150,
+          640,
+          403,
+          290
+        ],
+        [
+          0,
+          2,
+          44,
+          0
+        ],
+        [
+          312,
+          72,
+          71,
+          273
+        ]
+      ],
+      "afib_pred_breakdown_pct": {
+        "SR": 10.1,
+        "AFIB": 43.2,
+        "AFL": 27.2,
+        "OTHER": 19.6
+      }
+    }
+  },
+  "episode_comparison": {
+    "cnn_only": {
+      "test_metrics": {
+        "threshold": 0.5,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.4925,
+        "specificity": 0.9439,
+        "precision": 0.4551,
+        "f1": 0.473,
+        "auroc": 0.8787,
+        "pr_auc": 0.3638,
+        "raw_ep_fa_per_hour": 20.09,
+        "dedup_30s_fa_per_hour": 10.5,
+        "dedup_30s_fp_events": 184
+      },
+      "scaler_mean": [
+        0.58066,
+        0.65637,
+        0.11887,
+        0.1973,
+        0.10317
+      ],
+      "scaler_std": [
+        0.26081,
+        0.27038,
+        0.2656,
+        0.1682,
+        0.16306
+      ],
+      "coef": [
+        -1.02931,
+        2.88545,
+        -0.79606,
+        1.43022,
+        1.46784
+      ],
+      "intercept": -1.06631
+    },
+    "rr_biomarkers_only": {
+      "test_metrics": {
+        "threshold": 0.77,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.876,
+        "specificity": 0.8807,
+        "precision": 0.4112,
+        "f1": 0.5597,
+        "auroc": 0.9284,
+        "pr_auc": 0.3932,
+        "raw_ep_fa_per_hour": 42.76,
+        "dedup_30s_fa_per_hour": 17.47,
+        "dedup_30s_fp_events": 306
+      },
+      "scaler_mean": [
+        0.06452,
+        0.14315,
+        0.18474,
+        0.38082
+      ],
+      "scaler_std": [
+        0.07706,
+        0.25242,
+        0.15949,
+        0.18118
+      ],
+      "coef": [
+        0.45988,
+        1.68305,
+        -0.21229,
+        1.18735
+      ],
+      "intercept": -2.82844
+    },
+    "fusion_cnn_plus_rr": {
+      "test_metrics": {
+        "threshold": 0.8,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.5779,
+        "specificity": 0.9532,
+        "precision": 0.5399,
+        "f1": 0.5583,
+        "auroc": 0.943,
+        "pr_auc": 0.4851,
+        "raw_ep_fa_per_hour": 16.78,
+        "dedup_30s_fa_per_hour": 7.71,
+        "dedup_30s_fp_events": 135
+      },
+      "scaler_mean": [
+        0.58066,
+        0.65637,
+        0.11887,
+        0.1973,
+        0.10317,
+        0.06452,
+        0.14315,
+        0.18474,
+        0.38082
+      ],
+      "scaler_std": [
+        0.26081,
+        0.27038,
+        0.2656,
+        0.1682,
+        0.16306,
+        0.07706,
+        0.25242,
+        0.15949,
+        0.18118
+      ],
+      "coef": [
+        0.33379,
+        1.48925,
+        -2.30151,
+        1.65126,
+        1.51173,
+        -0.17409,
+        1.77537,
+        0.38501,
+        1.45578
+      ],
+      "intercept": -4.66592
+    }
+  },
+  "fusion_by_database": {
+    "afdb": {
+      "episodes": 3992,
+      "afib_pos": 82,
+      "afib_neg": 3910,
+      "sens": 0.841,
+      "spec": 0.998
+    },
+    "challenge2017": {
+      "episodes": 957,
+      "afib_pos": 103,
+      "afib_neg": 854,
+      "sens": 0.641,
+      "spec": 0.888
+    },
+    "chapman": {
+      "episodes": 105,
+      "afib_pos": 3,
+      "afib_neg": 102,
+      "sens": 0.667,
+      "spec": 0.676
+    },
+    "cpsc2018": {
+      "episodes": 277,
+      "afib_pos": 206,
+      "afib_neg": 71,
+      "sens": 0.883,
+      "spec": 1.0
+    },
+    "mitdb": {
+      "episodes": 1521,
+      "afib_pos": 190,
+      "afib_neg": 1331,
+      "sens": 0.111,
+      "spec": 0.881
+    },
+    "ptbxl": {
+      "episodes": 21,
+      "afib_pos": 13,
+      "afib_neg": 8,
+      "sens": 0.385,
+      "spec": 0.875
+    }
+  }
+}

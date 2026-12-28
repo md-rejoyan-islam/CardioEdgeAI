@@ -1277,8 +1277,17 @@ def _score_categories(
 
     pac_score = min(96.0, pct_s * 2.2 + (22.0 if c_s >= 2 else 0.0)) if c_s > 0 else 1.5
     pvc_score = min(96.0, pct_v * 2.2 + (24.0 if c_v >= 2 else 0.0)) if c_v > 0 else 1.5
-    lbbb_score = (min(96.0, pct_l * 2.2 + (22.0 if c_l >= 2 else 0.0)) if c_l > 0 else 1.0) if has_7 else 0.0
-    rbbb_score = (min(96.0, pct_r * 2.2 + (22.0 if c_r >= 2 else 0.0)) if c_r > 0 else 1.0) if has_7 else 0.0
+    # Beat7 LBBB (L) and RBBB (R) alerts are SUPPRESSED until retrained & validated on master_beat7_diverse.npz
+    # (current MIT-BIH-heavy beat7 measured L Sens=0.000, R Sens=0.001 on diverse cohort; Guide 30/32)
+    enable_experimental_bbb = False
+    lbbb_score = (
+        (min(96.0, pct_l * 2.2 + (22.0 if c_l >= 2 else 0.0)) if c_l > 0 else 1.0)
+        if (has_7 and enable_experimental_bbb) else 0.0
+    )
+    rbbb_score = (
+        (min(96.0, pct_r * 2.2 + (22.0 if c_r >= 2 else 0.0)) if c_r > 0 else 1.0)
+        if (has_7 and enable_experimental_bbb) else 0.0
+    )
     fusion_score = (min(94.0, pct_f * 2.5 + (20.0 if c_f >= 2 else 0.0)) if c_f > 0 else 1.0) if has_fq else 0.0
     paced_score = (min(95.0, pct_q * 2.2 + (22.0 if c_q >= 2 else 0.0)) if c_q > 0 else 1.0) if has_fq else 0.0
 

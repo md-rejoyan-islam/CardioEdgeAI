@@ -141,6 +141,17 @@ Post-Switch BAT+ (3.0V – 4.2V) ──[ 100 kΩ (R1) ]──┬──► ESP32-
 ## 6. IEC 60601-1 Electrical Isolation, USB Safety Interlock & Pre-Human-Testing Verification
 
 > **Rule:** Never attach electrodes to human skin while **ANY** mains-connected USB laptop cable, power bank being charged, or wall adapter is plugged into the ESP32-S3 or TP4056.
+>
+> **CRITICAL SAFETY WARNING — Software Interlock Is NOT Galvanic Isolation:**
+> The `GPIO 10` USB VBUS interlock (`-e esp32s3-n8-safe`) is a **software/firmware safety mechanism ONLY**. It does **NOT** create galvanic isolation, does **NOT** physically disconnect the USB electrical path, and **cannot** protect against a firmware crash, wiring fault, or VBUS detection failure. Battery-only operation reduces risk, **but is NOT a substitute for certified IEC 60601-1 testing**.
+>
+> **IEC 60601-1 Items Explicitly NOT YET TESTED (Required Before Any Clinical / Human-Safe Claim):**
+> 1. **Patient leakage current** (measured `< 10 µA` Type CF — `TBD / NOT TESTED`)
+> 2. **Isolation barrier / creepage & clearance** (2MOPP — `NOT PRESENT / NOT TESTED`)
+> 3. **Applied-part / defibrillation protection** (`NOT TESTED`)
+> 4. **Single fault condition testing** (`NOT TESTED`)
+> 5. **Charger connection fault safety** (`NOT TESTED`)
+> 6. **Certified medical electrical safety compliance** (accredited lab — `NOT PERFORMED`)
 
 ### A. Which Isolation Architecture Is Best (Comparison)
 
