@@ -405,7 +405,7 @@ def teacher_predictions(teacher, data: Data, chunk: int = 20_000) -> np.ndarray:
     for start in range(0, len(rows), chunk):
         stop = min(start + chunk, len(rows))
         x = inputs(data.beats, rows[start:stop], True, True)
-        inside = {kind: np.flatnonzero((part >= start) & (part < stop)) - start
+        inside = {kind: part[(part >= start) & (part < stop)] - start
                   for kind, part in chosen.items()}
         for k, name in enumerate(x):       # the classified beat is the last of the five
             if name != "rr":
