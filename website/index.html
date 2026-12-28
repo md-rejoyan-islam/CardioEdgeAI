@@ -62,6 +62,12 @@
         <label>Sample rate Fs (Hz)
           <input id="sampleRateInput" type="number" min="50" max="5000" autocomplete="off" placeholder="auto">
         </label>
+        <label style="grid-column:1 / -1">Inference mode
+          <select id="inferenceStage" autocomplete="off">
+            <option value="before" selected>float32 — Best Accuracy (Web Default)</option>
+            <option value="after">INT8 — ESP32-S3 Quantized Mode</option>
+          </select>
+        </label>
       </div>
       <div id="analysisError" class="empty-notice" hidden style="margin-top:4px;margin-bottom:4px">
         <strong id="analysisErrorTitle">Upload error</strong>
@@ -101,7 +107,7 @@
       <li data-step="filter">Band-pass filter 0.5–40 Hz</li>
       <li data-step="peaks">Detecting R peaks</li>
       <li data-step="rr">Extracting RR-interval features</li>
-      <li data-step="classify">Classifying beats (INT8 model)</li>
+      <li data-step="classify">Classifying beats &amp; rhythm episodes</li>
     </ul>
   </div>
 
@@ -128,6 +134,7 @@
       <p class="muted small">Primary finding</p>
       <h3 id="findingName">—</h3>
       <p id="findingLevel" class="finding-level">—</p>
+      <div id="secondaryFindings" class="finding-level" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center" hidden></div>
     </div>
     <div class="confidence-ring" id="confidenceRing">
       <svg viewBox="0 0 120 120">

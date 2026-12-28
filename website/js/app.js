@@ -152,6 +152,7 @@ function resetAll() {
   document.querySelector(".signal-stats").hidden = true;
   if ($("allModelsReportCard")) $("allModelsReportCard").hidden = true;
   if ($("stageCompareBox")) $("stageCompareBox").hidden = true;
+  if ($("secondaryFindings")) { $("secondaryFindings").innerHTML = ""; $("secondaryFindings").hidden = true; }
   if ($("layersGrid")) $("layersGrid").innerHTML = "";
   syncAnalyzeButton();
 }
@@ -220,11 +221,17 @@ function renderLayersCard(payload) {
   const rhyOrder = ["SR", "AFIB", "AFL", "OTHER"];
   const rhyLabels = rhyLayer.labels || {};
   const rhyScores = rhyLayer.scores || {};
+  const rhyEpisodes = rhyLayer.episodes || {};
+  const rhyParox = rhyLayer.paroxysmal || {};
   const rhyRowsHtml = rhyOrder.map((code) => {
     const sc = Number(rhyScores[code] ?? 0);
     const isTop = rhyLayer.primary_code === code;
+    const ep = rhyEpisodes[code] || {};
+    const epHint = (code !== "SR" && ep.window_pct >= 10)
+      ? ` <span class="muted small">(${rhyParox[code] ? "parox. " : ""}${ep.window_pct.toFixed(0)}% win, peak ${ep.peak_prob.toFixed(0)}%)</span>`
+      : "";
     return `<div class="layer-row ${isTop ? "active" : ""}">
-      <span class="layer-name">${rhyLabels[code] || code}</span>
+      <span class="layer-name">${rhyLabels[code] || code}${epHint}</span>
       <span><b>${sc.toFixed(1)}%</b></span>
     </div>`;
   }).join("") + (rhyLayer.rate_status
@@ -287,8 +294,22 @@ function renderReportFromReal(payload) {
   const stageBadge = pm.quantized ? "Optimized INT8" : "Unoptimized float32";
   const layerBadge = f.layer ? `<span class="chip">${f.layer}</span>` : "";
   $("findingName").textContent = f.name;
+  const beatConfNote = f.beat_mean_conf != null ? ` · Beat avg conf ${f.beat_mean_conf.toFixed(1)}%` : "";
   $("findingLevel").innerHTML =
-    `<span class="chip">${f.level}</span>${layerBadge} · <b>${pm.name} (${pm.tag} · ${stageBadge})</b> · ${payload.file_label} [${payload.format}, ${payload.source_fs} Hz]`;
+    `<span class="chip">${f.level}</span>${layerBadge} · <b>${pm.name} (${pm.tag} · ${stageBadge})</b> · ${payload.file_label} [${payload.format}, ${payload.source_fs} Hz]${beatConfNote}`;
+
+  const secBox = $("secondaryFindings");
+  const secList = payload.secondary_findings || [];
+  if (secBox) {
+    if (secList.length) {
+      secBox.innerHTML = `<span class="muted small">Also detected:</span> ` +
+        secList.map((s) => `<span class="layer-tag">${s.name} · ${s.score.toFixed(0)}%</span>`).join(" ");
+      secBox.hidden = false;
+    } else {
+      secBox.innerHTML = "";
+      secBox.hidden = true;
+    }
+  }
 
   const C = 2 * Math.PI * 52;
   const arc = $("confidenceArc");
@@ -477,6 +498,8 @@ async function runAnalysis() {
   if (fsVal) fd.append("fs", fsVal);
   const ageVal = $("patientAge") ? $("patientAge").value.trim() : "";
   if (ageVal) fd.append("age", ageVal);
+  const stageVal = $("inferenceStage") ? $("inferenceStage").value : "before";
+  fd.append("stage", stageVal);
 
   let tick = 1;
   const timer = setInterval(() => {
