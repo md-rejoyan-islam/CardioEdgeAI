@@ -12,7 +12,7 @@ REPO = Path(__file__).resolve().parents[1]
 md_files = sorted(REPO.rglob("*.md"))
 md_files = [
     f for f in md_files
-    if ".git" not in f.parts and ".cache" not in f.parts  # vendored scratch clones (tflite-micro flatbuffers docs)
+    if ".git" not in f.parts and ".cache" not in f.parts and ".pio" not in f.parts and ".venv" not in f.parts
 ]
 
 broken, checked = [], 0
@@ -48,6 +48,8 @@ for f in md_files:
 print("\ndocs present (docs/ + machine/ + deploy/):")
 for d in sorted(REPO.glob("docs/*.md")) + sorted(REPO.glob("machine/**/*.md")) \
         + sorted(REPO.glob("deploy/**/*.md")):
+    if ".pio" in d.parts or ".cache" in d.parts:
+        continue
     name = d.relative_to(REPO).as_posix()
     linked = d.resolve() in referenced
     print(f"  {'[linked]' if linked else '[ORPHAN]'} {name}")
