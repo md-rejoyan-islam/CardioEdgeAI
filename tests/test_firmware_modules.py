@@ -133,6 +133,17 @@ int main() {
   int wn = eng.copyWave(wave, kWaveRingLen);
   assert(wn == kWaveRingLen && approx(wave[0], 22.0f) && approx(wave[wn - 1], 149.0f));
 
+  // 6) USB / charger safety interlock (IEC 60601-1): blocks beat/asystole while plugged in
+  eng.setUsbSafetyLock(true, 9000);
+  assert(eng.snapshot().usbSafetyLock && std::strcmp(eng.snapshot().statusTag, "USB LOCK!") == 0);
+  assert(eng.consumeBuzzerTrigger() == true);
+  uint32_t beatsBefore = eng.snapshot().totalBeats;
+  eng.onBeat(2, 3, 0.99f, 0.50f, 0.50f, 9500);
+  assert(eng.snapshot().totalBeats == beatsBefore);  // blocked!
+  assert(eng.checkAsystole(20000, 3000) == false);   // blocked!
+  eng.setUsbSafetyLock(false, 21000);
+  assert(!eng.snapshot().usbSafetyLock);
+
   std::puts("all firmware module tests passed");
   return 0;
 }

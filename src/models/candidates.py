@@ -232,8 +232,31 @@ def uses_rr(key: str) -> bool:
     return key != "5"
 
 
+def build_tcn(name: str = "tiny_tcn", n_classes: int = len(CLASSES)):
+    """Tiny Dilated Temporal Convolutional Network + RR (based on ECG-TCN 2021
+    & Nature SciReports 2026). Uses 4D Conv2D(1, k) with dilation_rate=(1, d)
+    so it stays fully INT8-quantizable and TFLite Micro friendly without GRU loops."""
+    window = keras.Input((360, 1), name="window")
+    rr = keras.Input((4,), name="rr")
+    x = L.Reshape((1, 360, 1))(window)
+    x = L.Conv2D(16, (1, 5), padding="same", use_bias=False)(x)
+    x = L.BatchNormalization()(x)
+    x = L.ReLU()(x)
+    for dilation, filters in ((1, 16), (2, 24), (4, 32), (8, 32)):
+        skip = x if x.shape[-1] == filters else L.Conv2D(filters, (1, 1), use_bias=False)(x)
+        y = L.Conv2D(filters, (1, 3), dilation_rate=(1, dilation), padding="same", use_bias=False)(x)
+        y = L.BatchNormalization()(y)
+        y = L.ReLU()(y)
+        y = L.Conv2D(filters, (1, 3), dilation_rate=(1, dilation), padding="same", use_bias=False)(y)
+        y = L.BatchNormalization()(y)
+        x = L.ReLU()(L.Add()([y, skip]))
+    feats = L.GlobalAveragePooling2D()(x)
+    model = keras.Model([window, rr], _output(_head(feats, rr), n_classes), name=name)
+    return model, [window, rr]
+
+
 def build_model(key: str, n_classes: int = len(CLASSES)):
-    """Build any neural model (5..10 or 10kd) with `n_classes` outputs."""
+    """Build any neural model (5..11 or 10kd) with `n_classes` outputs."""
     builders = {
         "5": lambda: build_beat("cnn", False, "morph_cnn", n_classes),
         "6": lambda: build_beat("cnn", True, "two_branch", n_classes),
@@ -242,6 +265,7 @@ def build_model(key: str, n_classes: int = len(CLASSES)):
         "9": lambda: build_cnn_gru("cnn_gru", n_classes),
         "10": lambda: build_transformer("transformer", n_classes),
         "10kd": lambda: build_student("student", n_classes),
+        "11": lambda: build_tcn("tiny_tcn", n_classes),
     }
     if key not in builders:
         raise ValueError(f"unknown neural model key {key!r}")
@@ -256,5 +280,6 @@ MODELS = {
     "8": ("Tiny ResNet-1D + RR", lambda: build_beat("resnet", True, "resnet"), False),
     "9": ("1D-CNN + GRU (5 beats)", lambda: build_cnn_gru("cnn_gru"), True),
     "10": ("Tiny Transformer (5 beats)", lambda: build_transformer("transformer"), True),
+    "11": ("Tiny Dilated TCN + RR", lambda: build_tcn("tiny_tcn"), False),
 }
 STUDENT = ("10kd", "Distilled student (two-branch CNN + RR)")

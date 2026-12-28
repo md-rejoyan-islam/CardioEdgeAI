@@ -135,3 +135,109 @@ Post-Switch BAT+ (3.0V – 4.2V) ──[ 100 kΩ (R1) ]──┬──► ESP32-
 1. **Charger vs. Human Body Testing:** If charging via USB Type-C with the `TP4056`, careful attention must be paid to electrical isolation: the `SPDT Switch` must remain **strictly OFF**, and ECG pads must never remain attached to human skin while a charger is plugged in.
 2. **Polarity and Short-Circuit Check:** If connecting the battery `B+`/`B-` (`TP4056`) and `MT3608`, careful attention must be paid to polarity and power rails: `5V–GND` and `3.3V–GND` short-circuit checks should be performed beforehand using a multimeter in Continuity mode.
 3. **Electrode Placement:** Because the models are trained on `Lead II / MLII`, if live human signals are acquired via the `AD8232`, **Modified Lead II** (`RA` right collarbone, `LA` lower left ribs, `RL` lower right ribs) should be maintained for optimal accuracy.
+
+---
+
+## 6. IEC 60601-1 Electrical Isolation, USB Safety Interlock & Pre-Human-Testing Verification
+
+> **Rule:** Never attach electrodes to human skin while **ANY** mains-connected USB laptop cable, power bank being charged, or wall adapter is plugged into the ESP32-S3 or TP4056.
+
+### A. Which Isolation Architecture Is Best (Comparison)
+
+| Tier | Design | Cost | When to Use | Verdict |
+| :--- | :--- | :---: | :--- | :--- |
+| **Tier 1 (Recommended Now)** | **Battery-only LiPo** + **SPDT power cutoff** + **TP4056 charging port locked out** + **`GPIO 10` USB VBUS Firmware Interlock** (`-e esp32s3-n8-safe`) + **`10 kΩ–100 kΩ` series protection resistors** on RA/LA/RL | Very Low (~৳30) | Thesis prototype, lab volunteer screening, zero mains path | **BEST choice for CardioEdgeAI prototype** — no mains path exists when unplugged, firmware blocks operation if plugged in |
+| **Tier 2 (Upgrade)** | Tier 1 + **`B0505S-1W` / `SN6505`** isolated DC-DC + **`ISO7741` / `ADuM1201`** digital isolator between AFE and MCU | Medium (~৳400–800) | Required if live USB data logging **must** run simultaneously with electrodes on skin | Better for lab bench debugging while connected to PC |
+| **Tier 3 (Clinical / Commercial)** | **`ADS1292R` / `MAX30003`** isolated AFE + **IEC 60601-1 2MOPP** medical power isolation + certified defibrillation protection + independent lab certification | High | Commercial hospital / home diagnostic product | Mandatory for IEC 60601-1 / FDA 510(k) / CE medical clearance |
+
+### B. `GPIO 10` USB / Charger Safety Interlock Wiring (`-e esp32s3-n8-safe`)
+
+Connect the USB / TP4056 **`5 V VBUS`** line to ESP32-S3 **`GPIO 10`** through a `2 × 100 kΩ` voltage divider (max `2.5 V`, safe for `3.3 V` logic):
+
+```text
+USB / TP4056 5V VBUS ──[ 100 kΩ ]──┬──► ESP32-S3 GPIO 10 (kUsbDetectPin)
+                                   │
+                              [ 100 kΩ ]
+                                   │
+                                  GND
+```
+
+**Firmware behavior (`CARDIOEDGE_ENABLE_USB_INTERLOCK=1`):**
+- On `HIGH` (`VBUS` detected): immediately calls `resetSignalState()`, sets status to **`USB LOCK!`**, fires a warning buzzer beep, prints `USB_SAFETY_LOCK`, and **refuses all ECG sampling, beat classification, and Asystole checks** until USB/charger is unplugged.
+- **Physical best practice:** Also use a **single SPDT / DPDT slide switch** that physically breaks the `AD8232` `3.3 V` rail whenever charging is enabled.
+
+### C. Pre-Human-Testing Safety Verification Checklist (Sign-Off Before Touching Skin)
+
+1. [ ] **Power & Short-Circuit Check:** Verify zero continuity between `5V–GND`, `3.3V–GND`, and `V_bat–GND`.
+2. [ ] **Series Lead Resistors:** Confirm `10 kΩ–100 kΩ` current-limiting resistor in series with RA/LA/RL leads (AD8232 modules often include internal resistors; verify with multimeter).
+3. [ ] **USB Interlock Test:** Plug in USB/charger while running `-e esp32s3-n8-safe` → verify **`USB LOCK!`** appears, buzzer beeps once, and ECG beat counting **freezes at 0 new beats**.
+4. [ ] **Battery-Only Test:** Unplug ALL USB cables and mains chargers; verify clean `3.3 V` operation on LiPo battery + SoftAP `CardioEdge-Monitor` (WPA2).
+5. [ ] **Leakage Current Check:** With battery power only, confirm no measurable DC/AC leakage path between chassis/enclosure and electrodes (`< 10 µA` Type CF target for cardiac applied parts).
+6. [ ] **Enclosure Check:** Confirm all bare solder pads, battery terminals, and TP4056 metal tabs are sealed inside a non-conductive plastic/3D-printed enclosure before placing on skin.
+7. [ ] **Supervision & Emergency:** First volunteer tests must occur in a safe environment with the device removed immediately if discomfort or skin irritation occurs.
+
+---
+
+## 7. Pending Battery & Hardware Validation Checklist (Bench Tests Required)
+
+Firmware now emits periodic `HWSTAT` telemetry every `5 s` (`fs_hz`, `max_dt_us`, `dropped`, `bat_v`, `bat_pct`, `wifi`, `leadoff_cnt`, `recovery_ms`). Run all tests below with **[hardware_bench_validate.py](../tools/hardware_bench_validate.py)** on the assembled PCB (**ECG simulator only when USB is plugged in!**) and record measured values:
+
+| # | Test Item | Pass Criterion | Command | Measured Result | Status |
+| :- | :--- | :--- | :--- | :--- | :---: |
+| **1** | **Battery Backup Runtime** | `≥ 8 hrs` continuous monitoring (`3.7 V` LiPo → `3.2 V` cutoff) | `py -3.14 tools/hardware_bench_validate.py --port COM7 --mode battery --seconds 28800` | `TBD` | ⏳ Pending |
+| **2** | **Boost Converter (`MT3608`) Ripple / Noise** | `< 20 mVpp` ripple on `3.3 V` rail & quiet AD8232 baseline (add **`100 µF + 0.1 µF` + LC π-filter** or low-noise LDO `AP2112K` if noisy) | Oscilloscope / DMM AC-coupled on `3.3 V` & `AD8232 OUT` | `TBD` | ⏳ Pending |
+| **3** | **Long-Term `360 Hz` ADC Sampling Stability** | `fs_hz = 360.0 ± 2.0 Hz`, `dropped < 0.1%` over 30–60 min | `py -3.14 tools/hardware_bench_validate.py --port COM7 --mode sampling --seconds 1800` | `TBD` | ⏳ Pending |
+| **4** | **Wi-Fi ON vs OFF ECG Interference** | Baseline SD change `< 15%` with SoftAP active (`esp32s3-n8` vs `esp32s3-serial`) | `py -3.14 tools/hardware_bench_validate.py --port COM7 --mode wifi_ab --seconds 120` | `TBD` | ⏳ Pending |
+| **5** | **Lead-Off Detach → Reattach Recovery** | Clean recovery within `5–6 s` (`recovery_ms <= 6500`), **`0` false VT/Pause alerts** | `py -3.14 tools/hardware_bench_validate.py --port COM7 --mode leadoff --seconds 60` | `TBD` | ⏳ Pending |
+
+> **Power-rail recommendation:** `MT3608` switching converters generate high-frequency ripple that can leak into microvolt ECG traces. Placing a **low-noise `3.3 V` LDO (`AP2112K` / `MCP1700`) + `100 µF / 0.1 µF` decoupling** right before `AD8232` (or running `AD8232` directly from a regulated `3.3 V` LiPo LDO without boosting to `5 V` first!) produces a dramatically cleaner baseline.
+
+---
+
+## 8. Offline microSD Data Logging & Session Recovery (`-e esp32s3-n8-sd`)
+
+When Wi-Fi disconnects or a wearer moves out of AP range, the firmware logs continuous raw/filtered ECG samples, timestamps, and per-beat AI classifications directly to a FAT32 **microSD card** via the dedicated `HSPI` bus (`deploy/esp32/CardioEdgeAI/sd_logger.h`).
+
+### A. Why Buffered microSD CSV Beats ESP32 Internal Flash
+
+| Option | Storage Size | Flash Wear / Risk | Ease of Recovery | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| **microSD (Buffered 4 KB CSV, `1 s` flush)** | `4–32 GB` (weeks of `360 Hz` ECG) | **Zero wear** on ESP32 MCU flash | Pop card into PC → drag-and-drop CSV | **BEST choice** — massive capacity, removable, power-loss safe |
+| **Internal LittleFS / SPIFFS** | `~1–3 MB` usable on `N8` (`~1–2 min` raw ECG) | High write-cycle wear, risks corrupting OTA/app | Requires serial/Wi-Fi dump | Too small for continuous ECG |
+
+### B. microSD SPI Module Wiring (`HSPI` — Free Pins on `ESP32-S3-N8`)
+
+Use a **`3.3 V`-compatible microSD breakout** (avoid `5 V`-only level-shifter boards unless powered from `5 V` with `3.3 V` logic confirmed):
+
+| microSD Module Pin | ESP32-S3 Pin | Config Constant (`config_pins.h`) | Notes |
+| :--- | :--- | :--- | :--- |
+| `VCC` | `3V3` | — | Dedicated `100 µF + 0.1 µF` decoupling recommended (SD writes spike `50–100 mA`) |
+| `GND` | `GND` | — | Common ground |
+| `CS` | `GPIO 11` | `kSdCsPin` | Active-low chip select |
+| `MOSI` (`DI`) | `GPIO 12` | `kSdMosiPin` | SPI data out |
+| `SCK` (`CLK`) | `GPIO 13` | `kSdSckPin` | `10 MHz` SPI clock |
+| `MISO` (`DO`) | `GPIO 14` | `kSdMisoPin` | SPI data in |
+
+### C. Auto-Incrementing Session File Format (Never Overwrites Prior Boots)
+
+Each power-on creates a fresh set of files using the next free 4-digit session ID:
+
+| File | Format / Columns | Flush Strategy |
+| :--- | :--- | :--- |
+| `/session_0001_ecg.csv` | `t_ms,raw_mv,filtered,lead_off` | Fixed **`4 KB` static ring buffer** (zero heap churn), flushed at buffer full or every **`1 s`** |
+| `/session_0001_beats.csv` | `t_ms,beat_cls,conf,rhythm,hr_bpm,status,rr_pre_s,rr_post_s` | Flushed immediately on each detected beat |
+| `/session_0001_meta.json` | `{"session_id":1,"fs_hz":360,"last_t_ms":...,"total_beats":...,"ecg_file":"...","beats_file":"..."}` | Updated every **`5 s`** alongside `HWSTAT` for crash/power-loss recovery |
+
+> **Storage estimate at `360 Hz`:** ~`22 bytes/sample` ≈ **`7.9 KB/s` ≈ `28.5 MB/hour` ≈ `684 MB/day`** — a standard `16 GB` FAT32 microSD card stores **> 20 days** of continuous raw + filtered ECG.
+
+### D. Build & Post-Session Recovery
+
+1. **Flash SD-enabled + USB-safe firmware:**
+   ```powershell
+   pio run -e esp32s3-n8-sd -t upload
+   ```
+2. **Recover an offline session into a website-ready CSV + summary JSON:**
+   ```powershell
+   py -3.14 tools/recover_sd_session.py path/to/session_0001_ecg.csv
+   ```
+   Outputs `session_0001_upload_ready.csv` (`time_s,mv`) ready to drag-and-drop into the CardioEdgeAI web analyzer, plus measured duration, effective `Fs (Hz)`, lead-off sample count, and beat-class counts.

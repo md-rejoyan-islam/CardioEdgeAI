@@ -90,6 +90,6 @@ Architecturally, **`CardioEdgeAI`** is an end-to-end portable ECG arrhythmia scr
 
 ## 6. TinyML Optimization & Metrics
 
-* **`float32` vs. `INT8 PTQ`:** Converts `32-bit` floats into `8-bit` integers (`-128..127`) using `2,000` calibration beats — shrinking neural models ~`4–9x` into `.tflite` and C-arrays (`_model.h` / `model.h`), and classical models into `int8` C-ports.
+* **`float32` vs. `INT8 PTQ`:** Converts `32-bit` floats into `8-bit` integers (`-128..127`) using `4,000` stratified calibration beats (`CALIBRATION_BEATS = 4000`; earlier v1 runs used `2,000`) — shrinking neural models ~`4–9x` into `.tflite` and C-arrays (`_model.h` / `model.h`), and classical models into `int8` C-ports.
 * **`Tensor Arena (RAM Arena)` & `ESP32_READY`:** Runtime activation buffer measured by `tflm_arena.py` against TFLite Micro (`<= 48 KB` budget).
 * **Key Metrics:** **`Macro-F1`** (unweighted average F1 across all classes — primary metric because ECG classes are heavily imbalanced), `Precision`, `Recall`, `Confusion Matrix`, `Compression Ratio`, `Inference Latency (ms/beat)`, `SQI`, and `HRV`.

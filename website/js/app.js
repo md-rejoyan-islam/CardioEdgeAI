@@ -237,6 +237,13 @@ function renderLayersCard(payload) {
   }).join("") + (rhyLayer.rate_status
     ? `<div class="layer-row"><span class="layer-name muted">Rate Engine</span><span><b>${rhyLayer.rate_status}</b></span></div>`
     : "");
+  const rrb = rhyLayer.rr_biomarkers || null;
+  const rrBioHtml = rrb
+    ? `<div class="layer-row" style="border-top:1px dashed var(--line);margin-top:4px;padding-top:6px">
+        <span class="layer-name muted">RR Entropy / CV</span>
+        <span class="small"><b>H=${rrb.shannon_entropy.toFixed(2)}</b> · CV=${rrb.rr_cv.toFixed(2)} · pNN50=${rrb.pnn50_pct.toFixed(0)}%</span>
+      </div>`
+    : "";
 
   const patSpecs = [
     ["Ventricular Tachycardia (VT)", patLayer.vt],
@@ -269,7 +276,7 @@ function renderLayersCard(payload) {
     </div>
     <div class="layer-box">
       <div class="layer-box-head"><b>2. Rhythm Model</b>${rhyBadge}</div>
-      <div class="layer-list">${rhyRowsHtml}</div>
+      <div class="layer-list">${rhyRowsHtml}${rrBioHtml}</div>
     </div>
     <div class="layer-box">
       <div class="layer-box-head"><b>3. Pattern Rules</b><span class="badge ok">Active</span></div>
@@ -390,6 +397,58 @@ function renderReportFromReal(payload) {
   }
 
   const mvList = payload.model_verdicts || [];
+
+  // Render 1D Occlusion XAI Saliency Heatmap + Patient Baseline Summary
+  const xaiCard = $("xaiCard");
+  const xai = payload.xai || null;
+  const pers = payload.personalization || {};
+  if (xaiCard && xai && Array.isArray(xai.waveform) && Array.isArray(xai.importance)) {
+    xaiCard.hidden = false;
+    $("xaiMetaHint").textContent =
+      `Beat #${xai.beat_index + 1} @ ${xai.beat_t_s.toFixed(2)} s · Predicted ${xai.beat_cls} (${xai.beat_conf.toFixed(1)}%)` +
+      (payload.sveb_calibrated ? " · SVEB-calibrated" : "");
+    const xc = $("xaiCanvas");
+    const dpr = window.devicePixelRatio || 1;
+    const cw = xc.clientWidth || 640;
+    const ch = 160;
+    xc.width = cw * dpr;
+    xc.height = ch * dpr;
+    const xctx = xc.getContext("2d");
+    xctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    xctx.clearRect(0, 0, cw, ch);
+
+    const w = xai.waveform, imp = xai.importance, n = w.length;
+    const mn = Math.min(...w), mx = Math.max(...w), span = Math.max(mx - mn, 1e-3);
+    const barW = cw / n;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, Math.min(1, imp[i] || 0));
+      if (a > 0.08) {
+        xctx.fillStyle = `rgba(248,113,113,${(0.12 + a * 0.42).toFixed(3)})`;
+        xctx.fillRect(i * barW, 0, Math.ceil(barW), ch);
+      }
+    }
+    xctx.beginPath();
+    xctx.lineWidth = 2.2;
+    xctx.strokeStyle = "#34d399";
+    for (let i = 0; i < n; i++) {
+      const px = (i / Math.max(1, n - 1)) * cw;
+      const py = 18 + ((mx - w[i]) / span) * (ch - 36);
+      i === 0 ? xctx.moveTo(px, py) : xctx.lineTo(px, py);
+    }
+    xctx.stroke();
+
+    const persHtml = pers.available
+      ? `<div><b>Patient baseline match:</b> r = ${pers.median_corr.toFixed(3)}</div>
+         <div><b>Morphological outliers:</b> ${pers.outlier_count} (${pers.outlier_pct.toFixed(1)}%)</div>`
+      : `<div><b>Patient baseline:</b> needs ≥3 normal beats</div>`;
+    $("xaiSummary").innerHTML = `
+      <div><b>Key decision region:</b> <span style="color:var(--danger)">${xai.top_region}</span></div>
+      <div><b>Method:</b> 1D sliding occlusion saliency (ArrhythmiaVision / QRSAN style)</div>
+      ${persHtml}
+      <div class="muted">Red shading marks waveform regions whose removal most lowers the model's confidence.</div>`;
+  } else if (xaiCard) {
+    xaiCard.hidden = true;
+  }
 
   const repCard = $("allModelsReportCard");
   const repBody = $("reportModelsTable") ? $("reportModelsTable").querySelector("tbody") : null;

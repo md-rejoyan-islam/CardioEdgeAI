@@ -17,7 +17,7 @@ Models are never trained directly on the ESP32-S3 microcontroller, nor are full-
 ### Step 1: Optimization and Full-INT8 Quantization (`float32` → `int8.tflite`)
 
 - **Objective:** Convert large `.keras` (`~113 KB+` float32) and `float32.tflite` models into compact `int8.tflite` models (e.g., `23.5 KB` for Model `6`, `22.4 KB` for Model `7`) via **Post-Training Full-Integer Quantization (INT8)** to reduce flash memory footprint and inference latency while executing on integer kernels on the ESP32.
-- **Calibration Rule:** **`2,000` stratified calibration beats** from the training set are used (keeping minority classes bounded; applicable across all three tasks: `beat`, `beat7`, and `rhythm`).
+- **Calibration Rule:** **`4,000` stratified calibration beats** (`CALIBRATION_BEATS = 4000` in `src/models/train_common_nn.py`; earlier v1/baseline runs used `2,000`) from the training set are used (keeping minority classes bounded; applicable across all three tasks: `beat`, `beat7`, and `rhythm`).
 - **Execution:**
   - `src/models/train_common_nn.py` automatically generates `model.keras`, `float32.tflite`, and `int8.tflite` upon completing training.
   - If INT8 quantization has not been generated for a model retrieved from Google Colab, local INT8 conversion and timing benchmarks should be executed; accordingly, the following commands are provided:

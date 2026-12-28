@@ -600,6 +600,15 @@ def _run_tflite_on_beats(model_info: dict, X: np.ndarray, RR: np.ndarray) -> dic
         probs[i] = _dequantize_output(out_det, interpreter.get_tensor(out_det["index"]))[0]
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
+    # Apply validation-tuned SVEB (S/PAC)-aware calibration if saved (P085_2026)
+    calib_applied = False
+    if task == "beat" and n_out == 3:
+        w = _load_sveb_weights(model_info["uid"])
+        if w is not None:
+            probs = probs * w[None, :]
+            probs = probs / np.maximum(probs.sum(axis=1, keepdims=True), 1e-8)
+            calib_applied = True
+
     pred_idx = np.argmax(probs, axis=1)
     confs = probs[np.arange(n), pred_idx]
     raw_counts = {cls: int((pred_idx == ci).sum()) for ci, cls in enumerate(cls_tuple)}
@@ -615,6 +624,7 @@ def _run_tflite_on_beats(model_info: dict, X: np.ndarray, RR: np.ndarray) -> dic
         "name": model_info["name"],
         "is_deployed": model_info["is_deployed"],
         "quantized": model_info["quantized"],
+        "sveb_calibrated": calib_applied,
         "supported_classes": list(cls_tuple),
         "per_beat": [cls_tuple[i] for i in pred_idx],
         "beat_conf": [round(float(c), 4) for c in confs],
@@ -625,6 +635,216 @@ def _run_tflite_on_beats(model_info: dict, X: np.ndarray, RR: np.ndarray) -> dic
         "total_ms": round(elapsed_ms, 2),
         "ms_per_beat": round(elapsed_ms / max(n, 1), 3),
     }
+
+
+_SVEB_CALIB_CACHE: dict | None = None
+
+
+def _load_sveb_weights(uid: str) -> np.ndarray | None:
+    """Load optional validation-selected SVEB calibration weights (P085_2026)."""
+    global _SVEB_CALIB_CACHE
+    cpath = REPO / "models" / "calibration" / "sveb_calib.json"
+    if _SVEB_CALIB_CACHE is None:
+        try:
+            _SVEB_CALIB_CACHE = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
+        except Exception:
+            _SVEB_CALIB_CACHE = {}
+    entry = (_SVEB_CALIB_CACHE or {}).get(uid) or {}
+    if not entry.get("active"):
+        return None
+    w = entry.get("weights")
+    if isinstance(w, list) and len(w) == 3:
+        return np.asarray(w, dtype=np.float32)
+    return None
+
+
+_THRESHOLD_CALIB_CACHE: dict | None = None
+
+
+def _load_threshold_calibration(uid: str) -> dict | None:
+    """Load validation-calibrated per-class thresholds & test Sens/Spec/FA/h metrics."""
+    global _THRESHOLD_CALIB_CACHE
+    cpath = REPO / "models" / "calibration" / "per_class_thresholds.json"
+    if _THRESHOLD_CALIB_CACHE is None:
+        try:
+            raw = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
+            _THRESHOLD_CALIB_CACHE = raw.get("models") if isinstance(raw, dict) else {}
+        except Exception:
+            _THRESHOLD_CALIB_CACHE = {}
+    return (_THRESHOLD_CALIB_CACHE or {}).get(uid)
+
+
+def _calibration_summary(uid: str | None, mean_probs_pct: dict[str, float] | None) -> dict | None:
+    """Summarize measured test Sensitivity/Specificity/FA/h and calibrated threshold checks."""
+    if not uid:
+        return None
+    entry = _load_threshold_calibration(uid)
+    if not entry:
+        return None
+    per_cls = entry.get("per_class") or {}
+    probs_01 = {k: float(v) * 0.01 for k, v in (mean_probs_pct or {}).items()}
+    classes_out: dict[str, dict] = {}
+    bal_alerts: list[str] = []
+    hs_alerts: list[str] = []
+    for cls, info in per_cls.items():
+        if info.get("is_normal"):
+            continue
+        vt = info.get("val_thresholds") or {}
+        bal_t = float((vt.get("balanced") or {}).get("threshold", 0.5))
+        hs_t = float((vt.get("high_sensitivity") or {}).get("threshold", 0.5))
+        lfa_t = float((vt.get("low_false_alarm") or {}).get("threshold", 0.5))
+        ta = info.get("test_argmax") or {}
+        tb = info.get("test_balanced") or {}
+        p_val = probs_01.get(cls, 0.0)
+        if p_val >= bal_t:
+            bal_alerts.append(cls)
+        if p_val >= hs_t:
+            hs_alerts.append(cls)
+        classes_out[cls] = {
+            "thresholds": {"balanced": bal_t, "high_sensitivity": hs_t, "low_false_alarm": lfa_t},
+            "test_argmax": {
+                "auroc": ta.get("auroc"),
+                "sensitivity": ta.get("sensitivity"),
+                "specificity": ta.get("specificity"),
+                "f1": ta.get("f1"),
+                "raw_fa_per_hour": ta.get("raw_fa_per_hour"),
+                "debounced_fa_per_hour": ta.get("debounced_fa_per_hour"),
+            },
+            "test_balanced": {
+                "sensitivity": tb.get("sensitivity"),
+                "specificity": tb.get("specificity"),
+                "f1": tb.get("f1"),
+                "debounced_fa_per_hour": tb.get("debounced_fa_per_hour"),
+            },
+        }
+    return {
+        "uid": uid,
+        "test_hours": entry.get("test_hours"),
+        "test_beats": entry.get("test_beats"),
+        "classes": classes_out,
+        "balanced_mean_prob_alerts": bal_alerts,
+        "high_sens_mean_prob_alerts": hs_alerts,
+    }
+
+
+def _compute_rr_biomarkers(rr_valid: np.ndarray) -> dict:
+    """Dedicated RR-interval irregularity biomarkers for AFib screening
+    (inspired by MDPI Sensors 2025 MAX30003 & ESWA 2023 edge co-inference)."""
+    if len(rr_valid) < 4:
+        return {
+            "rr_cv": 0.0,
+            "pnn50_pct": 0.0,
+            "shannon_entropy": 0.0,
+            "turning_point_ratio": 0.0,
+            "afib_rr_hint": False,
+        }
+    mean_rr = float(np.mean(rr_valid))
+    sd_rr = float(np.std(rr_valid))
+    rr_cv = sd_rr / max(mean_rr, 1.0)
+    diffs = np.abs(np.diff(rr_valid))
+    pnn50 = 100.0 * float(np.mean(diffs > 50.0))
+
+    # Normalized Shannon entropy over 16 bins of successive RR deltas
+    d_signed = np.diff(rr_valid)
+    hist, _ = np.histogram(d_signed, bins=16)
+    p = hist[hist > 0].astype(np.float64) / max(float(hist.sum()), 1.0)
+    sh_ent = float(-np.sum(p * np.log2(p)) / np.log2(16.0)) if len(p) else 0.0
+
+    # Turning Point Ratio (Dash/Chon AFib detector): random AFib ~ 0.66
+    s1 = rr_valid[:-2]
+    s2 = rr_valid[1:-1]
+    s3 = rr_valid[2:]
+    tp = np.sum(((s2 > s1) & (s2 > s3)) | ((s2 < s1) & (s2 < s3)))
+    tpr = float(tp) / max(len(s2), 1)
+
+    return {
+        "rr_cv": round(rr_cv, 3),
+        "pnn50_pct": round(pnn50, 1),
+        "shannon_entropy": round(sh_ent, 3),
+        "turning_point_ratio": round(tpr, 3),
+        "afib_rr_hint": bool(rr_cv >= 0.14 and sh_ent >= 0.65 and 0.54 <= tpr <= 0.77),
+    }
+
+
+def _compute_beat_xai(
+    model_info: dict,
+    X: np.ndarray,
+    RR: np.ndarray,
+    per_beat: list[str],
+    beat_conf: list[float],
+    r_kept: np.ndarray,
+) -> dict | None:
+    """Fast model-agnostic 1D occlusion saliency map (inspired by ArrhythmiaVision 2025,
+    CLARITY-AI 2.0 2026 & QRSAN 2026). Highlights which segment of the beat (P-wave,
+    QRS complex, or ST/T-wave) drove the model's prediction."""
+    if len(X) == 0 or not model_info.get("path"):
+        return None
+    try:
+        import tensorflow as tf
+
+        # Pick most informative beat: highest-confidence abnormal (V or S), else representative beat
+        target_idx = 0
+        abn = [i for i, c in enumerate(per_beat) if c in ("V", "S", "L", "R", "F", "Q")]
+        if abn:
+            target_idx = max(abn, key=lambda i: beat_conf[i])
+        elif len(X) > 2:
+            target_idx = int(np.argmax(beat_conf))
+
+        interp = tf.lite.Interpreter(model_path=str(model_info["path"]), num_threads=2)
+        interp.allocate_tensors()
+        inputs = interp.get_input_details()
+        out_det = interp.get_output_details()[0]
+        n_out = int(out_det["shape"][-1])
+        cls_tuple = _resolve_model_classes(n_out, model_info.get("classes"), task="beat")
+
+        def run_one(win_arr: np.ndarray) -> np.ndarray:
+            X_tmp = X.copy()
+            X_tmp[target_idx] = win_arr
+            bound = _prepare_model_inputs(inputs, X_tmp, RR)
+            for det, arr in bound:
+                interp.set_tensor(det["index"], _quantize_for_tensor(det, arr[target_idx:target_idx + 1]))
+            interp.invoke()
+            return _dequantize_output(out_det, interp.get_tensor(out_det["index"]))[0]
+
+        orig_win = X[target_idx].astype(np.float32)
+        base_probs = run_one(orig_win)
+        cls_i = int(np.argmax(base_probs))
+        base_p = float(base_probs[cls_i])
+
+        # 12 overlapping 30-sample (~83 ms) windows across 360 samples
+        win_sz, stride = 30, 30
+        raw_imp = np.zeros(360, dtype=np.float32)
+        for s in range(0, 360, stride):
+            occ = orig_win.copy()
+            occ[s:s + win_sz] = 0.0
+            drop = max(0.0, base_p - float(run_one(occ)[cls_i]))
+            raw_imp[s:s + win_sz] = drop
+
+        mx = float(np.max(raw_imp))
+        if mx > 1e-6:
+            norm_imp = raw_imp / mx
+        else:
+            norm_imp = np.zeros(360, dtype=np.float32)
+
+        peak_pos = int(np.argmax(norm_imp))
+        if peak_pos < 115:
+            region = "P-wave / PR segment (0–320 ms)"
+        elif peak_pos < 185:
+            region = "QRS complex (320–515 ms)"
+        else:
+            region = "ST-segment / T-wave (515–1000 ms)"
+
+        return {
+            "beat_index": int(target_idx),
+            "beat_t_s": round(float(r_kept[target_idx]) / SAMPLING_RATE_HZ, 3),
+            "beat_cls": cls_tuple[cls_i],
+            "beat_conf": round(base_p * 100.0, 1),
+            "top_region": region,
+            "waveform": [round(float(v), 4) for v in orig_win],
+            "importance": [round(float(v), 3) for v in norm_imp],
+        }
+    except Exception:
+        return None
 
 
 def _estimate_qrs_ms(X: np.ndarray) -> float:
@@ -1330,6 +1550,22 @@ def analyze_uploaded_ecg(
     hrs = 60000.0 / np.maximum(rr_valid, 200.0)
     hr_mean = 60000.0 / max(rr_mean, 200.0)
     qrs_ms = _estimate_qrs_ms(X)
+    rr_biomarkers = _compute_rr_biomarkers(rr_valid)
+
+    # Self-baseline morphological personalization check (P081_2022 / ArrythML_2026)
+    from src.evaluation.personalize import build_patient_template, score_against_template
+    n_mask = np.array([
+        (c == "N" and cf >= 0.85)
+        for c, cf in zip(primary_out["per_beat"], primary_out["beat_conf"])
+    ], dtype=bool)
+    p_tpl = build_patient_template(X, n_mask)
+    personalization = score_against_template(X, p_tpl)
+
+    # Fast 1D occlusion XAI explanation on the most informative beat (ArrhythmiaVision / QRSAN)
+    xai_result = _compute_beat_xai(
+        {**primary, "path": primary.get("float32_path") or primary.get("int8_path")},
+        X, RR, primary_out["per_beat"], primary_out["beat_conf"], r_kept,
+    )
 
     rhythm_models = _discover_rhythm_models(stage=stage)
     rhythm_meta = rhythm_models[0] if rhythm_models else None
@@ -1529,9 +1765,20 @@ def analyze_uploaded_ecg(
             },
             "rhythm": {
                 **primary_rhythm,
+                "rr_biomarkers": rr_biomarkers,
                 "labels": RHYTHM_LABELS,
             },
             "patterns": primary_patterns,
+        },
+        "xai": xai_result,
+        "personalization": personalization,
+        "sveb_calibrated": bool(primary_out.get("sveb_calibrated")),
+        "calibration": {
+            "beat": _calibration_summary(primary_out.get("uid"), primary_out.get("mean_probs")),
+            "rhythm": _calibration_summary(
+                rhythm_out.get("uid") if rhythm_out else None,
+                rhythm_out.get("mean_probs") if rhythm_out else None,
+            ),
         },
         "stats": {
             "hr_mean": round(hr_mean, 1),

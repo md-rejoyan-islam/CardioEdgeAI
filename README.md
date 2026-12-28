@@ -64,6 +64,17 @@ Every metric reported in this repository is directly measured from saved artifac
 | ESP32-S3 dual-model firmware (`deploy/esp32/CardioEdgeAI/`) | Completed & flashed on `COM7` via PlatformIO (`esp32s3-dual`: `beat3` Model `7` + `rhythm` Model `8`, Light-Theme SoftAP UI at `192.168.4.1`, `RAM 38.7%`, `Flash 35.7%`) |
 | Wearable sensor/OLED assembly & CardioTouch 3000 clinical validation | Planned — BOM, wiring schematics, and `clinical_validate.py` / `esp32_serial_bench.py` tools ready; physical `AD8232 + OLED + battery` wiring and volunteer recordings next |
 
+### Research-Backed Upgrades (from 65-Paper Review)
+
+Based on a full audit of all 65 papers in `research/ALL_PAPERS/`, CardioEdgeAI incorporates:
+- **1D Occlusion Explainable AI (XAI)** heatmap highlighting P-wave / QRS / ST-T regions on `#xaiCanvas` (*ArrhythmiaVision 2025*, *CLARITY-AI 2.0 2026*, *QRSAN 2026*).
+- **Dedicated RR-Interval AFib Biomarkers** (`CV`, `pNN50%`, Shannon entropy `H`, Turning Point Ratio `TPR`) inside the Rhythm layer (*MDPI Sensors 2025 MAX30003*, *ESWA 2023*).
+- **Patient-Specific Baseline Morphology Template** (`src/evaluation/personalize.py`) flagging true morphological outliers via Pearson correlation & MAD-scaled distance (*P081 2022*, *ArrythML 2026*).
+- **SVEB-Aware Post-Hoc Calibration Tool** (`src/evaluation/sveb_calibration.py`) with automatic held-out DS2 safety guard (*P085 2026*).
+- **Tiny Dilated TCN + RR Candidate (`Model 11`, `19,347` params)** in `src/models/candidates.py` — pure 4D dilated `Conv2D` for TFLM/INT8 stability (*ECG-TCN 2021*, *Nature SciReports 2026*).
+
+See [project-guides/29-research-backed-upgrades-and-paper-citations.md](project-guides/29-research-backed-upgrades-and-paper-citations.md) (and [29-bn](project-guides/29-research-backed-upgrades-and-paper-citations-bn.md)) for full rationale, citations, measured DS2 results, and future V2 hardware/QAT items.
+
 ## Scope: three objectives
 
 1. **Train quantized TinyML models across harmonised multi-hospital ECG databases.** Compact INT8 neural networks and embedded C-port baselines trained across MIT-BIH Arrhythmia, PTB-XL, Chapman-Shaoxing, MIT-BIH AF, SVDB, INCART, CPSC 2018, Challenge 2017, and NSTDB.
@@ -100,7 +111,7 @@ Beat & RR layer ── R-peak detection + 360-sample windows (0.4 s pre / 0.6 s 
         │
         ├──► Layer 2: Rhythm Model (`rhythm` 4-class: SR, AFIB, AFL, OTHER, prioritizing sequence 9/10) + Rate (<60 / >100 BPM)
         │
-        └──► Layer 3: Pattern Rules (VT >=3 V, Bigeminy/Couplet, Sinus Pause RR>2.0 s, SVT Run)
+        └──► Layer 3: Pattern Rules (VT >=3 V, Bigeminy/Couplet, Sinus Pause RR>2.5 s, SVT Run)
         │
         ▼
 Output ─────────── Quantized TFLite INT8 / C headers (`models/optimized_models/`)
@@ -439,6 +450,11 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 | [`project-guides/20-how-to-test-models-live-with-ecg-uploads.md`](project-guides/20-how-to-test-models-live-with-ecg-uploads.md) | Step-by-step web live upload & dataset testing guide |
 | [`project-guides/25-complete-beginner-glossary-and-concepts-guide.md`](project-guides/25-complete-beginner-glossary-and-concepts-guide.md) | Technical reference glossary covering DSP, ML, TinyML & hardware concepts |
 | [`project-guides/26-complete-end-to-end-dataset-to-website-commands.md`](project-guides/26-complete-end-to-end-dataset-to-website-commands.md) | Complete end-to-end CLI command guide from raw dataset common format to website launch |
+| [`project-guides/28-production-audit-fixes-and-hardware-safety.md`](project-guides/28-production-audit-fixes-and-hardware-safety.md) | Production audit fixes, security hardening, USB safety interlock & Phase 2 prep |
+| [`project-guides/29-research-backed-upgrades-and-paper-citations.md`](project-guides/29-research-backed-upgrades-and-paper-citations.md) | 65-paper review upgrades (XAI occlusion, RR AFib biomarkers, personalization, dilated TCN `Model 11`) |
+| [`project-guides/30-threshold-calibration-and-false-alarm-metrics.md`](project-guides/30-threshold-calibration-and-false-alarm-metrics.md) | Per-class threshold calibration (`balanced` / `high_sensitivity` / `low_false_alarm`), Sensitivity/Specificity & FA/h |
+| [`project-guides/31-rpeak-quantization-domain-shift-and-single-lead-limits.md`](project-guides/31-rpeak-quantization-domain-shift-and-single-lead-limits.md) | R-peak MWI validation, Float32→INT8 per-class F1 drop, domain shift & single-lead limits |
+| [`project-guides/32-technical-risks-and-mitigations-summary.md`](project-guides/32-technical-risks-and-mitigations-summary.md) | **One-page summary:** known risks (leakage, parity, imbalance, bias, `beat7`, `4,000`-beat INT8 calib) & how we solved them |
 | [`website/README.md`](website/README.md) | Web dashboard & supported ECG formats documentation |
 | [`machine/README.md`](machine/README.md) | Lab CardioTouch 3000 machine & protocol |
 | [`deploy/README.md`](deploy/README.md) | Deployment directory guide (TFLite header export, benchmark & ESP32 firmware) |

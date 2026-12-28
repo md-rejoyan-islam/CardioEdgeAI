@@ -240,8 +240,8 @@ def batches(data: Data, y: np.ndarray, weight: np.ndarray, bank=None) -> "keras.
 
 
 def calibration_rows(y: np.ndarray, n_classes: int = 3) -> np.ndarray:
-    """Positions of the calibration beats inside the training set: 2,000
-    stratified beats covering every class (minority classes up to 25% share)."""
+    """Positions of the calibration beats inside the training set:
+    CALIBRATION_BEATS (4,000) stratified beats covering every class (minority classes up to 25% share)."""
     rng = np.random.default_rng(SEED)
     count = min(CALIBRATION_BEATS, len(y))
     n_classes = max(int(n_classes), int(y.max()) + 1 if len(y) else 3)

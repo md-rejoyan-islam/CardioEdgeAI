@@ -217,6 +217,19 @@
       </div>
     </div>
 
+    <div class="card wide" id="xaiCard" hidden>
+      <div class="layers-head">
+        <h4>Explainable AI (1D Beat Saliency) &amp; Patient Baseline</h4>
+        <span class="muted small" id="xaiMetaHint">—</span>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:center">
+        <div class="ecg-frame" style="padding:8px">
+          <canvas id="xaiCanvas" height="160" style="width:100%;display:block"></canvas>
+        </div>
+        <div id="xaiSummary" class="muted small" style="display:grid;gap:6px"></div>
+      </div>
+    </div>
+
     <div class="card wide" id="allModelsReportCard" hidden>
       <h4>Per-model diagnosis report <span class="muted small" id="consensusBadge"></span></h4>
       <div class="table-wrap">

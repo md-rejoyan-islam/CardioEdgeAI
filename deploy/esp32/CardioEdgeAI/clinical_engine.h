@@ -96,6 +96,7 @@ struct ClinicalSnapshot {
   bool signalPoor         = false;
   bool lowConf            = false;
   bool asystoleAlert      = false;
+  bool usbSafetyLock      = false;
 };
 
 class ClinicalEngine {
@@ -128,9 +129,22 @@ class ClinicalEngine {
     if (waveCount_ < kWaveRingLen) waveCount_++;
   }
 
+  // Hardware safety interlock: refuse ECG analysis whenever USB/mains charger VBUS is present
+  void setUsbSafetyLock(bool usbPresent, unsigned long nowMs) {
+    const bool entering = usbPresent && !snap_.usbSafetyLock;
+    snap_.usbSafetyLock = usbPresent;
+    if (usbPresent) {
+      std::strncpy(snap_.statusTag, "USB LOCK!", sizeof(snap_.statusTag) - 1);
+      setAlert("UNPLUG USB/CHARGER TO SCAN!", nowMs, 3000UL, entering);
+    } else if (std::strcmp(snap_.statusTag, "USB LOCK!") == 0) {
+      std::strncpy(snap_.statusTag, "INIT", sizeof(snap_.statusTag) - 1);
+      snap_.alertText[0] = '\0';
+    }
+  }
+
   void setLeadOff(bool off, unsigned long nowMs) {
     snap_.leadOff = off;
-    if (off) {
+    if (off && !snap_.usbSafetyLock) {
       std::strncpy(snap_.statusTag, "LEAD OFF", sizeof(snap_.statusTag) - 1);
       setAlert("LEAD OFF - CHECK PADS", nowMs, 2000UL, false);
     }
@@ -138,13 +152,14 @@ class ClinicalEngine {
 
   void setSignalPoor(bool poor) {
     snap_.signalPoor = poor;
-    if (poor && !snap_.leadOff) {
+    if (poor && !snap_.leadOff && !snap_.usbSafetyLock) {
       std::strncpy(snap_.statusTag, "NOISY", sizeof(snap_.statusTag) - 1);
     }
   }
 
   void onBeat(int cls, int numClasses, float conf, float rrPreSec, float rrPostSec,
               unsigned long nowMs) {
+    if (snap_.usbSafetyLock) return;
     snap_.sessionMs = (nowMs >= sessionStartMs_) ? (nowMs - sessionStartMs_) : 0;
     lastBeatMs_ = nowMs;
     snap_.asystoleAlert = false;
@@ -239,7 +254,7 @@ class ClinicalEngine {
 
   // Independent watchdog: detects cardiac arrest / missed beats even when no new R-peak arrives!
   bool checkAsystole(unsigned long nowMs, unsigned long timeoutMs = kDefaultAsystoleMs) {
-    if (snap_.leadOff || snap_.totalBeats == 0 || lastBeatMs_ == 0 || nowMs <= lastBeatMs_) {
+    if (snap_.usbSafetyLock || snap_.leadOff || snap_.totalBeats == 0 || lastBeatMs_ == 0 || nowMs <= lastBeatMs_) {
       return false;
     }
     if ((nowMs - lastBeatMs_) > timeoutMs) {
@@ -258,7 +273,7 @@ class ClinicalEngine {
 
   // Multi-beat persistence for AFib/AFL: requires >= kRhyPersistHits (6/10) to avoid 1-beat buzzer spam
   void onRhythm(int cls, float conf, unsigned long nowMs, unsigned long buzzCooldownMs = 10000UL) {
-    if (cls < 0 || cls >= 4) return;
+    if (snap_.usbSafetyLock || cls < 0 || cls >= 4) return;
     snap_.rhythmCounts[cls]++;
     snap_.rhythmConf = conf;
     std::strncpy(snap_.rhythmLabel, rhythmClassName(cls), sizeof(snap_.rhythmLabel) - 1);

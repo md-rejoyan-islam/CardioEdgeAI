@@ -129,3 +129,22 @@ Based on [`src/evaluation/live_analyze.py`](../src/evaluation/live_analyze.py#L6
 ```
 
 > **Fallback behavior:** When `beat7` and `rhythm` models are present on disk, all 7 beat classes and 4 rhythm classes (`SR, AFIB, AFL, OTHER` + orthogonal Rate Engine `BRADY/TACHY`) are predicted directly by AI; when only 3-class `beat` (`N/S/V`) models exist, [`live_analyze.py`](../src/evaluation/live_analyze.py) falls back to `N/S/V` + `Wide QRS` + `RR/HR` + Layer-3 pattern rules.
+
+---
+
+## Solving Low Patient Diversity in `beat7` (`LBBB`, `RBBB`, `Paced`)
+
+Using **only** expert beat-level annotations (`MIT-BIH`, `INCART`, `SVDB`), `beat7` suffers from severe patient scarcity (`LBBB`: `4` patients, `RBBB`: `8` patients, `Paced`: `4` major patients / only `1` in test: `mitdb:217`). Models trained only on those few people risk memorizing individual patient shapes instead of learning generalizable pathology.
+
+### Why Our Approach Is Best
+- ❌ **Simple oversampling (`--oversample-rare`)**: repeats the same 4 people — does **not** add new heart morphologies.
+- ⚠️ **Synthetic GAN / SMOTE waveforms**: risks generating unphysiological artifacts.
+- ✅ **Clean Multi-Hospital Real-Data Expansion ([build_beat7_diverse.py](../src/data/build_beat7_diverse.py)):** Harvests **3,580 clean, mutually-exclusive, confounder-free `LBBB`, `RBBB`, and `PACED` patients** already present inside `master_common.npz` (`PTB-XL`, `Chapman`, `CPSC 2018`, excluding any record with ectopic `PVC`/`PAC`/`VEB`/`SVEB` co-diagnoses or conflicting conduction labels), strictly preserving patient-wise `fit` / `val` / `test` splits:
+
+| Class | Before (Expert Beat-Only) | After (`master_beat7_diverse.npz`) | Gain |
+| :--- | :---: | :---: | :--- |
+| **`LBBB (L)`** | `4` patients (`0` in val) | **`661` unique patients** (`+10,511` clean beats) | **~165×** more patients |
+| **`RBBB (R)`** | `8` patients | **`2,302` unique patients** (`+37,500` clean beats) | **~288×** more patients |
+| **`Paced (Q)`** | `4` major patients (`1` in test) | **`633` unique patients** (`+6,868` clean beats) | **~158×** more patients |
+
+> **Scientific note:** Always keep reporting **MIT-BIH expert-beat Test A** separately alongside the expanded multi-hospital test set, and keep **`beat` (3-class N/S/V)** unchanged for v1/DS2 comparability. Rebuild anytime with: `py -3.14 -I src/data/build_beat7_diverse.py`.

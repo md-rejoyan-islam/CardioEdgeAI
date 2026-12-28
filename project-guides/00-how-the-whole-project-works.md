@@ -104,3 +104,5 @@ flowchart TD
 </table>
 
 > **Latest Update (Guide 28):** All software/firmware audit fixes are now applied — `float32` web default + 3-detector consensus + noise-safe pause (`>2.5 s`) + multi-label UI, Phase 2 clean balanced `master_rhythm.npz` + `±20`-sample shift augmentation, ESP32-S3 `N8` (no-PSRAM) build environments, `O(1)` ring buffers, lead-off filter reset, Asystole watchdog (`>3 s`), alarm-fatigue elimination, WPA2 SoftAP, non-root `Dockerfile`, rate limiting, and research prototype disclaimers. See [28-production-audit-fixes-and-hardware-safety.md](28-production-audit-fixes-and-hardware-safety.md) for full details and remaining hardware upgrades.
+>
+> **Known Risks & How We Solved Them (Start Here for Reviewers):** See [32-technical-risks-and-mitigations-summary.md](32-technical-risks-and-mitigations-summary.md) for a one-page breakdown of data leakage, offline vs ESP32 preprocessing parity (`0.7513 → 0.7397`), class imbalance, rhythm dataset bias (`LODO`), `beat7` experimental status, unified `4,000`-beat INT8 calibration, USB safety interlock, microSD logging, Causal-MWI R-peak upgrade, and single-lead limitations.
