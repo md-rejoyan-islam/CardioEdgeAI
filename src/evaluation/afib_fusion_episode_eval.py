@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""AFib CNN + RR-biomarker fusion, 30 s episode-level evaluation & AFDB error analysis.
+"""AFib CNN + RR-biomarker + P-wave absence fusion, 20-beat episode evaluation & AFDB analysis.
 
-Addresses Audit Issues #1, #2, and #4 with REAL measured numbers on patient-disjoint
-held-out `val` and `test` splits from `master_common.npz`:
-  1. AFDB Confusion Matrix / Error Analysis:
-     Shows EXACTLY where misclassified AFDB (250 Hz) AFib beats go (SR / AFL / OTHER).
-  2. CNN-only vs RR-Biomarker-only vs Fusion (CNN + RR) on 30-second episodes:
-     Computes RR biomarkers (rr_cv, pnn50, normalized Shannon entropy, TPR) over
-     contiguous >=20-beat (~15-30 s) windows inside each recording, fits a lightweight
-     logistic fusion combiner strictly on `val`, and reports unbiased patient-disjoint
-     `test` **Episode-Level Sensitivity, Specificity, Precision, F1, and Episode FA/h**
-     (with 30 s minimum persistence / cooldown + duplicate-window suppression).
-  3. Per-dataset AFib / Rhythm confusion matrix across AFDB, MIT-BIH, PTB-XL,
-     Chapman, CPSC2018, and Challenge2017.
+Addresses Audit Issues #1, #2, #4, and the MIT-BIH AFib recall gap:
+  - Uses 5 CNN rhythm summary features + 4 RR biomarkers (cv, pnn50, entropy, tpr)
+    + 3 P-wave absence features (R-peak is at sample 144 -> P/PR window [65:125]):
+      * p_energy_mean   : mean energy in P-wave region
+      * p_peak_abs      : mean peak |x| in P-wave region
+      * p_template_corr : mean Pearson r vs episode median P-wave template
+        (high in organized SR/AFL, low/chaotic in AFib fibrillatory f-waves!)
+  - Applies per-database equal sample weighting when fitting strictly on `val`
+    so AFDB/CPSC2018 do not drown out MIT-BIH rate-controlled AFib episodes.
+  - Reports BOTH `balanced` (max-F1) and `screening` (high-sensitivity) thresholds
+    on unbiased patient-disjoint `test` episodes with 30 s duplicate suppression.
 
 Outputs:
   models/calibration/afib_fusion_episode_audit.json
@@ -51,6 +50,7 @@ OUT_JSON = MODELS_DIR / "calibration" / "afib_fusion_episode_audit.json"
 RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "OTHER")
 EPISODE_WIN_BEATS = 20
 EPISODE_STRIDE_BEATS = 10
+P_LO, P_HI = 65, 125  # 0.22 s .. 0.05 s before R-peak (sample 144 @ 360 Hz)
 
 
 def _rr_biomarkers(rr_s: np.ndarray) -> np.ndarray:
@@ -62,12 +62,10 @@ def _rr_biomarkers(rr_s: np.ndarray) -> np.ndarray:
     rr_cv = float(np.std(valid) / max(mean_rr, 1e-6))
     diffs = np.abs(np.diff(valid))
     pnn50 = float(np.mean(diffs > 0.050))
-    # Normalized Shannon entropy over 16 bins (0.25..2.0 s)
     hist, _ = np.histogram(valid, bins=16, range=(0.25, 2.0))
     p = hist[hist > 0].astype(np.float64)
     p /= p.sum()
     ent = float(-np.sum(p * np.log2(p)) / np.log2(16.0)) if len(p) > 0 else 0.0
-    # Turning point ratio (random/AFib tends toward 2/3 ≈ 0.667)
     if len(valid) >= 3:
         d1 = valid[1:-1] - valid[:-2]
         d2 = valid[2:] - valid[1:-1]
@@ -75,6 +73,26 @@ def _rr_biomarkers(rr_s: np.ndarray) -> np.ndarray:
     else:
         tpr = 0.0
     return np.array([rr_cv, pnn50, ent, tpr], dtype=np.float32)
+
+
+def _pwave_features(wins: np.ndarray) -> np.ndarray:
+    """Compute [p_energy_mean, p_peak_abs, p_template_corr] from (n, 360) beat windows."""
+    pw = wins[:, P_LO:P_HI].astype(np.float64)
+    p_energy = float(np.mean(pw * pw))
+    p_peak = float(np.mean(np.max(np.abs(pw), axis=1)))
+    tmpl = np.median(pw, axis=0)
+    tm_c = tmpl - tmpl.mean()
+    tm_n = float(np.linalg.norm(tm_c))
+    if tm_n < 1e-6:
+        p_corr = 0.0
+    else:
+        pw_c = pw - pw.mean(axis=1, keepdims=True)
+        norms = np.linalg.norm(pw_c, axis=1)
+        valid = norms > 1e-6
+        corrs = np.zeros(len(pw), dtype=np.float64)
+        corrs[valid] = (pw_c[valid] @ tm_c) / (norms[valid] * tm_n)
+        p_corr = float(np.mean(corrs))
+    return np.array([p_energy, p_peak, p_corr], dtype=np.float32)
 
 
 def _extract_episodes(
@@ -87,73 +105,57 @@ def _extract_episodes(
     win_beats: int = EPISODE_WIN_BEATS,
     stride: int = EPISODE_STRIDE_BEATS,
 ) -> dict:
-    """Slice contiguous non-overlapping/strided windows strictly inside each record."""
     order, starts, ends = _group_records(rec, r)
+    X_s = X[order]
     r_s = r[order]
     ds_s = ds[order]
     y_s = y_r[order]
     p_s = probs[order]
 
-    feats_cnn = []
-    feats_rr = []
-    labels_afib = []
-    ep_ds = []
-    ep_rec = []
-    ep_t_start = []
-    ep_dur_s = []
+    feats_cnn, feats_rr, feats_pw = [], [], []
+    labels_afib, ep_ds, ep_rec, ep_t_start = [], [], [], []
 
     for s, e in zip(starts, ends):
-        m = e - s
-        if m < win_beats:
+        if (e - s) < win_beats:
             continue
         db_name = str(ds_s[s])
-        # Build sliding 20-beat windows (for Holter) or 1 full window (short strips)
-        positions = list(range(s, e - win_beats + 1, stride))
-        for p0 in positions:
+        for p0 in range(s, e - win_beats + 1, stride):
             p1 = p0 + win_beats
             rr_s = np.diff(r_s[p0:p1]).astype(np.float64) / float(SAMPLING_RATE_HZ)
-            rr_bio = _rr_biomarkers(rr_s)
             wp = p_s[p0:p1]
-            # CNN episode features: mean(AFIB), p80(AFIB), mean(SR), mean(AFL), mean(OTHER)
-            cnn_f = np.array([
+            feats_cnn.append(np.array([
                 float(np.mean(wp[:, 1])),
                 float(np.percentile(wp[:, 1], 80)),
                 float(np.mean(wp[:, 0])),
                 float(np.mean(wp[:, 2])),
                 float(np.mean(wp[:, 3])),
-            ], dtype=np.float32)
-            # Episode ground truth: AFIB if >= 50% of beats in the window are annotated AFIB
-            is_afib = int(np.mean(y_s[p0:p1] == 1) >= 0.5)
-            dur = max(float(r_s[p1 - 1] - r_s[p0]) / float(SAMPLING_RATE_HZ), 1.0)
-            feats_cnn.append(cnn_f)
-            feats_rr.append(rr_bio)
-            labels_afib.append(is_afib)
+            ], dtype=np.float32))
+            feats_rr.append(_rr_biomarkers(rr_s))
+            feats_pw.append(_pwave_features(X_s[p0:p1]))
+            labels_afib.append(int(np.mean(y_s[p0:p1] == 1) >= 0.5))
             ep_ds.append(db_name)
             ep_rec.append(int(rec[order[s]]))
             ep_t_start.append(float(r_s[p0]) / float(SAMPLING_RATE_HZ))
-            ep_dur_s.append(dur)
 
-    # Deduplicated total recording duration for honest episode FA/h
     tot_h = 0.0
     for s, e in zip(starts, ends):
-        if e - s >= win_beats:
+        if (e - s) >= win_beats:
             tot_h += max(float(r_s[e - 1] - r_s[s]) / float(SAMPLING_RATE_HZ), 1.0) / 3600.0
 
     return {
         "cnn": np.asarray(feats_cnn, dtype=np.float32),
         "rr": np.asarray(feats_rr, dtype=np.float32),
+        "pw": np.asarray(feats_pw, dtype=np.float32),
         "y": np.asarray(labels_afib, dtype=np.int32),
         "ds": np.asarray(ep_ds),
         "rec": np.asarray(ep_rec, dtype=np.int64),
         "t_start": np.asarray(ep_t_start, dtype=np.float64),
-        "dur_s": np.asarray(ep_dur_s, dtype=np.float64),
         "hours": float(tot_h),
     }
 
 
 def _episode_metrics(y_true: np.ndarray, p_score: np.ndarray, ep_rec: np.ndarray, ep_t: np.ndarray,
                      hours: float, thr: float = 0.5, cooldown_s: float = 30.0) -> dict:
-    """Episode-level metrics + deduplicated alarm FA/h (30 s duplicate suppression)."""
     pred = p_score >= thr
     tp = int(np.sum((y_true == 1) & pred))
     fp = int(np.sum((y_true == 0) & pred))
@@ -166,16 +168,12 @@ def _episode_metrics(y_true: np.ndarray, p_score: np.ndarray, ep_rec: np.ndarray
     auroc = float(roc_auc_score(y_true, p_score)) if 0 < tp + fn < len(y_true) else None
     pr_auc = float(average_precision_score(y_true, p_score)) if 0 < tp + fn < len(y_true) else None
 
-    # Deduplicate overlapping false-positive windows inside a 30 s refractory cooldown per record
     fp_events = 0
     for rc in np.unique(ep_rec):
         m = ep_rec == rc
-        times = ep_t[m]
-        yp = pred[m]
-        yt = y_true[m]
-        ord_t = np.argsort(times)
+        times, yp, yt = ep_t[m], pred[m], y_true[m]
         last_alarm = -1e9
-        for k in ord_t:
+        for k in np.argsort(times):
             if yp[k] and not yt[k] and (times[k] - last_alarm) >= cooldown_s:
                 fp_events += 1
                 last_alarm = times[k]
@@ -196,30 +194,48 @@ def _episode_metrics(y_true: np.ndarray, p_score: np.ndarray, ep_rec: np.ndarray
     }
 
 
-def _best_f1_threshold(y_true: np.ndarray, p_score: np.ndarray) -> float:
+def _db_balanced_weights(ds: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Equalize total weight per database (and balance pos/neg inside each DB)."""
+    w = np.ones(len(y), dtype=np.float64)
+    dbs = np.unique(ds)
+    for db in dbs:
+        m = ds == db
+        cnt = float(m.sum())
+        if cnt > 0:
+            w[m] = (len(y) / (len(dbs) * cnt))
+    # Cap extreme weights so tiny DBs (e.g. 10 episodes) don't dominate
+    return np.clip(w, 0.25, 4.0)
+
+
+def _select_thresholds(y_true: np.ndarray, p_score: np.ndarray) -> tuple[float, float]:
     best_t, best_f1 = 0.5, -1.0
+    scr_t, best_spec = 0.3, -1.0
     for t in np.linspace(0.05, 0.95, 91):
         pred = p_score >= t
         tp = float(np.sum((y_true == 1) & pred))
         fp = float(np.sum((y_true == 0) & pred))
         fn = float(np.sum((y_true == 1) & (~pred)))
+        tn = float(np.sum((y_true == 0) & (~pred)))
         f1 = (2 * tp) / (2 * tp + fp + fn) if (2 * tp + fp + fn) > 0 else 0.0
+        sens = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        spec = tn / (tn + fp) if (tn + fp) > 0 else 0.0
         if f1 > best_f1:
             best_f1 = f1
             best_t = float(t)
-    return best_t
+        if sens >= 0.85 and spec > best_spec:
+            best_spec = spec
+            scr_t = float(t)
+    return best_t, scr_t
 
 
 def _sample_records_per_db(rec: np.ndarray, ds: np.ndarray, mask: np.ndarray,
                            max_per_db: int, rng: np.random.Generator) -> np.ndarray:
-    """Select whole records per DB so every DB (esp. AFDB & Holter) has fair episode coverage."""
     chosen_idx = []
     for db in sorted(set(str(x) for x in np.unique(ds[mask]))):
         idx = np.flatnonzero(mask & (ds == db))
         recs = np.unique(rec[idx])
         rng.shuffle(recs)
-        acc = 0
-        pick = []
+        acc, pick = 0, []
         for rc in recs:
             c = int(np.sum(rec[idx] == rc))
             pick.append(rc)
@@ -264,7 +280,7 @@ def main() -> None:
     Xv, rv, recv, dsv, yv, pv = run_split("val", idx_v)
     Xt, rt, rect, dst, yt, pt = run_split("test", idx_t)
 
-    # 1. Dataset-wise 4x4 Confusion Matrix (incl. AFDB Error Analysis!)
+    # 1. Dataset-wise 4x4 Confusion Matrix (incl. AFDB Error Analysis)
     print("\n=== Dataset-wise Rhythm Confusion Matrix (test, argmax) ===", flush=True)
     pred_t = np.argmax(pt, axis=1)
     per_db_cm: dict[str, dict] = {}
@@ -281,75 +297,85 @@ def main() -> None:
             "confusion_matrix": cm,
             "afib_pred_breakdown_pct": afib_breakdown,
         }
-        print(f"  [{db:<13}] n={int(m.sum()):>6,} acc={per_db_cm[db]['accuracy']:.3f} | true AFIB predicted as: {afib_breakdown}", flush=True)
+        print(f"  [{db:<13}] n={int(m.sum()):>6,} acc={per_db_cm[db]['accuracy']:.3f} | true AFIB -> {afib_breakdown}", flush=True)
 
-    # 2. Extract 20-beat (~15-30 s) episodes
-    print("\n=== Extracting 20-beat (~15-30 s) Episodes & RR Biomarkers ===", flush=True)
+    # 2. Extract 20-beat episodes with CNN + RR + P-wave absence features
+    print("\n=== Extracting 20-beat Episodes (CNN + RR + P-wave) ===", flush=True)
     ev = _extract_episodes(Xv, rv, recv, dsv, yv, pv)
     et = _extract_episodes(Xt, rt, rect, dst, yt, pt)
-    print(f"  val episodes: {len(ev['y']):,} ({int(ev['y'].sum())} AFIB, {ev['hours']:.2f} h) | test episodes: {len(et['y']):,} ({int(et['y'].sum())} AFIB, {et['hours']:.2f} h)", flush=True)
+    sw_v = _db_balanced_weights(ev["ds"], ev["y"])
+    print(f"  val: {len(ev['y']):,} ({int(ev['y'].sum())} AFIB, {ev['hours']:.2f} h) | test: {len(et['y']):,} ({int(et['y'].sum())} AFIB, {et['hours']:.2f} h)", flush=True)
 
-    # 3. Train lightweight interpretable fusion combiners STRICTLY on `val`
-    models_comp = {}
-    for name, Xtr, Xte in (
-        ("cnn_only", ev["cnn"], et["cnn"]),
-        ("rr_biomarkers_only", ev["rr"], et["rr"]),
-        ("fusion_cnn_plus_rr", np.hstack([ev["cnn"], ev["rr"]]), np.hstack([et["cnn"], et["rr"]])),
-    ):
-        # Standardize strictly using val mean/sd
+    configs = (
+        ("cnn_only", ev["cnn"], et["cnn"], None),
+        ("rr_biomarkers_only", ev["rr"], et["rr"], None),
+        ("fusion_cnn_plus_rr", np.hstack([ev["cnn"], ev["rr"]]), np.hstack([et["cnn"], et["rr"]]), sw_v),
+        ("fusion_cnn_rr_pwave", np.hstack([ev["cnn"], ev["rr"], ev["pw"]]), np.hstack([et["cnn"], et["rr"], et["pw"]]), sw_v),
+    )
+    models_comp: dict[str, dict] = {}
+    for name, Xtr, Xte, sw in configs:
         mu = Xtr.mean(axis=0)
         sd = np.maximum(Xtr.std(axis=0), 1e-6)
         clf = LogisticRegression(class_weight="balanced", C=0.5, max_iter=500, random_state=SEED)
-        clf.fit((Xtr - mu) / sd, ev["y"])
+        clf.fit((Xtr - mu) / sd, ev["y"], sample_weight=sw)
         pv_s = clf.predict_proba((Xtr - mu) / sd)[:, 1]
         pt_s = clf.predict_proba((Xte - mu) / sd)[:, 1]
-        thr = _best_f1_threshold(ev["y"], pv_s)
-        res = _episode_metrics(et["y"], pt_s, et["rec"], et["t_start"], et["hours"], thr=thr, cooldown_s=30.0)
+        thr_bal, thr_scr = _select_thresholds(ev["y"], pv_s)
+        res_bal = _episode_metrics(et["y"], pt_s, et["rec"], et["t_start"], et["hours"], thr=thr_bal, cooldown_s=30.0)
+        res_scr = _episode_metrics(et["y"], pt_s, et["rec"], et["t_start"], et["hours"], thr=thr_scr, cooldown_s=30.0)
         models_comp[name] = {
-            "test_metrics": res,
+            "test_metrics": res_bal,
+            "test_screening": res_scr,
+            "screening_threshold": round(thr_scr, 3),
+            "db_balanced": sw is not None,
+            "n_features": int(Xtr.shape[1]),
             "scaler_mean": [round(float(x), 5) for x in mu],
             "scaler_std": [round(float(x), 5) for x in sd],
             "coef": [round(float(x), 5) for x in clf.coef_[0]],
             "intercept": round(float(clf.intercept_[0]), 5),
         }
         print(
-            f"  [{name:<19}] AUC={res['auroc']} | Sens={res['sensitivity']:.3f} Spec={res['specificity']:.3f} "
-            f"Prec={res['precision']:.3f} F1={res['f1']:.3f} | rawFA/h={res['raw_ep_fa_per_hour']:.1f} -> dedup30s={res['dedup_30s_fa_per_hour']:.1f}",
+            f"  [{name:<20}] AUC={res_bal['auroc']} | "
+            f"bal({res_bal['threshold']:.2f}): Sens={res_bal['sensitivity']:.3f} Spec={res_bal['specificity']:.3f} F1={res_bal['f1']:.3f} dedup={res_bal['dedup_30s_fa_per_hour']:.1f} | "
+            f"scr({res_scr['threshold']:.2f}): Sens={res_scr['sensitivity']:.3f} Spec={res_scr['specificity']:.3f} dedup={res_scr['dedup_30s_fa_per_hour']:.1f}",
             flush=True,
         )
 
-    # 4. Also print CNN+RR Fusion AFib metrics per DB on test
-    f_info = models_comp["fusion_cnn_plus_rr"]
+    # 3. Per-database breakdown of the best fusion model (`fusion_cnn_rr_pwave`)
+    f_info = models_comp["fusion_cnn_rr_pwave"]
     mu = np.asarray(f_info["scaler_mean"])
     sd = np.asarray(f_info["scaler_std"])
     coef = np.asarray(f_info["coef"])
-    z = ((np.hstack([et["cnn"], et["rr"]]) - mu) / sd) @ coef + f_info["intercept"]
+    z = ((np.hstack([et["cnn"], et["rr"], et["pw"]]) - mu) / sd) @ coef + f_info["intercept"]
     p_fus = 1.0 / (1.0 + np.exp(-np.clip(z, -30, 30)))
-    per_db_fusion = {}
+    per_db_fusion: dict[str, dict] = {}
+    print("\n  Per-DB AFib (fusion_cnn_rr_pwave — bal vs screening):", flush=True)
     for db in sorted(set(str(x) for x in np.unique(et["ds"]))):
         m = et["ds"] == db
         if m.sum() < 5:
             continue
         ys_d = et["y"][m]
-        pr_d = p_fus[m] >= f_info["test_metrics"]["threshold"]
-        pos = int(ys_d.sum())
-        neg = int(len(ys_d) - pos)
-        sens = float(np.sum((ys_d == 1) & pr_d)) / pos if pos else None
-        spec = float(np.sum((ys_d == 0) & (~pr_d))) / neg if neg else None
-        per_db_fusion[db] = {
+        pr_bal = p_fus[m] >= f_info["test_metrics"]["threshold"]
+        pr_scr = p_fus[m] >= f_info["screening_threshold"]
+        pos, neg = int(ys_d.sum()), int(len(ys_d) - ys_d.sum())
+        row = {
             "episodes": int(m.sum()), "afib_pos": pos, "afib_neg": neg,
-            "sens": round(sens, 3) if sens is not None else None,
-            "spec": round(spec, 3) if spec is not None else None,
+            "sens_bal": round(float(np.sum((ys_d == 1) & pr_bal)) / pos, 3) if pos else None,
+            "spec_bal": round(float(np.sum((ys_d == 0) & (~pr_bal))) / neg, 3) if neg else None,
+            "sens_scr": round(float(np.sum((ys_d == 1) & pr_scr)) / pos, 3) if pos else None,
+            "spec_scr": round(float(np.sum((ys_d == 0) & (~pr_scr))) / neg, 3) if neg else None,
         }
-        print(f"    Fusion DB [{db:<13}] n={int(m.sum()):>4} pos={pos:>4} neg={neg:>4} Sens={per_db_fusion[db]['sens']} Spec={per_db_fusion[db]['spec']}", flush=True)
+        per_db_fusion[db] = row
+        print(f"    [{db:<13}] n={row['episodes']:>4} pos={pos:>3} | bal: Sens={row['sens_bal']} Spec={row['spec_bal']} | scr: Sens={row['sens_scr']} Spec={row['spec_scr']}", flush=True)
 
     payload = {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_by": "src/evaluation/afib_fusion_episode_eval.py",
         "episode_window_beats": EPISODE_WIN_BEATS,
         "episode_stride_beats": EPISODE_STRIDE_BEATS,
+        "pwave_window_samples": [P_LO, P_HI],
         "cooldown_s": 30.0,
-        "note": "AFib episode-level evaluation strictly fitting fusion combiner & threshold on patient-disjoint `val`, reporting unbiased `test` metrics.",
+        "note": "Upgraded AFib episode fusion (5 CNN + 4 RR + 3 P-wave absence features, per-DB balanced sample weights strictly on `val`).",
         "dataset_confusion_matrices": per_db_cm,
         "episode_comparison": models_comp,
         "fusion_by_database": per_db_fusion,

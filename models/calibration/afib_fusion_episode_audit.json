@@ -1,10 +1,14 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_by": "src/evaluation/afib_fusion_episode_eval.py",
   "episode_window_beats": 20,
   "episode_stride_beats": 10,
+  "pwave_window_samples": [
+    65,
+    125
+  ],
   "cooldown_s": 30.0,
-  "note": "AFib episode-level evaluation strictly fitting fusion combiner & threshold on patient-disjoint `val`, reporting unbiased `test` metrics.",
+  "note": "Upgraded AFib episode fusion (5 CNN + 4 RR + 3 P-wave absence features, per-DB balanced sample weights strictly on `val`).",
   "dataset_confusion_matrices": {
     "afdb": {
       "beats": 39934,
@@ -275,6 +279,23 @@
         "dedup_30s_fa_per_hour": 10.5,
         "dedup_30s_fp_events": 184
       },
+      "test_screening": {
+        "threshold": 0.44,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.5444,
+        "specificity": 0.9367,
+        "precision": 0.4501,
+        "f1": 0.4928,
+        "auroc": 0.8787,
+        "pr_auc": 0.3638,
+        "raw_ep_fa_per_hour": 22.66,
+        "dedup_30s_fa_per_hour": 11.42,
+        "dedup_30s_fp_events": 200
+      },
+      "screening_threshold": 0.44,
+      "db_balanced": false,
+      "n_features": 5,
       "scaler_mean": [
         0.58066,
         0.65637,
@@ -313,6 +334,23 @@
         "dedup_30s_fa_per_hour": 17.47,
         "dedup_30s_fp_events": 306
       },
+      "test_screening": {
+        "threshold": 0.76,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.8777,
+        "specificity": 0.8783,
+        "precision": 0.4068,
+        "f1": 0.556,
+        "auroc": 0.9284,
+        "pr_auc": 0.3932,
+        "raw_ep_fa_per_hour": 43.61,
+        "dedup_30s_fa_per_hour": 17.81,
+        "dedup_30s_fp_events": 312
+      },
+      "screening_threshold": 0.76,
+      "db_balanced": false,
+      "n_features": 4,
       "scaler_mean": [
         0.06452,
         0.14315,
@@ -335,19 +373,36 @@
     },
     "fusion_cnn_plus_rr": {
       "test_metrics": {
+        "threshold": 0.79,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.5879,
+        "specificity": 0.9555,
+        "precision": 0.5571,
+        "f1": 0.5721,
+        "auroc": 0.9483,
+        "pr_auc": 0.5042,
+        "raw_ep_fa_per_hour": 15.93,
+        "dedup_30s_fa_per_hour": 6.96,
+        "dedup_30s_fp_events": 122
+      },
+      "test_screening": {
         "threshold": 0.8,
         "episodes_pos": 597,
         "episodes_neg": 6276,
         "sensitivity": 0.5779,
-        "specificity": 0.9532,
-        "precision": 0.5399,
-        "f1": 0.5583,
-        "auroc": 0.943,
-        "pr_auc": 0.4851,
-        "raw_ep_fa_per_hour": 16.78,
-        "dedup_30s_fa_per_hour": 7.71,
-        "dedup_30s_fp_events": 135
+        "specificity": 0.9559,
+        "precision": 0.5547,
+        "f1": 0.566,
+        "auroc": 0.9483,
+        "pr_auc": 0.5042,
+        "raw_ep_fa_per_hour": 15.81,
+        "dedup_30s_fa_per_hour": 6.91,
+        "dedup_30s_fp_events": 121
       },
+      "screening_threshold": 0.8,
+      "db_balanced": true,
+      "n_features": 9,
       "scaler_mean": [
         0.58066,
         0.65637,
@@ -371,17 +426,93 @@
         0.18118
       ],
       "coef": [
-        0.33379,
-        1.48925,
-        -2.30151,
-        1.65126,
-        1.51173,
-        -0.17409,
-        1.77537,
-        0.38501,
-        1.45578
+        0.39101,
+        0.90872,
+        -1.78676,
+        1.25713,
+        0.98828,
+        -0.34327,
+        1.31571,
+        0.7363,
+        0.85312
       ],
-      "intercept": -4.66592
+      "intercept": -3.09181
+    },
+    "fusion_cnn_rr_pwave": {
+      "test_metrics": {
+        "threshold": 0.76,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.5209,
+        "specificity": 0.96,
+        "precision": 0.5534,
+        "f1": 0.5367,
+        "auroc": 0.9582,
+        "pr_auc": 0.5556,
+        "raw_ep_fa_per_hour": 14.33,
+        "dedup_30s_fa_per_hour": 6.11,
+        "dedup_30s_fp_events": 107
+      },
+      "test_screening": {
+        "threshold": 0.87,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.4807,
+        "specificity": 0.9656,
+        "precision": 0.5706,
+        "f1": 0.5218,
+        "auroc": 0.9582,
+        "pr_auc": 0.5556,
+        "raw_ep_fa_per_hour": 12.33,
+        "dedup_30s_fa_per_hour": 4.85,
+        "dedup_30s_fp_events": 85
+      },
+      "screening_threshold": 0.87,
+      "db_balanced": true,
+      "n_features": 12,
+      "scaler_mean": [
+        0.58066,
+        0.65637,
+        0.11887,
+        0.1973,
+        0.10317,
+        0.06452,
+        0.14315,
+        0.18474,
+        0.38082,
+        0.07838,
+        0.43164,
+        0.83541
+      ],
+      "scaler_std": [
+        0.26081,
+        0.27038,
+        0.2656,
+        0.1682,
+        0.16306,
+        0.07706,
+        0.25242,
+        0.15949,
+        0.18118,
+        0.16324,
+        0.17699,
+        0.21208
+      ],
+      "coef": [
+        0.95831,
+        0.0508,
+        -1.91116,
+        0.81815,
+        0.73632,
+        -0.07096,
+        0.77268,
+        0.19507,
+        0.41379,
+        -0.15753,
+        0.00296,
+        -1.48153
+      ],
+      "intercept": -3.6121
     }
   },
   "fusion_by_database": {
@@ -389,43 +520,55 @@
       "episodes": 3992,
       "afib_pos": 82,
       "afib_neg": 3910,
-      "sens": 0.841,
-      "spec": 0.998
+      "sens_bal": 0.268,
+      "spec_bal": 1.0,
+      "sens_scr": 0.244,
+      "spec_scr": 1.0
     },
     "challenge2017": {
       "episodes": 957,
       "afib_pos": 103,
       "afib_neg": 854,
-      "sens": 0.641,
-      "spec": 0.888
+      "sens_bal": 0.66,
+      "spec_bal": 0.903,
+      "sens_scr": 0.621,
+      "spec_scr": 0.924
     },
     "chapman": {
       "episodes": 105,
       "afib_pos": 3,
       "afib_neg": 102,
-      "sens": 0.667,
-      "spec": 0.676
+      "sens_bal": 1.0,
+      "spec_bal": 0.735,
+      "sens_scr": 0.667,
+      "spec_scr": 0.804
     },
     "cpsc2018": {
       "episodes": 277,
       "afib_pos": 206,
       "afib_neg": 71,
-      "sens": 0.883,
-      "spec": 1.0
+      "sens_bal": 0.879,
+      "spec_bal": 1.0,
+      "sens_scr": 0.859,
+      "spec_scr": 1.0
     },
     "mitdb": {
       "episodes": 1521,
       "afib_pos": 190,
       "afib_neg": 1331,
-      "sens": 0.111,
-      "spec": 0.881
+      "sens_bal": 0.153,
+      "spec_bal": 0.895,
+      "sens_scr": 0.095,
+      "spec_scr": 0.902
     },
     "ptbxl": {
       "episodes": 21,
       "afib_pos": 13,
       "afib_neg": 8,
-      "sens": 0.385,
-      "spec": 0.875
+      "sens_bal": 0.615,
+      "spec_bal": 1.0,
+      "sens_scr": 0.462,
+      "spec_scr": 1.0
     }
   }
 }

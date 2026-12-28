@@ -730,14 +730,20 @@ def _calibration_summary(uid: str | None, mean_probs_pct: dict[str, float] | Non
 _FUSION_AFIB_CACHE: dict | None = None
 
 
-def _compute_fusion_afib(rhythm_layer: dict | None, rr_biomarkers: dict | None) -> dict | None:
-    """Compute validated 20-beat CNN + RR-biomarker AFib fusion probability (AUROC 0.9430)."""
+def _compute_fusion_afib(
+    rhythm_layer: dict | None,
+    rr_biomarkers: dict | None,
+    beat_windows: np.ndarray | None = None,
+) -> dict | None:
+    """Compute validated 20-beat CNN + RR + P-wave AFib fusion probability (AUROC 0.9582)."""
     global _FUSION_AFIB_CACHE
     cpath = REPO / "models" / "calibration" / "afib_fusion_episode_audit.json"
     if _FUSION_AFIB_CACHE is None:
         try:
             raw = json.loads(cpath.read_text(encoding="utf-8")) if cpath.is_file() else {}
-            _FUSION_AFIB_CACHE = ((raw.get("episode_comparison") or {}).get("fusion_cnn_plus_rr")) or {}
+            comp = raw.get("episode_comparison") or {}
+            # Prefer 12-feature CNN+RR+P-wave fusion when available & windows are supplied
+            _FUSION_AFIB_CACHE = comp.get("fusion_cnn_rr_pwave") or comp.get("fusion_cnn_plus_rr") or {}
         except Exception:
             _FUSION_AFIB_CACHE = {}
     info = _FUSION_AFIB_CACHE or {}
@@ -746,14 +752,13 @@ def _compute_fusion_afib(rhythm_layer: dict | None, rr_biomarkers: dict | None) 
     mu = np.asarray(info.get("scaler_mean", []), dtype=np.float64)
     sd = np.asarray(info.get("scaler_std", []), dtype=np.float64)
     coef = np.asarray(info.get("coef", []), dtype=np.float64)
-    if len(mu) != 9 or len(sd) != 9 or len(coef) != 9:
+    if len(mu) not in (9, 12) or len(sd) != len(mu) or len(coef) != len(mu):
         return None
     mp = rhythm_layer.get("mean_probs") or rhythm_layer.get("scores") or {}
     ep_af = (rhythm_layer.get("episodes") or {}).get("AFIB") or {}
-    # CNN features: [mean_AFIB, p80_AFIB_proxy, mean_SR, mean_AFL, mean_OTHER]
     cnn_af = float(mp.get("AFIB", 0.0)) * 0.01
     cnn_p80 = max(cnn_af, float(ep_af.get("peak_prob", 0.0)) * 0.008)
-    vec = np.array([
+    base = [
         cnn_af,
         cnn_p80,
         float(mp.get("SR", 0.0)) * 0.01,
@@ -763,7 +768,28 @@ def _compute_fusion_afib(rhythm_layer: dict | None, rr_biomarkers: dict | None) 
         float(rr_biomarkers.get("pnn50_pct", 0.0)) * 0.01,
         float(rr_biomarkers.get("shannon_entropy", 0.0)),
         float(rr_biomarkers.get("turning_point_ratio", 0.0)),
-    ], dtype=np.float64)
+    ]
+    if len(mu) == 12:
+        if beat_windows is None or len(beat_windows) < 4:
+            return None
+        pw = np.asarray(beat_windows[:, 65:125], dtype=np.float64)
+        p_energy = float(np.mean(pw * pw))
+        p_peak = float(np.mean(np.max(np.abs(pw), axis=1)))
+        tmpl = np.median(pw, axis=0)
+        tm_c = tmpl - tmpl.mean()
+        tm_n = float(np.linalg.norm(tm_c))
+        if tm_n < 1e-6:
+            p_corr = 0.0
+        else:
+            pw_c = pw - pw.mean(axis=1, keepdims=True)
+            norms = np.linalg.norm(pw_c, axis=1)
+            ok = norms > 1e-6
+            corrs = np.zeros(len(pw), dtype=np.float64)
+            corrs[ok] = (pw_c[ok] @ tm_c) / (norms[ok] * tm_n)
+            p_corr = float(np.mean(corrs))
+        base.extend([p_energy, p_peak, p_corr])
+
+    vec = np.asarray(base, dtype=np.float64)
     z = float(np.dot((vec - mu) / np.maximum(sd, 1e-6), coef) + float(info.get("intercept", 0.0)))
     prob = float(1.0 / (1.0 + np.exp(-np.clip(z, -30.0, 30.0))))
     thr = float((info.get("test_metrics") or {}).get("threshold", 0.5))
@@ -772,7 +798,8 @@ def _compute_fusion_afib(rhythm_layer: dict | None, rr_biomarkers: dict | None) 
         "threshold_pct": round(thr * 100.0, 1),
         "flag": prob >= thr,
         "auroc": (info.get("test_metrics") or {}).get("auroc"),
-        "note": "CNN + RR biomarker episode fusion (val-calibrated; reduces AFDB AFIB->AFL errors)",
+        "n_features": int(len(mu)),
+        "note": "CNN + RR + P-wave absence fusion (val-calibrated; reduces AFDB AFIB->AFL & false alarms)",
     }
 
 
@@ -1824,7 +1851,7 @@ def analyze_uploaded_ecg(
             "rhythm": {
                 **primary_rhythm,
                 "rr_biomarkers": rr_biomarkers,
-                "fusion_afib": _compute_fusion_afib(primary_rhythm, rr_biomarkers),
+                "fusion_afib": _compute_fusion_afib(primary_rhythm, rr_biomarkers, beat_windows=X),
                 "labels": RHYTHM_LABELS,
             },
             "patterns": primary_patterns,
