@@ -63,15 +63,15 @@ int main() {
   assert(std::strcmp(eng.snapshot().statusTag, "TACHY") == 0);
   assert(approx(eng.snapshot().bpmMean, 120.0f, 0.2f));
 
-  // 3) Pattern Rules: PVC -> Couplet -> VT, Bigeminy, Sinus Pause, SVT Run
+  // 3) Pattern Rules: isolated PVC (no buzz) -> Couplet (buzz) -> VT (buzz), Bigeminy, Pause >2.5s, SVT Run
   eng.reset(0);
-  eng.onBeat(2, 3, 0.92f, 0.60f, 1.00f, 1000);  // 1st V -> PVC!
-  assert(std::strcmp(eng.snapshot().statusTag, "PVC!") == 0);
-  assert(eng.consumeBuzzerTrigger() == true);
-  eng.onBeat(2, 3, 0.93f, 0.55f, 0.95f, 1600);  // 2nd V -> COUPLET
+  eng.onBeat(2, 3, 0.92f, 0.60f, 1.00f, 1000);  // 1st V -> PVC (no buzzer spam!)
+  assert(std::strcmp(eng.snapshot().statusTag, "PVC") == 0);
+  assert(eng.consumeBuzzerTrigger() == false);
+  eng.onBeat(2, 3, 0.93f, 0.55f, 0.95f, 1600);  // 2nd V -> COUPLET (buzz!)
   assert(std::strcmp(eng.snapshot().statusTag, "COUPLET") == 0);
   assert(eng.consumeBuzzerTrigger() == true);
-  eng.onBeat(2, 3, 0.94f, 0.50f, 0.90f, 2200);  // 3rd V -> VT!
+  eng.onBeat(2, 3, 0.94f, 0.50f, 0.90f, 2200);  // 3rd V -> VT! (buzz!)
   assert(std::strcmp(eng.snapshot().statusTag, "VT!") == 0);
   assert(eng.snapshot().countVt == 1 && eng.consumeBuzzerTrigger() == true);
 
@@ -84,9 +84,16 @@ int main() {
   assert(std::strcmp(eng.snapshot().statusTag, "BIGEM") == 0);
 
   eng.reset(0);
-  eng.onBeat(0, 3, 0.95f, 0.80f, 2.30f, 3000);  // Sinus Pause > 2.0 s
+  eng.onBeat(0, 3, 0.95f, 0.80f, 2.30f, 3000);  // Borderline 2.30 s <= 2.50 s -> no false pause alarm
+  assert(eng.snapshot().countPause == 0);
+  eng.onBeat(0, 3, 0.95f, 0.80f, 2.65f, 5650);  // Verified Pause > 2.5 s
   assert(eng.snapshot().countPause == 1);
   assert(std::strcmp(eng.snapshot().statusTag, "PAUSE!") == 0);
+  // Asystole watchdog: fires even with zero new R-peaks after >3 s!
+  assert(eng.checkAsystole(7000, 3000) == false);
+  assert(eng.checkAsystole(9000, 3000) == true);
+  assert(std::strcmp(eng.snapshot().statusTag, "ASYSTOLE!") == 0);
+  assert(eng.consumeBuzzerTrigger() == true);
 
   eng.reset(0);
   eng.onBeat(1, 3, 0.80f, 0.55f, 0.70f, 1000);
@@ -95,21 +102,25 @@ int main() {
   assert(eng.snapshot().countSvtRun == 1);
   assert(std::strcmp(eng.snapshot().statusTag, "SVT!") == 0);
 
-  // 4) 7-class beat7 labels + Lead-Off gate + waveform ring wrap-around
+  // 4) 7-class beat7 labels + low-confidence abstention
   eng.reset(0);
   eng.onBeat(1, 7, 0.88f, 0.80f, 0.80f, 500);   // L (LBBB)
   eng.onBeat(6, 7, 0.91f, 0.80f, 0.80f, 1300);  // Q (Paced)
   assert(eng.snapshot().countL == 1 && eng.snapshot().countQ == 1);
+  eng.onBeat(0, 3, 0.42f, 0.80f, 0.80f, 2100);  // Low confidence -> abstention tag
+  assert(eng.snapshot().lowConf && std::strcmp(eng.snapshot().statusTag, "LOW CONF") == 0);
 
-  // 5) Layer 2 4-class Rhythm AI (SR / AFIB / AFL / OTHER) + buzzer cooldown
-  eng.onRhythm(1, 0.91f, 1500, 5000);           // AFIB -> buzz!
+  // 5) Layer 2 4-class Rhythm AI (SR / AFIB / AFL / OTHER) + 6/10 persistence + cooldown
+  eng.reset(0);
+  for (int i = 0; i < 5; i++) eng.onRhythm(1, 0.91f, 1000 + i * 800, 10000);
+  assert(eng.consumeBuzzerTrigger() == false);  // <6 hits: no buzzer spam!
+  eng.onRhythm(1, 0.91f, 5000, 10000);          // 6th AFIB hit -> buzz!
   assert(std::strcmp(eng.snapshot().rhythmLabel, "AFIB") == 0);
-  assert(eng.snapshot().rhythmCounts[1] == 1);
+  assert(eng.snapshot().rhythmCounts[1] == 6);
   assert(eng.consumeBuzzerTrigger() == true);
-  eng.onRhythm(1, 0.89f, 3000, 5000);           // Within 5 s cooldown -> no repeat buzz
-  assert(eng.snapshot().rhythmCounts[1] == 2);
+  eng.onRhythm(1, 0.89f, 7000, 10000);          // Within 10 s cooldown -> no repeat buzz
   assert(eng.consumeBuzzerTrigger() == false);
-  eng.onRhythm(2, 0.82f, 7000, 5000);           // Past cooldown + AFL -> buzz!
+  for (int i = 0; i < 6; i++) eng.onRhythm(2, 0.82f, 16000 + i * 800, 10000);
   assert(std::strcmp(eng.snapshot().rhythmLabel, "AFL") == 0);
   assert(eng.consumeBuzzerTrigger() == true);
 

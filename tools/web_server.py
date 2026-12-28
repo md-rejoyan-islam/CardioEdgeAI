@@ -36,7 +36,26 @@ MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB max upload limit
 # ThreadingHTTPServer spawns a thread per connection — without a gate, a few
 # parallel uploads can exhaust memory on the demo machine.
 import threading
+import time
+from collections import defaultdict, deque
 _ANALYZE_SLOTS = threading.BoundedSemaphore(2)
+_RATE_LOCK = threading.Lock()
+_RATE_WINDOW_S = 60.0
+_RATE_MAX_REQ = 20
+_RATE_HITS: dict[str, deque[float]] = defaultdict(deque)
+_ALLOWED_EXTS = {".dat", ".hea", ".csv", ".txt", ".mat", ".edf", ".wav", ".zip"}
+
+
+def _rate_limited(client_ip: str) -> bool:
+    now = time.monotonic()
+    with _RATE_LOCK:
+        q = _RATE_HITS[client_ip]
+        while q and (now - q[0]) > _RATE_WINDOW_S:
+            q.popleft()
+        if len(q) >= _RATE_MAX_REQ:
+            return True
+        q.append(now)
+        return False
 
 
 def _parse_multipart(content_type: str, body: bytes) -> tuple[list[tuple[str, bytes]], dict[str, str]]:
@@ -65,6 +84,9 @@ class CardioHandler(SimpleHTTPRequestHandler):
 
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store, must-revalidate")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         super().end_headers()
 
     def _send_json(self, code: int, payload: dict) -> None:
@@ -77,6 +99,9 @@ class CardioHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0]
+        if path == "/api/health":
+            self._send_json(HTTPStatus.OK, {"status": "ok"})
+            return
         if path == "/api/models":
             mpath = WEB_DIR / "data" / "models.json"
             if not mpath.is_file():
@@ -94,6 +119,14 @@ class CardioHandler(SimpleHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {self.path}"})
             return
 
+        client_ip = (self.headers.get("X-Forwarded-For") or self.client_address[0] or "unknown").split(",")[0].strip()
+        if _rate_limited(client_ip):
+            self._send_json(
+                HTTPStatus.TOO_MANY_REQUESTS,
+                {"error": "Rate limit exceeded (max 20 analyses/minute). Please wait briefly."},
+            )
+            return
+
         if not _ANALYZE_SLOTS.acquire(blocking=False):
             self._send_json(
                 HTTPStatus.SERVICE_UNAVAILABLE,
@@ -107,6 +140,10 @@ class CardioHandler(SimpleHTTPRequestHandler):
             content_type = self.headers.get("Content-Type") or ""
             body = self.rfile.read(length)
             files, fields = _parse_multipart(content_type, body)
+            for fname, _ in files:
+                ext = Path(fname).suffix.lower()
+                if ext and ext not in _ALLOWED_EXTS:
+                    raise ValueError(f"Unsupported file type '{ext}'. Allowed: {', '.join(sorted(_ALLOWED_EXTS))}.")
             primary_uid = fields.get("model") or None
             fs_raw = fields.get("fs") or ""
             fs_override = float(fs_raw) if fs_raw else None

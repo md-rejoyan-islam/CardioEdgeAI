@@ -34,21 +34,41 @@ DEFAULT_RHYTHM_OUT = DATA_CACHE_DIR.parent / "colab" / "master_rhythm.npz"
 LOCAL_RHYTHM_OUT = DATA_PROCESSED_DIR / "master_rhythm.npz"
 
 RHYTHM_CLASSES = ("SR", "AFIB", "AFL", "OTHER")
-RHYTHM_SPLIT_CAPS = {"fit": 60_000, "val": 8_000, "test": 16_000}
+RHYTHM_SPLIT_CAPS = {"fit": 45_000, "val": 8_000, "test": 16_000}
 RHYTHM_BLOCK_LEN = 20
 RHYTHM_CONTEXT = 5
+NOISE_RHYTHM_CODES = frozenset({"~", "NOISE", "ARTIFACT", "U"})
+SINUS_ARRHYTHMIA_CODES = frozenset({"SA", "SARRH"})
+MAX_DATASET_SHARE = 0.50  # cap any single database at 50% of a class split (when cap >= 500)
 
 
-def recompute_rhythm_grp(master: dict) -> tuple[np.ndarray, np.ndarray]:
-    """Recompute harmonised `rhythm_grp` & vocabulary from raw `rhythm` using `common.rhythm_group`."""
+def _rhythm_group_for_training(raw_s: str) -> str:
+    """Clean rhythm label mapping for master_rhythm.npz training:
+    - Pure noise codes ('~', 'NOISE', 'ARTIFACT') -> '' (excluded)
+    - Benign sinus arrhythmia ('SA', 'SARRH') -> 'SR' (not SVT/OTHER!)
+    - Everything else -> common.rhythm_group()
+    """
+    parts = [p.strip() for p in str(raw_s).split(",") if p.strip()]
+    if not parts:
+        return ""
+    if all(p in NOISE_RHYTHM_CODES for p in parts):
+        return ""
+    cleaned = [p for p in parts if p not in NOISE_RHYTHM_CODES]
+    if all(p in SINUS_ARRHYTHMIA_CODES or p in ("N", "SR", "B", "SB", "SBRAD", "T", "ST", "STACH") for p in cleaned):
+        return "SR"
+    return common.rhythm_group(*cleaned)
+
+
+def recompute_rhythm_grp(master: dict, *, clean_for_training: bool = True) -> tuple[np.ndarray, np.ndarray]:
+    """Recompute harmonised `rhythm_grp` & vocabulary from raw `rhythm`."""
     if "rhythm" not in master or "rhythm_values" not in master:
         vocab = master["rhythm_grp_values"]
         return np.asarray(master["rhythm_grp"]), np.asarray(vocab)
     r_vocab = master["rhythm_values"]
-    mapped = np.array([
-        common.rhythm_group(*(str(raw_s).split(","))) if str(raw_s) else ""
-        for raw_s in r_vocab
-    ])
+    mapper = _rhythm_group_for_training if clean_for_training else (
+        lambda raw_s: common.rhythm_group(*(str(raw_s).split(","))) if str(raw_s) else ""
+    )
+    mapped = np.array([mapper(str(raw_s)) if str(raw_s) else "" for raw_s in r_vocab])
     new_vocab = np.array(sorted(set(mapped)), dtype=str)
     v_lookup = {s: i for i, s in enumerate(new_vocab)}
     vocab_map = np.array([v_lookup[s] for s in mapped], dtype=master["rhythm_grp"].dtype)
@@ -165,19 +185,31 @@ def slim_rhythm(master: dict, caps: dict = None) -> dict:
                 perm = rng.permutation(len(arr))
                 chunks_by_bucket[k] = [arr[int(i)] for i in perm]
 
-            # Round-robin across contributing datasets so no single database dominates
+            # Round-robin across contributing datasets with per-dataset cap so no single
+            # database (e.g. Chapman AFL or Challenge2017 O) dominates a class.
             ds_ptr = {k: 0 for k in ds_keys}
+            ds_collected = {k: 0 for k in ds_keys}
+            # Apply per-dataset cap only for real dataset sizes (>= 500) and multi-dataset classes
+            ds_cap = (
+                int(round(cap * MAX_DATASET_SHARE))
+                if (cap >= 500 and len(ds_keys) >= 2)
+                else cap
+            )
             target_collected = 0
             while target_collected < cap:
                 progressed = False
                 for k in ds_keys:
+                    if ds_collected[k] >= ds_cap:
+                        continue
                     idx_ptr = ds_ptr[k]
                     if idx_ptr >= len(chunks_by_bucket[k]):
                         continue
                     cs, ce = chunks_by_bucket[k][idx_ptr]
                     ds_ptr[k] = idx_ptr + 1
                     chosen_ranges.append((cs, ce))
-                    target_collected += (ce - cs) - (RHYTHM_CONTEXT - 1)
+                    added = (ce - cs) - (RHYTHM_CONTEXT - 1)
+                    ds_collected[k] += added
+                    target_collected += added
                     progressed = True
                     if target_collected >= cap:
                         break
@@ -204,6 +236,11 @@ def slim_rhythm(master: dict, caps: dict = None) -> dict:
     info = json.loads(str(out["meta"]))
     info["excluded_discordant_records"] = excluded
     info["rhythm_groups"] = common.RHYTHM_GROUPS
+    info["rhythm_cleaning"] = {
+        "excluded_noise_codes": sorted(NOISE_RHYTHM_CODES),
+        "sinus_arrhythmia_to_sr": sorted(SINUS_ARRHYTHMIA_CODES),
+        "max_dataset_share": MAX_DATASET_SHARE,
+    }
     out["meta"] = np.array(json.dumps(info, ensure_ascii=False))
     out["has_context"] = has_context
     return out

@@ -1467,6 +1467,12 @@ def analyze_uploaded_ecg(
             f"Pediatric age ({patient_age:g} yrs): <60 / >100 BPM rate thresholds target adults; "
             "children normally have higher resting heart rates."
         )
+    low_confidence = (float(finding["score"]) < 50.0) or (float(primary_out["mean_conf"]) < 65.0)
+    if low_confidence:
+        warnings.append(
+            f"Low confidence / uncertain result (finding {finding['score']:.1f}%, beat avg {primary_out['mean_conf']:.1f}%): "
+            "verify lead placement/signal quality or consult a clinician."
+        )
     if warnings:
         interp_text = f"{interp_text} Notes: {' '.join(warnings)}"
 

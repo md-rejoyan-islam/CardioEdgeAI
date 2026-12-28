@@ -77,6 +77,7 @@ TfLiteTensor*             g_rhythm_out         = nullptr;
 uint8_t*                  g_rhythm_arena       = nullptr;
 float                     g_seq5[5][kWindowLen];
 int                       g_seq5_filled        = 0;
+int                       g_seq5_head          = 0;  // O(1) circular ring pointer (no memmove)
 #if !(defined(BOARD_HAS_PSRAM) && defined(ARDUINO_ARCH_ESP32))
 static uint8_t            g_rhythm_arena_static[cardio::kRhythmArenaSize];
 #endif
@@ -99,17 +100,23 @@ int                    g_waveTick        = 0;
 TaskHandle_t           g_uiTaskHandle    = nullptr;
 #endif
 
-// ---------- signal state ----------
+// ---------- signal state (O(1) circular ring buffers — zero memmove @ 360 Hz) ----------
 float g_ecg[kWindowLen];          // window being collected (current beat)
 float g_prev[kWindowLen];         // completed window of previous beat
-float g_hist[kZscoreLen];         // rolling history for z-score
+float g_hist[kZscoreLen];         // circular rolling buffer for z-score
 int   g_hist_len = 0;
+int   g_hist_head = 0;
+double g_hist_sum = 0.0;
+double g_hist_sumsq = 0.0;
+unsigned long g_hist_recomp_tick = 0;
+bool  g_prevLeadOff = false;
 unsigned long g_lastSampleUs = 0;
 bool  g_warmupDone = false;
 int   g_sampleIdx = -999;         // position within current window collection
 int   g_clipCount = 0;            // clipped samples in current window
 int   g_prevClipCount = 0;        // clipped samples in completed previous window
 float g_lastVal = 0, g_deriv = 0;
+float g_noiseFloor = 0.0f;
 
 // R-peak bookkeeping (ms timestamps; ring of last 6 for local RR)
 unsigned long g_r_ms[6]; int g_r_n = 0;
@@ -135,6 +142,30 @@ float runBiquad(Biquad& f, float x) {
   float y = f.b0 * x + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2;
   f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y;
   return y;
+}
+
+// Reset filter & rolling stats cleanly when electrode pads detach/reconnect
+void resetSignalState() {
+  g_hp.x1 = g_hp.x2 = g_hp.y1 = g_hp.y2 = 0.0f;
+  g_lp.x1 = g_lp.x2 = g_lp.y1 = g_lp.y2 = 0.0f;
+  g_notch.x1 = g_notch.x2 = g_notch.y1 = g_notch.y2 = 0.0f;
+  g_hist_len = 0;
+  g_hist_head = 0;
+  g_hist_sum = 0.0;
+  g_hist_sumsq = 0.0;
+  g_hist_recomp_tick = 0;
+  g_warmupDone = false;
+  g_sampleIdx = -999;
+  g_clipCount = 0;
+  g_prevClipCount = 0;
+  g_lastVal = 0.0f;
+  g_deriv = 0.0f;
+  g_noiseFloor = 0.0f;
+  g_r_n = 0;
+#if CARDIOEDGE_ENABLE_RHYTHM_MODEL
+  g_seq5_filled = 0;
+  g_seq5_head = 0;
+#endif
 }
 
 void updateBattery(unsigned long nowMs, bool force = false) {
@@ -281,7 +312,7 @@ void setup() {
   // Run OLED & SoftAP on Core 0 so Core 1 stays strictly at 360 Hz ADC sampling
   xTaskCreatePinnedToCore(uiTaskLoop, "CardioUI", 6144, nullptr, 1, &g_uiTaskHandle, 0);
 #endif
-  Serial.printf("CardioEdgeAI ready. classes=%d oled=%d wifi=%d ap=%s\n",
+  Serial.printf("CardioEdgeAI ready (RESEARCH PROTOTYPE - NOT FOR DIAGNOSIS). classes=%d oled=%d wifi=%d ap=%s\n",
                 g_numClasses, oledOk ? 1 : 0, wifiOk ? 1 : 0, cardio::kSoftApIpStr);
 }
 
@@ -312,13 +343,11 @@ void classifyPrevBeat(const float* window, int clipCount, unsigned long nowMs) {
   float rr[4] = { normRr(pre), normRr(post), normRr(local),
                   local > 0 ? (pre / local - 1.0f) / kRrStd : 0.0f };
 
-  // z-score the window with the rolling 10 s buffer statistics
-  float mean = 0, var = 0;
-  for (int i = 0; i < g_hist_len; i++) mean += g_hist[i];
-  mean /= max(g_hist_len, 1);
-  for (int i = 0; i < g_hist_len; i++)
-    var += (g_hist[i] - mean) * (g_hist[i] - mean);
-  float sd = sqrtf(var / max(g_hist_len, 1));
+  // O(1) rolling z-score from running sum/sumsq (re-synced periodically to prevent drift)
+  const float invN = 1.0f / (float)max(g_hist_len, 1);
+  float mean = (float)(g_hist_sum * invN);
+  float var = (float)(g_hist_sumsq * invN - (double)mean * (double)mean);
+  float sd = sqrtf(var > 0.0f ? var : 0.0f);
   if (sd < 1e-4f) {
     g_clinical.setSignalPoor(true);
     Serial.println("SIGNAL_POOR flat_or_leadoff");
@@ -351,18 +380,15 @@ void classifyPrevBeat(const float* window, int clipCount, unsigned long nowMs) {
   g_clinical.onBeat(best, g_numClasses, conf, pre, post, nowMs);
 
 #if CARDIOEDGE_ENABLE_RHYTHM_MODEL
-  // Update 5-beat normalized context ring and run 4-class Rhythm AI
-  if (g_seq5_filled < 5) {
-    for (int i = 0; i < kWindowLen; i++) g_seq5[g_seq5_filled][i] = (window[i] - mean) / sd;
-    g_seq5_filled++;
-  } else {
-    memmove(g_seq5[0], g_seq5[1], 4 * kWindowLen * sizeof(float));
-    for (int i = 0; i < kWindowLen; i++) g_seq5[4][i] = (window[i] - mean) / sd;
-  }
+  // Update 5-beat normalized context ring using O(1) head index (no memmove)
+  for (int i = 0; i < kWindowLen; i++) g_seq5[g_seq5_head][i] = (window[i] - mean) / sd;
+  const int latestSlot = g_seq5_head;
+  g_seq5_head = (g_seq5_head + 1) % 5;
+  if (g_seq5_filled < 5) g_seq5_filled++;
   if (g_rhythm_interpreter && (g_rhythm_win_count == 1 || g_seq5_filled == 5)) {
-    const int latest = g_seq5_filled - 1;
+    const int oldestSlot = (g_seq5_filled == 5) ? g_seq5_head : 0;
     for (int w = 0; w < g_rhythm_win_count; w++) {
-      const float* src = (g_rhythm_win_count == 1) ? g_seq5[latest] : g_seq5[w];
+      const float* src = (g_rhythm_win_count == 1) ? g_seq5[latestSlot] : g_seq5[(oldestSlot + w) % 5];
       TfLiteTensor* wt = g_rhythm_win_in[w];
       float ws = wt->params.scale == 0 ? 1.0f : wt->params.scale;
       int wzp = wt->params.zero_point;
@@ -410,12 +436,17 @@ void loop() {
                        (digitalRead(cardio::kLoMinusPin) == HIGH);
   g_clinical.setLeadOff(leadOff, now);
   if (leadOff) {
-    g_sampleIdx = -999;  // discard partial beat window during electrode detach
+    if (!g_prevLeadOff) resetSignalState();  // Clear biquad filter & z-score state on disconnect
+    g_prevLeadOff = true;
     return;
   }
+  g_prevLeadOff = false;
 #else
   g_clinical.setLeadOff(false, now);
 #endif
+
+  // Independent asystole / no-beat watchdog (fires even when no new R-peak arrives!)
+  g_clinical.checkAsystole(now, cardio::kAsystoleTimeoutMs);
 
   int rawMv = analogReadMilliVolts(kAdcPin);
   bool clipped = (rawMv <= kAdcClipLowMv || rawMv >= kAdcClipHighMv);
@@ -427,24 +458,55 @@ void loop() {
     g_clinical.pushWaveSample(filtered);
   }
 
+  // Clipped O(1) circular rolling buffer: prevents a single cough/motion spike
+  // from inflating rolling SD and crushing normal beats for the next 10 seconds.
+  float statVal = filtered;
+  if (g_hist_len >= kWarmupSamples) {
+    const float invN = 1.0f / (float)g_hist_len;
+    const float curMean = (float)(g_hist_sum * invN);
+    const float curVar = (float)(g_hist_sumsq * invN - (double)curMean * (double)curMean);
+    const float curSd = sqrtf(curVar > 1e-6f ? curVar : 1e-6f);
+    const float maxDev = 5.0f * curSd;
+    if (statVal > curMean + maxDev) statVal = curMean + maxDev;
+    else if (statVal < curMean - maxDev) statVal = curMean - maxDev;
+  }
   if (g_hist_len < kZscoreLen) {
-    g_hist[g_hist_len++] = filtered;
+    g_hist[g_hist_head] = statVal;
+    g_hist_sum += (double)statVal;
+    g_hist_sumsq += (double)statVal * (double)statVal;
+    g_hist_head = (g_hist_head + 1) % kZscoreLen;
+    g_hist_len++;
     if (!g_warmupDone && g_hist_len >= kWarmupSamples) {
       g_warmupDone = true;
       Serial.println("WARMUP complete (5 s) — classifying beats");
     }
   } else {
-    memmove(g_hist, g_hist + 1, (kZscoreLen - 1) * sizeof(float));
-    g_hist[kZscoreLen - 1] = filtered;
+    const float old = g_hist[g_hist_head];
+    g_hist_sum -= (double)old;
+    g_hist_sumsq -= (double)old * (double)old;
+    g_hist[g_hist_head] = statVal;
+    g_hist_sum += (double)statVal;
+    g_hist_sumsq += (double)statVal * (double)statVal;
+    g_hist_head = (g_hist_head + 1) % kZscoreLen;
+    if (++g_hist_recomp_tick >= 1000UL) {
+      g_hist_recomp_tick = 0;
+      double s = 0.0, s2 = 0.0;
+      for (int i = 0; i < kZscoreLen; i++) { s += g_hist[i]; s2 += (double)g_hist[i] * (double)g_hist[i]; }
+      g_hist_sum = s;
+      g_hist_sumsq = s2;
+    }
   }
 
-  // derivative + adaptive-threshold R detector
-  float d = filtered - g_lastVal;
+  // Adaptive-baseline derivative R detector (slower noise floor resists PVC/T-wave bounce)
+  float d = fabsf(filtered - g_lastVal);
   g_lastVal = filtered;
-  g_deriv = 0.8f * g_deriv + 0.2f * fabsf(d);
-  float threshold = 3.5f * g_deriv;
-  bool rPeak = (fabsf(d) > threshold) && (now - g_r_ms[g_r_n ? g_r_n - 1 : 0]
-                                          > kRefractoryMs);
+  if (g_noiseFloor == 0.0f) g_noiseFloor = d;
+  // Cap large QRS spikes so they don't blind the detector to the very next beat
+  float dClamped = (d > 4.0f * g_noiseFloor && g_warmupDone) ? (4.0f * g_noiseFloor) : d;
+  g_noiseFloor = 0.985f * g_noiseFloor + 0.015f * dClamped;
+  g_deriv = 0.90f * g_deriv + 0.10f * dClamped;
+  float threshold = max(3.2f * g_noiseFloor, 2.2f * g_deriv);
+  bool rPeak = (d > threshold) && (now - g_r_ms[g_r_n ? g_r_n - 1 : 0] > kRefractoryMs);
 
   if (rPeak) {
     // classify the previous beat now that its post-RR is known

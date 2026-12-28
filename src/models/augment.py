@@ -42,7 +42,7 @@ EXTRA_KINDS = ("shift",)
 ALL_KINDS = KINDS + EXTRA_KINDS
 DEFAULT_SNR_DB = (12.0, 24.0)   # the noise a quarter to a sixteenth of the signal
 LOW_RATE = ((16, 45), (45, 16))  # 360 -> 128 -> 360 Hz, the rate of SVDB
-MAX_SHIFT_SAMPLES = 6           # ±6 samples (~±16.7 ms @ 360 Hz: SVDB offset & R-peak jitter)
+MAX_SHIFT_SAMPLES = 20          # ±20 samples (~±55.6 ms @ 360 Hz: covers SVDB -16 & EDB +16 offsets)
 CHUNK = 4_000 + 96              # rows augmented at a time, to keep memory flat
 
 

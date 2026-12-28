@@ -55,11 +55,12 @@ constexpr unsigned long kBtnDebounceMs = 200UL;
 
 // ---------- Alert, rhythm dual-model & Wi-Fi settings ----------
 constexpr int           kRhythmArenaSize = 48 * 1024;
-constexpr unsigned long kRhythmBuzzCooldownMs = 5000UL;
+constexpr unsigned long kRhythmBuzzCooldownMs = 10000UL;
+constexpr unsigned long kAsystoleTimeoutMs = 3000UL;    // Cardiac arrest / no-beat watchdog
 constexpr unsigned long kAlertFlashMs  = 2000UL;
 constexpr unsigned long kBuzzerBeepMs  = 180UL;
 constexpr const char*   kSoftApSsid    = "CardioEdge-Monitor";
-constexpr const char*   kSoftApPass    = "";     // Open AP on local bench; set >=8 chars for WPA2
+constexpr const char*   kSoftApPass    = "CardioEdge2026";  // WPA2-protected AP (change before field use)
 constexpr const char*   kSoftApIpStr   = "192.168.4.1";
 
 // Reserved on ESP32-S3 N16R8 (do NOT assign to external peripherals):
