@@ -929,13 +929,14 @@ def _estimate_qrs_ms(X: np.ndarray) -> float:
 
     Estimates local isoelectric baseline from pre-QRS and post-T quiet segments,
     then walks outward from the QRS peak (and any secondary multiphasic deflection
-    >= 25% of peak) to the 8% amplitude crossing. Normal QRS ~75-110 ms; LBBB/RBBB >= 120 ms.
+    >= 35% of peak within +-47 ms) to the 15% amplitude crossing to avoid P/T
+    shoulder bleeding. Normal QRS ~70-110 ms; widened >= 130 ms.
     """
     if len(X) == 0:
         return 90.0
     widths = []
     center = 144
-    lo, hi = max(0, center - 44), min(X.shape[1], center + 44)
+    lo, hi = max(0, center - 40), min(X.shape[1], center + 40)
     c_off = center - lo
     step_ms = 1000.0 / SAMPLING_RATE_HZ
     for w in X:
@@ -943,24 +944,24 @@ def _estimate_qrs_ms(X: np.ndarray) -> float:
         bl_r = w[min(len(w) - 1, center + 56):min(len(w), center + 92)]
         baseline = float(np.median(np.concatenate([bl_l, bl_r]))) if (len(bl_l) + len(bl_r)) else 0.0
         seg = np.abs(w[lo:hi] - baseline)
-        pk_lo, pk_hi = max(0, c_off - 18), min(len(seg), c_off + 19)
+        pk_lo, pk_hi = max(0, c_off - 16), min(len(seg), c_off + 17)
         pk_rel = int(np.argmax(seg[pk_lo:pk_hi])) + pk_lo
         peak = float(seg[pk_rel])
         if peak <= 1e-6:
             continue
-        thr = 0.08 * peak
+        thr = 0.15 * peak
         left = pk_rel
         while left > 0 and seg[left] >= thr:
             left -= 1
         right = pk_rel
         while right < len(seg) - 1 and seg[right] >= thr:
             right += 1
-        # Extend across multiphasic Q-R-S deflections (>= 25% peak within ±61 ms)
-        m_lo, m_hi = max(0, c_off - 22), min(len(seg), c_off + 23)
-        above_25 = np.flatnonzero(seg[m_lo:m_hi] >= 0.25 * peak)
-        if len(above_25) >= 2:
-            l2 = int(above_25[0]) + m_lo
-            r2 = int(above_25[-1]) + m_lo
+        # Extend across strong multiphasic Q-R-S deflections (>= 35% peak within +-47 ms)
+        m_lo, m_hi = max(0, c_off - 17), min(len(seg), c_off + 18)
+        above_35 = np.flatnonzero(seg[m_lo:m_hi] >= 0.35 * peak)
+        if len(above_35) >= 2:
+            l2 = int(above_35[0]) + m_lo
+            r2 = int(above_35[-1]) + m_lo
             while l2 > 0 and seg[l2] >= thr:
                 l2 -= 1
             while r2 < len(seg) - 1 and seg[r2] >= thr:
@@ -970,6 +971,61 @@ def _estimate_qrs_ms(X: np.ndarray) -> float:
         if 45.0 <= dur_ms <= 220.0:
             widths.append(dur_ms)
     return float(np.median(widths)) if widths else 90.0
+
+
+def _assess_signal_quality(
+    sig_norm: np.ndarray,
+    r_peaks: np.ndarray,
+    beat_windows: np.ndarray | None = None,
+) -> dict:
+    """Lightweight SQI check (clipping, high-freq noise, flatline) to suppress artifact alerts."""
+    n = len(sig_norm)
+    if n < 360:
+        return {"score": 1.0, "is_poor": False, "clip_frac": 0.0, "flat_frac": 0.0, "hf_ratio": 0.0, "reasons": []}
+    s = np.asarray(sig_norm, dtype=np.float64)
+    clip_frac = float(np.mean(np.abs(s) > 6.5))
+    blk = 180
+    n_blk = n // blk
+    if n_blk >= 1:
+        stds = np.std(s[:n_blk * blk].reshape(n_blk, blk), axis=1)
+        flat_frac = float(np.mean(stds < 0.08))
+    else:
+        flat_frac = 0.0
+    d2 = np.diff(s, n=2)
+    sig_std = max(float(np.std(s)), 1e-6)
+    hf_ratio = float(np.std(d2) / sig_std)
+    art_beat_frac = 0.0
+    if beat_windows is not None and len(beat_windows) > 0:
+        bw = np.asarray(beat_windows, dtype=np.float64)
+        bw_max = np.max(np.abs(bw), axis=1)
+        bw_std = np.std(bw, axis=1)
+        art_beat_frac = float(np.mean((bw_max > 7.5) | (bw_std < 0.08)))
+
+    penalty = 0.0
+    reasons = []
+    if clip_frac > 0.03:
+        penalty += min(0.55, clip_frac * 6.0)
+        reasons.append(f"extreme spikes/clipping ({clip_frac * 100:.1f}%)")
+    if flat_frac > 0.15:
+        penalty += min(0.55, flat_frac * 1.5)
+        reasons.append(f"flatline ({flat_frac * 100:.1f}%)")
+    if hf_ratio > 0.65:
+        penalty += min(0.55, (hf_ratio - 0.65) * 1.1)
+        reasons.append(f"high-frequency noise (hf={hf_ratio:.2f})")
+    if art_beat_frac > 0.20:
+        penalty += min(0.35, art_beat_frac * 0.8)
+        reasons.append(f"noisy beats ({art_beat_frac * 100:.0f}%)")
+
+    score = max(0.0, min(1.0, 1.0 - penalty))
+    return {
+        "score": round(score, 3),
+        "is_poor": score < 0.45,
+        "clip_frac": round(clip_frac, 4),
+        "flat_frac": round(flat_frac, 4),
+        "hf_ratio": round(hf_ratio, 3),
+        "art_beat_frac": round(art_beat_frac, 3),
+        "reasons": reasons,
+    }
 
 
 def _detect_r_peaks_robust(filtered: np.ndarray) -> tuple[np.ndarray, str]:
@@ -1047,10 +1103,14 @@ def _detect_beat_patterns(
     rr_ms: np.ndarray,
     sig_norm: np.ndarray | None = None,
     r_peaks_all: np.ndarray | None = None,
+    beat_conf: list[float] | None = None,
+    beat_windows: np.ndarray | None = None,
 ) -> dict:
     """Layer 3 burden-aware, noise-safe pattern rules on beat sequence + RR intervals.
 
-    - 3+ consecutive V beats -> Ventricular Tachycardia (burden/run-aware scoring)
+    - 3+ consecutive V beats with rate >= 100 bpm (or >= 5 clean high-conf beats),
+      excluding noisy/clipped/low-conf artifact runs -> Ventricular Tachycardia (VT)
+    - Slow (< 100 bpm) 3-4 beat V runs -> slow_v_runs (consecutive PVCs / AIVR, not VT)
     - N-V-N-V alternating (4+ beats) OR 2 consecutive V beats -> Bigeminy / Couplet
       (isolated single couplet in a long record stays a secondary finding, not dominant)
     - Verified RR > 2.5 sec (excluding flatline/clipping/missed-QRS artifact gaps) -> Sinus Pause
@@ -1058,8 +1118,11 @@ def _detect_beat_patterns(
     """
     n = len(per_beat)
     vt_episodes = 0
+    vt_artifact_suppressed = 0
+    slow_v_runs = 0
     max_v_run = 0
     total_v_in_vt = 0
+    vt_conf_sum = 0.0
     couplet_count = 0
     svt_episodes = 0
     max_s_run = 0
@@ -1076,8 +1139,38 @@ def _detect_beat_patterns(
         if lbl == "V":
             max_v_run = max(max_v_run, run_len)
             if run_len >= 3:
-                vt_episodes += 1
-                total_v_in_vt += run_len
+                if beat_conf is not None and len(beat_conf) >= j:
+                    avg_conf = float(np.mean(beat_conf[i:j]))
+                else:
+                    avg_conf = 0.85
+                if len(r_kept) >= j and run_len >= 2:
+                    run_rr_s = np.diff(r_kept[i:j]) / float(SAMPLING_RATE_HZ)
+                    run_rr_valid = run_rr_s[(run_rr_s >= 0.15) & (run_rr_s <= 3.0)]
+                    run_hr = (60.0 / float(np.median(run_rr_valid))) if len(run_rr_valid) else 0.0
+                else:
+                    run_hr = 110.0
+                run_noisy = False
+                if beat_windows is not None and len(beat_windows) >= j:
+                    rw = np.asarray(beat_windows[i:j], dtype=np.float64)
+                    rw_std = np.std(rw, axis=1)
+                    rw_max = np.max(np.abs(rw), axis=1)
+                    d2 = np.diff(rw, n=2, axis=1)
+                    hf = np.std(d2, axis=1) / np.maximum(rw_std, 1e-6)
+                    if (
+                        float(np.mean(rw_max > 7.5)) > 0.30
+                        or float(np.mean(rw_std < 0.08)) > 0.30
+                        or float(np.median(hf)) > 0.65
+                    ):
+                        run_noisy = True
+
+                if run_noisy or avg_conf < 0.65:
+                    vt_artifact_suppressed += 1
+                elif run_hr >= 100.0 or (run_len >= 5 and avg_conf >= 0.78):
+                    vt_episodes += 1
+                    total_v_in_vt += run_len
+                    vt_conf_sum += avg_conf
+                else:
+                    slow_v_runs += 1
             elif run_len == 2:
                 couplet_count += 1
         elif lbl == "S":
@@ -1110,31 +1203,36 @@ def _detect_beat_patterns(
     )
     max_rr_s = round(float(np.max(rr_ms)) / 1000.0, 2) if len(rr_ms) else 0.0
 
-    # Burden-aware VT scoring: isolated 3-4 beat NSVT in a long recording gets moderate alert (58)
-    # instead of unconditionally hiding predominant AFib/PREX rhythms; sustained/recurrent VT scores high.
     if vt_episodes == 0:
-        vt_score = 18.0 if couplet_count > 0 else 1.0
-        vt_severity = "none"
+        if slow_v_runs > 0:
+            vt_score = 32.0
+            vt_severity = "slow_v_run"
+        else:
+            vt_score = 18.0 if couplet_count > 0 else 1.0
+            vt_severity = "none"
     elif vt_episodes == 1 and max_v_run <= 4 and n >= 200:
-        vt_score = 58.0
+        mean_vt_conf = vt_conf_sum / vt_episodes
+        vt_score = round(min(62.0, 48.0 + mean_vt_conf * 14.0), 1)
         vt_severity = "isolated_nsvt"
     else:
-        vt_score = min(97.0, 70.0 + vt_episodes * 6.0 + max_v_run * 2.5)
+        mean_vt_conf = vt_conf_sum / vt_episodes
+        raw_vt = min(97.0, 68.0 + vt_episodes * 5.0 + max_v_run * 2.2)
+        if mean_vt_conf < 0.78:
+            raw_vt *= max(0.75, mean_vt_conf / 0.78)
+        vt_score = round(raw_vt, 1)
         vt_severity = "recurrent_or_sustained"
 
-    # Burden-aware Bigeminy/Couplet scoring: a single isolated V-V couplet in a long record
-    # stays a secondary finding (36.0) rather than overriding the entire recording diagnosis.
-    if bigeminy_episodes == 0 and couplet_count == 0:
+    if bigeminy_episodes == 0 and couplet_count == 0 and slow_v_runs == 0:
         big_score = 1.0
         big_burden = "none"
-    elif bigeminy_episodes == 0 and couplet_count == 1 and v_burden_pct < 2.0 and n >= 100:
+    elif bigeminy_episodes == 0 and couplet_count == 1 and slow_v_runs == 0 and v_burden_pct < 2.0 and n >= 100:
         big_score = 36.0
         big_burden = "isolated_couplet"
-    elif bigeminy_episodes >= 2 or max_bigeminy_beats >= 8 or couplet_count >= 3 or v_burden_pct >= 5.0:
-        big_score = min(94.0, 56.0 + bigeminy_episodes * 7.0 + couplet_count * 4.0 + v_burden_pct * 0.8)
+    elif bigeminy_episodes >= 2 or max_bigeminy_beats >= 8 or couplet_count >= 3 or slow_v_runs >= 2 or v_burden_pct >= 5.0:
+        big_score = min(94.0, 56.0 + bigeminy_episodes * 7.0 + couplet_count * 4.0 + slow_v_runs * 6.0 + v_burden_pct * 0.8)
         big_burden = "frequent"
     else:
-        big_score = min(60.0, 42.0 + bigeminy_episodes * 8.0 + couplet_count * 5.0 + v_burden_pct * 0.6)
+        big_score = min(60.0, 42.0 + bigeminy_episodes * 8.0 + couplet_count * 5.0 + slow_v_runs * 8.0 + v_burden_pct * 0.6)
         big_burden = "occasional"
 
     # Verified pause scoring
@@ -1154,35 +1252,47 @@ def _detect_beat_patterns(
     if borderline_2s > 0:
         pause_parts.append(f"{borderline_2s} borderline 2.0–2.5 s")
 
+    vt_detail_parts = []
+    if vt_episodes > 0:
+        vt_detail_parts.append(f"{vt_episodes} episode(s), max {max_v_run} consecutive V beats")
+        if vt_severity == "isolated_nsvt":
+            vt_detail_parts.append("(isolated NSVT)")
+    else:
+        vt_detail_parts.append("No verified VT run (>=100 bpm or >=5 clean V beats)")
+    if slow_v_runs > 0:
+        vt_detail_parts.append(f"{slow_v_runs} slow (<100 bpm) V run(s) reclassified as PVC/AIVR")
+    if vt_artifact_suppressed > 0:
+        vt_detail_parts.append(f"{vt_artifact_suppressed} noisy/low-conf V run(s) suppressed")
+
     return {
         "vt": {
             "detected": vt_episodes > 0,
             "severity": vt_severity,
             "episodes": vt_episodes,
+            "slow_v_runs": slow_v_runs,
+            "artifact_suppressed": vt_artifact_suppressed,
             "max_run": max_v_run,
             "v_beats_in_vt": total_v_in_vt,
             "score": round(float(vt_score), 1),
-            "rule": "3+ consecutive V beats (burden-aware)",
-            "detail": (
-                f"{vt_episodes} episode(s), max {max_v_run} consecutive V beats"
-                + (" (isolated NSVT)" if vt_severity == "isolated_nsvt" else "")
-                if vt_episodes > 0 else "No 3+ consecutive V run"
-            ),
+            "rule": "3+ consecutive V beats, rate >= 100 bpm (or >= 5 clean high-conf), SQI & conf gated",
+            "detail": "; ".join(vt_detail_parts),
         },
         "bigeminy_couplet": {
-            "detected": bigeminy_episodes > 0 or couplet_count > 0,
+            "detected": bigeminy_episodes > 0 or couplet_count > 0 or slow_v_runs > 0,
             "burden": big_burden,
             "bigeminy_episodes": bigeminy_episodes,
             "max_bigeminy_beats": max_bigeminy_beats,
             "couplet_count": couplet_count,
+            "slow_v_runs": slow_v_runs,
             "v_burden_pct": round(v_burden_pct, 1),
             "score": round(float(big_score), 1),
-            "rule": "N-V-N-V alternating or 2 consecutive V beats (burden-aware)",
+            "rule": "N-V-N-V alternating, V-V couplets, or slow (<100 bpm) V runs",
             "detail": (
                 ", ".join(
                     p for p in (
                         f"{bigeminy_episodes} bigeminy episode(s)" if bigeminy_episodes else "",
                         f"{couplet_count} V couplet(s)" if couplet_count else "",
+                        f"{slow_v_runs} slow V run(s)" if slow_v_runs else "",
                     ) if p
                 ) + (f" · PVC {v_burden_pct:.1f}%" if big_burden != "none" else "")
                 or "No bigeminy or V couplet pattern"
@@ -1327,6 +1437,9 @@ def _score_categories(
     supported_classes: list[str] | tuple[str, ...] = CLASSES_3,
     patterns: dict | None = None,
     rhythm_layer: dict | None = None,
+    fusion_afib: dict | None = None,
+    rr_biomarkers: dict | None = None,
+    sqi_info: dict | None = None,
 ) -> tuple[dict, list[dict], str]:
     """Combine all 3 layers (Beat Model, Rhythm Layer, Pattern Rules) into category scores."""
     patterns = patterns or _detect_beat_patterns(["N"] * n_beats, np.arange(n_beats), np.array([], dtype=np.float64))
@@ -1352,8 +1465,20 @@ def _score_categories(
     pct_f = 100.0 * c_f / max(n_beats, 1)
     pct_q = 100.0 * c_q / max(n_beats, 1)
 
-    pac_score = min(96.0, pct_s * 2.2 + (22.0 if c_s >= 2 else 0.0)) if c_s > 0 else 1.5
-    pvc_score = min(96.0, pct_v * 2.2 + (24.0 if c_v >= 2 else 0.0)) if c_v > 0 else 1.5
+    # Clinical ectopy burden scoring: >= 2% with >= 5 beats surfaces cleanly as detected
+    # (prevents hiding real PAC/PVC burdens like svdb/829's 63/80 PACs = 3.2% below 45.0).
+    if c_s >= 5 and pct_s >= 2.0:
+        pac_score = min(96.0, max(48.0, 42.0 + pct_s * 2.0))
+    elif c_s > 0:
+        pac_score = min(41.0, pct_s * 2.2 + (22.0 if c_s >= 2 else 0.0))
+    else:
+        pac_score = 1.5
+    if c_v >= 5 and pct_v >= 2.0:
+        pvc_score = min(96.0, max(48.0, 42.0 + pct_v * 2.0))
+    elif c_v > 0:
+        pvc_score = min(41.0, pct_v * 2.2 + (24.0 if c_v >= 2 else 0.0))
+    else:
+        pvc_score = 1.5
     # Beat7 LBBB (L) and RBBB (R) alerts are SUPPRESSED until retrained & validated on master_beat7_diverse.npz
     # (current MIT-BIH-heavy beat7 measured L Sens=0.000, R Sens=0.001 on diverse cohort; Guide 30/32)
     enable_experimental_bbb = False
@@ -1372,6 +1497,15 @@ def _score_categories(
     rate_scores = rhythm_layer.get("rate_scores") or {}
     afib_score = r_scores["AFIB"]
     afl_score = r_scores["AFL"]
+    # Wire 12-feature CNN+RR+P-wave AFib fusion into the headline selector
+    if fusion_afib and rhythm_layer.get("source") == "ai_model":
+        f_prob = float(fusion_afib.get("prob_pct", 0.0))
+        rr_cv = float((rr_biomarkers or {}).get("rr_cv", 0.0))
+        pnn50 = float((rr_biomarkers or {}).get("pnn50_pct", 0.0))
+        if fusion_afib.get("flag") and (rr_cv >= 0.08 or pnn50 >= 20.0):
+            afib_score = max(afib_score, round(f_prob, 1))
+        elif f_prob < 25.0 and rr_cv < 0.06:
+            afib_score = min(afib_score, 35.0)
     brady_score = rate_scores.get("BRADY", 97.0 if hr_mean < 60.0 else 5.0)
     tachy_score = rate_scores.get("TACHY", 97.0 if hr_mean > 100.0 else 5.0)
     svt_other_score = r_scores["OTHER"]
@@ -1379,7 +1513,18 @@ def _score_categories(
     vt_score = patterns["vt"]["score"]
     big_score = patterns["bigeminy_couplet"]["score"]
     pause_score = patterns["sinus_pause"]["score"]
-    bbb_score = min(93.0, 62.0 + (qrs_ms - 120.0) * 0.7) if qrs_ms >= 120.0 and pct_v < 30 else max(1.0, (qrs_ms - 95.0) * 0.4)
+    # Single-lead QRS duration heuristic: keep as secondary conduction note (capped at 52.0)
+    # so it never hijacks Normal Sinus Rhythm, AFIB, VT, PAC, or PVC headlines.
+    bbb_score = (
+        min(52.0, 46.0 + (qrs_ms - 130.0) * 0.25)
+        if (qrs_ms >= 130.0 and pct_v < 30.0)
+        else max(1.0, (qrs_ms - 100.0) * 0.35)
+    )
+    # Suppress extreme false-positive malignant alerts when recording SQI is severely poor
+    if sqi_info and sqi_info.get("is_poor"):
+        vt_score = min(vt_score, 42.0)
+        afib_score = min(afib_score, 42.0)
+        afl_score = min(afl_score, 42.0)
 
     abnormal_max = max(
         pac_score, pvc_score, lbbb_score, rbbb_score, fusion_score, paced_score,
@@ -1637,6 +1782,7 @@ def analyze_uploaded_ecg(
     hr_mean = 60000.0 / max(rr_mean, 200.0)
     qrs_ms = _estimate_qrs_ms(X)
     rr_biomarkers = _compute_rr_biomarkers(rr_valid)
+    sqi_info = _assess_signal_quality(norm, r_peaks, beat_windows=X)
 
     # Self-baseline morphological personalization check (P081_2022 / ArrythML_2026)
     from src.evaluation.personalize import build_patient_template, score_against_template
@@ -1659,21 +1805,27 @@ def analyze_uploaded_ecg(
 
     def score_for(out_dict: dict):
         pat = _detect_beat_patterns(
-            out_dict["per_beat"], r_kept, rr_ms, sig_norm=norm, r_peaks_all=r_peaks
+            out_dict["per_beat"], r_kept, rr_ms,
+            sig_norm=norm, r_peaks_all=r_peaks,
+            beat_conf=out_dict.get("beat_conf"),
+            beat_windows=X,
         )
         rhy = _evaluate_rhythm_layer(
             rhythm_out, rhythm_meta, out_dict["counts"], n_beats,
             hr_mean, rr_sd, rmssd, out_dict["mean_conf"], pat,
         )
+        fus_af = _compute_fusion_afib(rhy, rr_biomarkers, beat_windows=X)
         sup = out_dict.get("supported_classes") or list(CLASSES_3)
         top, rlist, note = _score_categories(
             out_dict["counts"], n_beats, hr_mean, rr_sd, rmssd, qrs_ms,
-            out_dict["mean_conf"], supported_classes=sup, patterns=pat, rhythm_layer=rhy,
+            out_dict["mean_conf"], supported_classes=sup, patterns=pat,
+            rhythm_layer=rhy, fusion_afib=fus_af, rr_biomarkers=rr_biomarkers,
+            sqi_info=sqi_info,
         )
-        return top, rlist, note, pat, rhy, sup
+        return top, rlist, note, pat, rhy, sup, fus_af
 
     counts = primary_out["counts"]
-    finding, risk_list, interp_text, primary_patterns, primary_rhythm, supported_classes = score_for(primary_out)
+    finding, risk_list, interp_text, primary_patterns, primary_rhythm, supported_classes, primary_fusion_afib = score_for(primary_out)
 
     # Multi-label secondary findings (other detected abnormal categories with score >= 30)
     secondary_findings = [
@@ -1693,7 +1845,7 @@ def analyze_uploaded_ecg(
 
     stage_compare = {}
     if before_out:
-        b_find, _, _, b_pat, _, b_sup = score_for(before_out)
+        b_find, _, _, b_pat, _, b_sup, _ = score_for(before_out)
         stage_compare["before"] = {
             "label": "Unoptimized (float32)",
             "finding_name": b_find["name"],
@@ -1705,7 +1857,7 @@ def analyze_uploaded_ecg(
             "size_kb": round(primary["float32_path"].stat().st_size / 1024.0, 1) if primary.get("float32_path") else None,
         }
     if after_out:
-        a_find, _, _, a_pat, _, a_sup = score_for(after_out)
+        a_find, _, _, a_pat, _, a_sup, _ = score_for(after_out)
         stage_compare["after"] = {
             "label": "Optimized (INT8)",
             "finding_name": a_find["name"],
@@ -1724,7 +1876,7 @@ def analyze_uploaded_ecg(
     for mr in model_results:
         c = mr["counts"]
         meta_m = mr["model_meta"]
-        m_find, _, _, m_pat, _, m_sup = score_for(mr)
+        m_find, _, _, m_pat, _, m_sup, _ = score_for(mr)
         b_o = mr.get("before_out")
         a_o = mr.get("after_out")
         b_find = score_for(b_o)[0] if b_o else None
@@ -1789,6 +1941,11 @@ def analyze_uploaded_ecg(
             f"Pediatric age ({patient_age:g} yrs): <60 / >100 BPM rate thresholds target adults; "
             "children normally have higher resting heart rates."
         )
+    if sqi_info.get("is_poor"):
+        warnings.append(
+            f"Poor signal quality (SQI {sqi_info['score']:.2f}: {', '.join(sqi_info['reasons'])}): "
+            "high-severity arrhythmia alerts were damped to avoid artifact false alarms."
+        )
     low_confidence = (float(finding["score"]) < 50.0) or (float(primary_out["mean_conf"]) < 65.0)
     if low_confidence:
         warnings.append(
@@ -1852,7 +2009,7 @@ def analyze_uploaded_ecg(
             "rhythm": {
                 **primary_rhythm,
                 "rr_biomarkers": rr_biomarkers,
-                "fusion_afib": _compute_fusion_afib(primary_rhythm, rr_biomarkers, beat_windows=X),
+                "fusion_afib": primary_fusion_afib,
                 "labels": RHYTHM_LABELS,
             },
             "patterns": primary_patterns,

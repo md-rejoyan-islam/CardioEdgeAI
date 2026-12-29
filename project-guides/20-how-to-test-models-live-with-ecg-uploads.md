@@ -196,3 +196,15 @@ To verify the entire live inference and watch-folder pipeline together, the auto
 ```bash
 .venv/bin/python -I tests/test_live_pipeline.py
 ```
+
+---
+
+## 6. Tier 1 Live Post-Processing Guardrails & 150-Record Benchmark
+
+`src/evaluation/live_analyze.py` applies five runtime safety rules on top of the Phase 2 models (`7__phase2` + `rhythm_9__phase2`, float32 default) to suppress false positives:
+- **Tighter QRS width estimator (`_estimate_qrs_ms`):** `15%` peak crossing (`±47 ms @ 35%`); `Wide QRS` (`≥ 130 ms`) is capped at `52.0` as a secondary conduction note so it does not hijack `NSR`, `AFIB`, `VT`, `PAC`, or `PVC`.
+- **VT rate / confidence / SQI gating:** requires `≥ 100 bpm` (or `≥ 5` clean high-confidence beats), `mean_conf ≥ 0.65`, and clean waveform; slow `< 100 bpm` V runs reclassify as PVC/AIVR.
+- **Clinical `PAC`/`PVC` burden threshold:** `≥ 2%` with `≥ 5` beats surfaces as detected (`score ≥ 48.0`).
+- **12-feature `CNN + RR + P-wave` AFib fusion** wired into the top headline selector, plus **recording-level SQI damping** (`_assess_signal_quality()` when `SQI < 0.45`).
+
+**Measured on 150 random records (`9` training DBs × `10` + `6` external DBs × `10`):** exact match improved **`69/134 (51.5%) → 89/133 (66.9%)`** (`+20 MATCH, -13 MISMATCH`), with `svdb` `4→10/10`, `nsrdb` `7→10/10`, `edb` `1→5/10`, `VT` headlines `30→13`, and `Wide QRS` hijacks `25→0`. Full breakdown and the remaining `ltafdb` `fusion_afib` trade-off are documented in [Guide 32](32-technical-risks-and-mitigations-summary.md).
