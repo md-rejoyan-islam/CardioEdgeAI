@@ -36,6 +36,7 @@ MODEL_INFO = {
     "8":    ("Tiny ResNet-1D + RR",           "neural",    True),
     "9":    ("1D-CNN + Unrolled GRU",         "neural",    True),
     "10":   ("Tiny Transformer (5-Beat)",     "neural",    False),
+    "11":   ("Tiny Dilated TCN + RR",         "neural",    True),
     "5":    ("1D-CNN (Morphology-Only)",      "neural",    True),
     "1":    ("Logistic Regression",           "classical", True),
     "2":    ("Random Forest",                 "classical", True),
@@ -49,7 +50,7 @@ MODEL_INFO = {
 def parse_filename(stem: str) -> tuple[str, str]:
     is_rhythm = stem.startswith("rhythm_")
     clean = stem[len("rhythm_"):] if is_rhythm else stem
-    for tag in ("beat7_deploy", "beat7_aug", "beat7", "deploynoaug", "deploy", "aug"):
+    for tag in ("beat7_phase2", "beat7_deploy", "beat7_aug", "beat7", "deploynoaug", "deploy", "phase2", "aug"):
         suffix = f"_{tag}"
         if clean.endswith(suffix):
             key = clean[: -len(suffix)]
@@ -131,9 +132,8 @@ def ensure_int8_tflite(key: str, tag: str, jpath: Path) -> Path | None:
     model_dir = (trained_dir / sub / key) if sub else (trained_dir / key)
     if not ((model_dir / "model.keras").is_file() or (model_dir / "model.weights.h5").is_file()):
         return None
-    py = REPO / ".venv" / "bin" / "python"
     cmd = [
-        str(py if py.is_file() else sys.executable),
+        sys.executable,
         "-I",
         str(REPO / "src" / "models" / "train_common_nn.py"),
         "--quantize",
@@ -304,8 +304,7 @@ def main() -> None:
     print(f"Optimized report written -> {out_json.relative_to(REPO)} ({summary['ready_count']} ESP32-ready / {summary['total_count']} runs)")
 
     if not args.no_web:
-        py = REPO / ".venv" / "bin" / "python"
-        subprocess.run([str(py if py.is_file() else sys.executable), "-I", str(REPO / "tools" / "export_web_models.py")],
+        subprocess.run([sys.executable, "-I", str(REPO / "tools" / "export_web_models.py")],
                        cwd=REPO, check=False)
 
 

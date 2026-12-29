@@ -12,7 +12,7 @@
   "dataset_confusion_matrices": {
     "afdb": {
       "beats": 39934,
-      "accuracy": 0.8297,
+      "accuracy": 0.8465,
       "classes": [
         "SR",
         "AFIB",
@@ -21,16 +21,16 @@
       ],
       "confusion_matrix": [
         [
-          32902,
-          47,
-          1756,
-          4416
+          33283,
+          228,
+          3210,
+          2400
         ],
         [
-          4,
-          231,
-          532,
-          46
+          44,
+          520,
+          125,
+          124
         ],
         [
           0,
@@ -46,15 +46,15 @@
         ]
       ],
       "afib_pred_breakdown_pct": {
-        "SR": 0.5,
-        "AFIB": 28.4,
-        "AFL": 65.4,
-        "OTHER": 5.7
+        "SR": 5.4,
+        "AFIB": 64.0,
+        "AFL": 15.4,
+        "OTHER": 15.3
       }
     },
     "challenge2017": {
       "beats": 15009,
-      "accuracy": 0.4738,
+      "accuracy": 0.3628,
       "classes": [
         "SR",
         "AFIB",
@@ -63,16 +63,16 @@
       ],
       "confusion_matrix": [
         [
-          2135,
-          267,
-          8,
-          6090
+          201,
+          427,
+          3,
+          7869
         ],
         [
-          16,
-          807,
+          1,
+          777,
           0,
-          650
+          695
         ],
         [
           0,
@@ -81,22 +81,22 @@
           0
         ],
         [
-          440,
-          416,
-          11,
-          4169
+          30,
+          533,
+          5,
+          4468
         ]
       ],
       "afib_pred_breakdown_pct": {
-        "SR": 1.1,
-        "AFIB": 54.8,
+        "SR": 0.1,
+        "AFIB": 52.7,
         "AFL": 0.0,
-        "OTHER": 44.1
+        "OTHER": 47.2
       }
     },
     "chapman": {
       "beats": 15004,
-      "accuracy": 0.6558,
+      "accuracy": 0.6728,
       "classes": [
         "SR",
         "AFIB",
@@ -105,40 +105,40 @@
       ],
       "confusion_matrix": [
         [
-          6965,
-          97,
-          1349,
-          1824
+          7713,
+          270,
+          1272,
+          980
         ],
         [
-          58,
-          81,
-          496,
-          31
+          69,
+          177,
+          411,
+          9
         ],
         [
-          176,
-          311,
-          2663,
-          360
+          172,
+          715,
+          2200,
+          423
         ],
         [
-          380,
-          2,
-          80,
-          131
+          471,
+          26,
+          91,
+          5
         ]
       ],
       "afib_pred_breakdown_pct": {
-        "SR": 8.7,
-        "AFIB": 12.2,
-        "AFL": 74.5,
-        "OTHER": 4.7
+        "SR": 10.4,
+        "AFIB": 26.6,
+        "AFL": 61.7,
+        "OTHER": 1.4
       }
     },
     "cpsc2018": {
       "beats": 8687,
-      "accuracy": 0.5624,
+      "accuracy": 0.657,
       "classes": [
         "SR",
         "AFIB",
@@ -148,15 +148,15 @@
       "confusion_matrix": [
         [
           2885,
-          15,
-          31,
-          250
+          62,
+          37,
+          197
         ],
         [
-          256,
-          2001,
-          2876,
-          373
+          234,
+          2822,
+          2129,
+          321
         ],
         [
           0,
@@ -172,15 +172,15 @@
         ]
       ],
       "afib_pred_breakdown_pct": {
-        "SR": 4.6,
-        "AFIB": 36.3,
-        "AFL": 52.2,
-        "OTHER": 6.8
+        "SR": 4.2,
+        "AFIB": 51.3,
+        "AFL": 38.7,
+        "OTHER": 5.8
       }
     },
     "mitdb": {
       "beats": 15300,
-      "accuracy": 0.5501,
+      "accuracy": 0.5367,
       "classes": [
         "SR",
         "AFIB",
@@ -189,40 +189,40 @@
       ],
       "confusion_matrix": [
         [
-          6791,
-          1502,
-          544,
-          2927
+          6666,
+          2104,
+          689,
+          2305
         ],
         [
-          934,
-          923,
-          128,
-          5
+          915,
+          950,
+          125,
+          0
         ],
         [
-          2,
-          81,
-          643,
-          15
+          10,
+          98,
+          595,
+          38
         ],
         [
-          414,
-          80,
-          251,
-          60
+          452,
+          99,
+          253,
+          1
         ]
       ],
       "afib_pred_breakdown_pct": {
-        "SR": 46.9,
-        "AFIB": 46.4,
-        "AFL": 6.4,
-        "OTHER": 0.3
+        "SR": 46.0,
+        "AFIB": 47.7,
+        "AFL": 6.3,
+        "OTHER": 0.0
       }
     },
     "ptbxl": {
       "beats": 15005,
-      "accuracy": 0.717,
+      "accuracy": 0.7148,
       "classes": [
         "SR",
         "AFIB",
@@ -231,34 +231,34 @@
       ],
       "confusion_matrix": [
         [
-          9802,
-          490,
-          557,
-          1899
+          9578,
+          1071,
+          349,
+          1750
         ],
         [
-          150,
-          640,
-          403,
-          290
+          97,
+          872,
+          223,
+          291
         ],
         [
           0,
-          2,
-          44,
+          0,
+          46,
           0
         ],
         [
-          312,
-          72,
-          71,
-          273
+          366,
+          91,
+          42,
+          229
         ]
       ],
       "afib_pred_breakdown_pct": {
-        "SR": 10.1,
-        "AFIB": 43.2,
-        "AFL": 27.2,
+        "SR": 6.5,
+        "AFIB": 58.8,
+        "AFL": 15.0,
         "OTHER": 19.6
       }
     }
@@ -266,58 +266,58 @@
   "episode_comparison": {
     "cnn_only": {
       "test_metrics": {
-        "threshold": 0.5,
+        "threshold": 0.63,
         "episodes_pos": 597,
         "episodes_neg": 6276,
-        "sensitivity": 0.4925,
-        "specificity": 0.9439,
-        "precision": 0.4551,
-        "f1": 0.473,
-        "auroc": 0.8787,
-        "pr_auc": 0.3638,
-        "raw_ep_fa_per_hour": 20.09,
-        "dedup_30s_fa_per_hour": 10.5,
-        "dedup_30s_fp_events": 184
+        "sensitivity": 0.3752,
+        "specificity": 0.9347,
+        "precision": 0.3533,
+        "f1": 0.3639,
+        "auroc": 0.885,
+        "pr_auc": 0.3249,
+        "raw_ep_fa_per_hour": 23.4,
+        "dedup_30s_fa_per_hour": 12.27,
+        "dedup_30s_fp_events": 215
       },
       "test_screening": {
         "threshold": 0.44,
         "episodes_pos": 597,
         "episodes_neg": 6276,
-        "sensitivity": 0.5444,
-        "specificity": 0.9367,
-        "precision": 0.4501,
-        "f1": 0.4928,
-        "auroc": 0.8787,
-        "pr_auc": 0.3638,
-        "raw_ep_fa_per_hour": 22.66,
-        "dedup_30s_fa_per_hour": 11.42,
-        "dedup_30s_fp_events": 200
+        "sensitivity": 0.531,
+        "specificity": 0.9156,
+        "precision": 0.3743,
+        "f1": 0.4391,
+        "auroc": 0.885,
+        "pr_auc": 0.3249,
+        "raw_ep_fa_per_hour": 30.25,
+        "dedup_30s_fa_per_hour": 15.07,
+        "dedup_30s_fp_events": 264
       },
       "screening_threshold": 0.44,
       "db_balanced": false,
       "n_features": 5,
       "scaler_mean": [
-        0.58066,
-        0.65637,
-        0.11887,
-        0.1973,
-        0.10317
+        0.58773,
+        0.64828,
+        0.09299,
+        0.23714,
+        0.08214
       ],
       "scaler_std": [
-        0.26081,
-        0.27038,
-        0.2656,
-        0.1682,
-        0.16306
+        0.23886,
+        0.24459,
+        0.24001,
+        0.16493,
+        0.17206
       ],
       "coef": [
-        -1.02931,
-        2.88545,
-        -0.79606,
-        1.43022,
-        1.46784
+        -3.6967,
+        6.62595,
+        -0.52738,
+        3.00323,
+        2.98871
       ],
-      "intercept": -1.06631
+      "intercept": -1.83658
     },
     "rr_biomarkers_only": {
       "test_metrics": {
@@ -373,109 +373,109 @@
     },
     "fusion_cnn_plus_rr": {
       "test_metrics": {
-        "threshold": 0.79,
-        "episodes_pos": 597,
-        "episodes_neg": 6276,
-        "sensitivity": 0.5879,
-        "specificity": 0.9555,
-        "precision": 0.5571,
-        "f1": 0.5721,
-        "auroc": 0.9483,
-        "pr_auc": 0.5042,
-        "raw_ep_fa_per_hour": 15.93,
-        "dedup_30s_fa_per_hour": 6.96,
-        "dedup_30s_fp_events": 122
-      },
-      "test_screening": {
         "threshold": 0.8,
         "episodes_pos": 597,
         "episodes_neg": 6276,
-        "sensitivity": 0.5779,
-        "specificity": 0.9559,
-        "precision": 0.5547,
-        "f1": 0.566,
-        "auroc": 0.9483,
-        "pr_auc": 0.5042,
-        "raw_ep_fa_per_hour": 15.81,
-        "dedup_30s_fa_per_hour": 6.91,
-        "dedup_30s_fp_events": 121
+        "sensitivity": 0.536,
+        "specificity": 0.9509,
+        "precision": 0.5096,
+        "f1": 0.5224,
+        "auroc": 0.9362,
+        "pr_auc": 0.4409,
+        "raw_ep_fa_per_hour": 17.58,
+        "dedup_30s_fa_per_hour": 7.99,
+        "dedup_30s_fp_events": 140
       },
-      "screening_threshold": 0.8,
+      "test_screening": {
+        "threshold": 0.83,
+        "episodes_pos": 597,
+        "episodes_neg": 6276,
+        "sensitivity": 0.4908,
+        "specificity": 0.9538,
+        "precision": 0.5026,
+        "f1": 0.4966,
+        "auroc": 0.9362,
+        "pr_auc": 0.4409,
+        "raw_ep_fa_per_hour": 16.55,
+        "dedup_30s_fa_per_hour": 7.48,
+        "dedup_30s_fp_events": 131
+      },
+      "screening_threshold": 0.83,
       "db_balanced": true,
       "n_features": 9,
       "scaler_mean": [
-        0.58066,
-        0.65637,
-        0.11887,
-        0.1973,
-        0.10317,
+        0.58773,
+        0.64828,
+        0.09299,
+        0.23714,
+        0.08214,
         0.06452,
         0.14315,
         0.18474,
         0.38082
       ],
       "scaler_std": [
-        0.26081,
-        0.27038,
-        0.2656,
-        0.1682,
-        0.16306,
+        0.23886,
+        0.24459,
+        0.24001,
+        0.16493,
+        0.17206,
         0.07706,
         0.25242,
         0.15949,
         0.18118
       ],
       "coef": [
-        0.39101,
-        0.90872,
-        -1.78676,
-        1.25713,
-        0.98828,
-        -0.34327,
-        1.31571,
-        0.7363,
-        0.85312
+        -0.87287,
+        2.40941,
+        -1.37443,
+        1.6856,
+        1.51313,
+        -0.38243,
+        1.24046,
+        0.70298,
+        0.65522
       ],
-      "intercept": -3.09181
+      "intercept": -3.04884
     },
     "fusion_cnn_rr_pwave": {
       "test_metrics": {
-        "threshold": 0.76,
+        "threshold": 0.81,
         "episodes_pos": 597,
         "episodes_neg": 6276,
         "sensitivity": 0.5209,
-        "specificity": 0.96,
-        "precision": 0.5534,
-        "f1": 0.5367,
-        "auroc": 0.9582,
-        "pr_auc": 0.5556,
-        "raw_ep_fa_per_hour": 14.33,
-        "dedup_30s_fa_per_hour": 6.11,
-        "dedup_30s_fp_events": 107
+        "specificity": 0.9616,
+        "precision": 0.5634,
+        "f1": 0.5413,
+        "auroc": 0.9456,
+        "pr_auc": 0.4985,
+        "raw_ep_fa_per_hour": 13.76,
+        "dedup_30s_fa_per_hour": 6.28,
+        "dedup_30s_fp_events": 110
       },
       "test_screening": {
-        "threshold": 0.87,
+        "threshold": 0.9,
         "episodes_pos": 597,
         "episodes_neg": 6276,
-        "sensitivity": 0.4807,
-        "specificity": 0.9656,
-        "precision": 0.5706,
-        "f1": 0.5218,
-        "auroc": 0.9582,
-        "pr_auc": 0.5556,
-        "raw_ep_fa_per_hour": 12.33,
-        "dedup_30s_fa_per_hour": 4.85,
-        "dedup_30s_fp_events": 85
+        "sensitivity": 0.4556,
+        "specificity": 0.9683,
+        "precision": 0.5775,
+        "f1": 0.5094,
+        "auroc": 0.9456,
+        "pr_auc": 0.4985,
+        "raw_ep_fa_per_hour": 11.36,
+        "dedup_30s_fa_per_hour": 4.74,
+        "dedup_30s_fp_events": 83
       },
-      "screening_threshold": 0.87,
+      "screening_threshold": 0.9,
       "db_balanced": true,
       "n_features": 12,
       "scaler_mean": [
-        0.58066,
-        0.65637,
-        0.11887,
-        0.1973,
-        0.10317,
+        0.58773,
+        0.64828,
+        0.09299,
+        0.23714,
+        0.08214,
         0.06452,
         0.14315,
         0.18474,
@@ -485,11 +485,11 @@
         0.83541
       ],
       "scaler_std": [
-        0.26081,
-        0.27038,
-        0.2656,
-        0.1682,
-        0.16306,
+        0.23886,
+        0.24459,
+        0.24001,
+        0.16493,
+        0.17206,
         0.07706,
         0.25242,
         0.15949,
@@ -499,20 +499,20 @@
         0.21208
       ],
       "coef": [
-        0.95831,
-        0.0508,
-        -1.91116,
-        0.81815,
-        0.73632,
-        -0.07096,
-        0.77268,
-        0.19507,
-        0.41379,
-        -0.15753,
-        0.00296,
-        -1.48153
+        -0.35403,
+        1.67285,
+        -1.65931,
+        1.4492,
+        1.41686,
+        -0.08359,
+        0.66608,
+        0.24535,
+        0.22261,
+        -0.1559,
+        -0.06446,
+        -1.60911
       ],
-      "intercept": -3.6121
+      "intercept": -3.96156
     }
   },
   "fusion_by_database": {
@@ -520,19 +520,19 @@
       "episodes": 3992,
       "afib_pos": 82,
       "afib_neg": 3910,
-      "sens_bal": 0.268,
+      "sens_bal": 0.195,
       "spec_bal": 1.0,
-      "sens_scr": 0.244,
+      "sens_scr": 0.146,
       "spec_scr": 1.0
     },
     "challenge2017": {
       "episodes": 957,
       "afib_pos": 103,
       "afib_neg": 854,
-      "sens_bal": 0.66,
-      "spec_bal": 0.903,
-      "sens_scr": 0.621,
-      "spec_scr": 0.924
+      "sens_bal": 0.689,
+      "spec_bal": 0.906,
+      "sens_scr": 0.602,
+      "spec_scr": 0.938
     },
     "chapman": {
       "episodes": 105,
@@ -541,25 +541,25 @@
       "sens_bal": 1.0,
       "spec_bal": 0.735,
       "sens_scr": 0.667,
-      "spec_scr": 0.804
+      "spec_scr": 0.794
     },
     "cpsc2018": {
       "episodes": 277,
       "afib_pos": 206,
       "afib_neg": 71,
-      "sens_bal": 0.879,
+      "sens_bal": 0.883,
       "spec_bal": 1.0,
-      "sens_scr": 0.859,
+      "sens_scr": 0.84,
       "spec_scr": 1.0
     },
     "mitdb": {
       "episodes": 1521,
       "afib_pos": 190,
       "afib_neg": 1331,
-      "sens_bal": 0.153,
-      "spec_bal": 0.895,
+      "sens_bal": 0.163,
+      "spec_bal": 0.9,
       "sens_scr": 0.095,
-      "spec_scr": 0.902
+      "spec_scr": 0.907
     },
     "ptbxl": {
       "episodes": 21,
@@ -567,7 +567,7 @@
       "afib_neg": 8,
       "sens_bal": 0.615,
       "spec_bal": 1.0,
-      "sens_scr": 0.462,
+      "sens_scr": 0.385,
       "spec_scr": 1.0
     }
   }

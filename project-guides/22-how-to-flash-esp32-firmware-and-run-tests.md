@@ -33,7 +33,7 @@ The current [CardioEdgeAI.ino](../deploy/esp32/CardioEdgeAI/CardioEdgeAI.ino) is
 
 ## 2. Placing an Optimized Model in the Firmware (`model.h`)
 
-Currently, [deploy/esp32/CardioEdgeAI/model.h](../deploy/esp32/CardioEdgeAI/model.h) already includes [plain_6_model.h](../models/optimized_models/headers/plain_6_model.h) (`24,096 bytes`, `23.5 KB`). All optimized header files—such as [plain_6_model.h](../models/optimized_models/headers/plain_6_model.h) (`24,096 bytes`) and [plain_7_model.h](../models/optimized_models/headers/plain_7_model.h) (`22,904 bytes`)—share the following structure:
+Currently, [deploy/esp32/CardioEdgeAI/model.h](../deploy/esp32/CardioEdgeAI/model.h) already includes [plain_6_model.h](../models/optimized_models/headers/phase2_6_model.h) (`24,096 bytes`, `23.5 KB`). All optimized header files—such as [plain_6_model.h](../models/optimized_models/headers/phase2_6_model.h) (`24,096 bytes`) and [plain_7_model.h](../models/optimized_models/headers/phase2_7_model.h) (`22,904 bytes`)—share the following structure:
 
 - C array name: `cardioedge_model_data[]` (`#ifndef CARDIOEDGE_MODEL_H_`)
 - Dynamic input binding by tensor byte size and output tensor (`beat` / `beat7` / `rhythm`):
@@ -58,7 +58,7 @@ For example, to apply model `6` (`plain_6_model.h`) or any other tagged header:
 
 ```bash
 cd CardioEdgeAI
-cp models/optimized_models/headers/plain_6_model.h deploy/esp32/CardioEdgeAI/model.h
+cp models/optimized_models/headers/phase2_6_model.h deploy/esp32/CardioEdgeAI/model.h
 ```
 
 *(If model `7` is selected, `plain_7_model.h` should be copied instead of `plain_6_model.h`.)*

@@ -324,7 +324,7 @@ def audit_quantization() -> dict:
     print("\n=== 2. Float32 vs INT8 Per-Class F1 Quantization Audit ===", flush=True)
     root = REPO / "models"
     out: dict[str, list[dict]] = {}
-    for sub in ("trained_models/aug", "rhythm_models/aug", "trained_models/beat7_aug"):
+    for sub in ("trained_models/phase2", "rhythm_models/phase2", "trained_models/beat7_phase2"):
         rows = []
         for jp in sorted((root / sub).glob("*/*.json")):
             d = json.loads(jp.read_text(encoding="utf-8"))
@@ -394,8 +394,8 @@ def audit_domain_shift() -> dict:
 
     out: dict[str, dict] = {"beat_10_aug": {}, "rhythm_10_aug": {}}
 
-    # Beat 10__aug per-DB
-    beat_model = REPO / "models/trained_models/aug/10/float32.tflite"
+    # Beat 7__phase2 per-DB
+    beat_model = REPO / "models/trained_models/phase2/7/float32.tflite"
     b_map = {y_vals.index(c): i for i, c in enumerate(("N", "S", "V"))}
     b_valid = (sp_all == "test") & np.isin(y_all, list(b_map.keys()))
     for db in sorted(set(str(x) for x in np.unique(ds_all[b_valid]))):
@@ -430,8 +430,8 @@ def audit_domain_shift() -> dict:
         out["beat_10_aug"][db] = {"native_fs_hz": NATIVE_FS.get(db), "test_beats": int(len(ys)), "acc": acc_val, "recall": recalls}
         print(f"  Beat  [{db:<13} {NATIVE_FS.get(db, '?'):>3} Hz] n={len(ys):>6,} acc={acc_val:.3f} recall={recalls}", flush=True)
 
-    # Rhythm rhythm_10__aug per-DB
-    rhy_model = REPO / "models/rhythm_models/aug/10/float32.tflite"
+    # Rhythm rhythm_9__phase2 per-DB
+    rhy_model = REPO / "models/rhythm_models/phase2/9/float32.tflite"
     r_map = {
         rg_vals.index("SR"): 0, rg_vals.index("BRADY"): 0, rg_vals.index("TACHY"): 0,
         rg_vals.index("AFIB"): 1, rg_vals.index("AFL"): 2, rg_vals.index("OTHER"): 3,

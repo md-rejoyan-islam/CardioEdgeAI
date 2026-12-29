@@ -92,6 +92,7 @@ MODEL_NAMES = {
     "9": "1D-CNN + Unrolled GRU",
     "10": "Tiny Transformer (5-Beat)",
     "10kd": "Distilled Student (CNN + RR)",
+    "11": "Tiny Dilated TCN + RR",
 }
 
 
@@ -383,7 +384,7 @@ def _scan_tflite_models(stage: str = "after", want_task: str = "beat") -> list[d
 
             tag = "plain"
             key = stem
-            for cand in ("beat7_aug", "beat7_deploy", "beat7", "deploynoaug", "deploy", "aug"):
+            for cand in ("beat7_phase2", "beat7_aug", "beat7_deploy", "beat7", "deploynoaug", "deploy", "phase2", "aug"):
                 if stem.endswith(f"_{cand}"):
                     key = stem[: -len(cand) - 1]
                     tag = cand

@@ -29,6 +29,7 @@ function visibleModels() {
 function populateRunFilter() {
   const tags = LAB_DATA.available_tags || [];
   const labelMap = {
+    phase2: "Phase 2 (Focal + Oversample + ±20 Shift)",
     plain: "Plain (unaugmented)",
     aug: "Augmented (--augment all)",
     deploy: "Deploy (--deploy + aug)",
@@ -243,7 +244,7 @@ function renderModelChart() {
     const label = fitText(g, `${m.key} (${m.tag}) · ${m.name}`, labelW - left - 12);
     g.fillText(label, left, yTop + bh / 2);
 
-    g.fillStyle = m.status === "deployed" ? "#2dd4a7" : (m.tag === "aug" ? "#a78bfa" : "#38bdf8");
+    g.fillStyle = m.status === "deployed" ? "#2dd4a7" : (m.tag === "phase2" || m.tag === "aug" ? "#a78bfa" : "#38bdf8");
     const bw = Math.max(4, Math.min(1.0, f1) * barW);
     g.beginPath();
     if (g.roundRect) g.roundRect(labelW, yTop, bw, bh, 5);
@@ -381,7 +382,7 @@ function renderCompareChart(rows, tkey) {
     }
     if (af1 !== null) {
       const aw = Math.max(4, Math.min(1.0, af1) * barW);
-      g.fillStyle = m.tag === "aug" ? "#a78bfa" : "#2dd4a7";
+      g.fillStyle = (m.tag === "phase2" || m.tag === "aug") ? "#a78bfa" : "#2dd4a7";
       g.beginPath();
       g.roundRect ? g.roundRect(labelW, yTop + bh + 4, aw, bh, 4) : g.rect(labelW, yTop + bh + 4, aw, bh);
       g.fill();

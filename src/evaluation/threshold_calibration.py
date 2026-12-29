@@ -467,8 +467,8 @@ def main() -> None:
     rg_all = mc["rhythm_grp"]
     rg_vals = [str(v) for v in mc["rhythm_grp_values"]]
 
-    # Beat (N/S/V)
-    beat_model = REPO / "models/trained_models/aug/10/float32.tflite"
+    # Beat (N/S/V) — best Phase 2 model: 7__phase2 (DS-CNN + RR)
+    beat_model = REPO / "models/trained_models/phase2/7/float32.tflite"
     if beat_model.is_file():
         b_map = {y_vals.index(c): i for i, c in enumerate(BEAT_CLASSES)}
         valid_b = np.isin(y_all, list(b_map.keys()))
@@ -480,43 +480,46 @@ def main() -> None:
         mt = (sp_all == "test") & valid_b
         val_pack = _pack_split(X_all[mv], r_all[mv], rec_all[mv], y_b[mv], max_beats=40000, rng=rng)
         test_pack = _pack_split(X_all[mt], r_all[mt], rec_all[mt], y_b[mt], max_beats=80000, rng=rng)
-        results["10__aug"] = _evaluate_task(
-            "beat", "10__aug", beat_model, BEAT_CLASSES, val_pack, test_pack,
+        results["7__phase2"] = _evaluate_task(
+            "beat", "7__phase2", beat_model, BEAT_CLASSES, val_pack, test_pack,
             min_run_map={"N": 1, "S": 2, "V": 2},
             note="Patient-disjoint whole-record natural-prevalence sample from master_common.npz (N/S/V).",
         )
 
     # Rhythm (SR/AFIB/AFL/OTHER — collapses BRADY/TACHY into SR matching live_analyze.py)
-    rhy_model = REPO / "models/rhythm_models/aug/10/float32.tflite"
-    if rhy_model.is_file():
-        r_map = {
-            rg_vals.index("SR"): 0,
-            rg_vals.index("BRADY"): 0,
-            rg_vals.index("TACHY"): 0,
-            rg_vals.index("AFIB"): 1,
-            rg_vals.index("AFL"): 2,
-            rg_vals.index("OTHER"): 3,
-        }
-        valid_r = np.isin(rg_all, list(r_map.keys()))
-        y_r = np.full(len(rg_all), -1, dtype=np.int32)
-        for src_i, dst_i in r_map.items():
-            y_r[rg_all == src_i] = dst_i
-
-        mv = (sp_all == "val") & valid_r
-        mt = (sp_all == "test") & valid_r
-        val_pack = _pack_split(X_all[mv], r_all[mv], rec_all[mv], y_r[mv], max_beats=40000, rng=rng)
-        test_pack = _pack_split(X_all[mt], r_all[mt], rec_all[mt], y_r[mt], max_beats=80000, rng=rng)
-        results["rhythm_10__aug"] = _evaluate_task(
-            "rhythm", "rhythm_10__aug", rhy_model, RHYTHM_CLASSES, val_pack, test_pack,
-            min_run_map={"SR": 1, "AFIB": 6, "AFL": 6, "OTHER": 4},
-            note="Patient-disjoint whole-record natural-prevalence sample from master_common.npz (BRADY/TACHY collapsed to SR). Debounce uses 6/10-like persistence (6 consecutive for AFIB/AFL, 4 for OTHER) + 10 s cooldown.",
-        )
+    rhy_targets = [
+        ("rhythm_9__phase2", REPO / "models/rhythm_models/phase2/9/float32.tflite"),
+        ("rhythm_8__phase2", REPO / "models/rhythm_models/phase2/8/float32.tflite"),
+    ]
+    r_map = {
+        rg_vals.index("SR"): 0,
+        rg_vals.index("BRADY"): 0,
+        rg_vals.index("TACHY"): 0,
+        rg_vals.index("AFIB"): 1,
+        rg_vals.index("AFL"): 2,
+        rg_vals.index("OTHER"): 3,
+    }
+    valid_r = np.isin(rg_all, list(r_map.keys()))
+    y_r = np.full(len(rg_all), -1, dtype=np.int32)
+    for src_i, dst_i in r_map.items():
+        y_r[rg_all == src_i] = dst_i
+    mv_r = (sp_all == "val") & valid_r
+    mt_r = (sp_all == "test") & valid_r
+    val_pack_r = _pack_split(X_all[mv_r], r_all[mv_r], rec_all[mv_r], y_r[mv_r], max_beats=40000, rng=rng)
+    test_pack_r = _pack_split(X_all[mt_r], r_all[mt_r], rec_all[mt_r], y_r[mt_r], max_beats=80000, rng=rng)
+    for r_uid, rhy_model in rhy_targets:
+        if rhy_model.is_file():
+            results[r_uid] = _evaluate_task(
+                "rhythm", r_uid, rhy_model, RHYTHM_CLASSES, val_pack_r, test_pack_r,
+                min_run_map={"SR": 1, "AFIB": 6, "AFL": 6, "OTHER": 4},
+                note="Patient-disjoint whole-record natural-prevalence sample from master_common.npz (BRADY/TACHY collapsed to SR). Debounce uses 6/10-like persistence (6 consecutive for AFIB/AFL, 4 for OTHER) + 10 s cooldown.",
+            )
 
     del mc, X_all, r_all, rec_all, sp_all, y_all, rg_all
 
-    # 2. Beat7 (N/L/R/S/V/F/Q) on master_beat7_diverse.npz
+    # 2. Beat7 (N/L/R/S/V/F/Q) on master_beat7_diverse.npz — best Phase 2 Beat7 INT8: 11__beat7_phase2
     b7_path = DATA_PROCESSED_DIR / "master_beat7_diverse.npz"
-    b7_model = REPO / "models/trained_models/beat7_aug/10/float32.tflite"
+    b7_model = REPO / "models/trained_models/beat7_phase2/11/float32.tflite"
     if b7_path.is_file() and b7_model.is_file():
         print(f"\nLoading {b7_path} ...", flush=True)
         b7 = np.load(b7_path, allow_pickle=True)
@@ -532,8 +535,8 @@ def main() -> None:
         mt = (sp7 == "test") & valid7
         val_pack = _pack_split(X7[mv], r7[mv], rec7[mv], y7[mv], max_beats=40000, rng=rng)
         test_pack = _pack_split(X7[mt], r7[mt], rec7[mt], y7[mt], max_beats=60000, rng=rng)
-        results["10__beat7_aug"] = _evaluate_task(
-            "beat7", "10__beat7_aug", b7_model, BEAT7_CLASSES, val_pack, test_pack,
+        results["11__beat7_phase2"] = _evaluate_task(
+            "beat7", "11__beat7_phase2", b7_model, BEAT7_CLASSES, val_pack, test_pack,
             min_run_map={"N": 1, "L": 3, "R": 3, "S": 2, "V": 2, "F": 2, "Q": 3},
             note="Patient-disjoint cohort from master_beat7_diverse.npz (expanded L/R/Q diversity). NOTE: cohort includes PTB-XL/Chapman dx-inherited beats; prevalence-independent Sensitivity/Specificity/AUROC are most informative.",
         )

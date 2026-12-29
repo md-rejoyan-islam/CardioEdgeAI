@@ -116,9 +116,12 @@ def main() -> None:
     print(f"Val: {len(yv):,} beats | DS2 Test: {len(yt):,} beats")
 
     targets = [
-        ("6__aug", REPO / "models/trained_models/aug/6/float32.tflite"),
-        ("10__aug", REPO / "models/trained_models/aug/10/float32.tflite"),
-        ("10kd__aug", REPO / "models/trained_models/aug/10kd/float32.tflite"),
+        ("7__phase2", REPO / "models/trained_models/phase2/7/float32.tflite"),
+        ("8__phase2", REPO / "models/trained_models/phase2/8/float32.tflite"),
+        ("11__phase2", REPO / "models/trained_models/phase2/11/float32.tflite"),
+        ("6__phase2", REPO / "models/trained_models/phase2/6/float32.tflite"),
+        ("10__phase2", REPO / "models/trained_models/phase2/10/float32.tflite"),
+        ("10kd__phase2", REPO / "models/trained_models/phase2/10kd/float32.tflite"),
     ]
     out: dict[str, dict] = {}
     for uid, p in targets:

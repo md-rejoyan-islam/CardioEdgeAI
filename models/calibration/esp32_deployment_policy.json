@@ -1,29 +1,36 @@
 {
-  "schema_version": 1,
-  "policy": "Only PTQ-verified INT8 models with <= 0.025 Macro-F1 drop (or gain) are approved for ESP32-S3 flashing. Models with severe PTQ collapse are BLOCKED until QAT passes patient-disjoint validation.",
+  "schema_version": 2,
+  "tag": "phase2",
+  "policy": "Only PTQ-verified Phase 2 INT8 models with stable Macro-F1 and per-class recall are approved for ESP32-S3 flashing. Models with severe PTQ collapse are BLOCKED until QAT passes patient-disjoint validation.",
   "beat": {
-    "approved_int8": ["6", "10kd", "7", "1", "4l"],
-    "web_float32_preferred": ["10", "9", "6", "10kd"],
+    "deployed_esp32": "7__phase2",
+    "approved_int8": ["7", "8", "6", "11", "10kd", "1", "4l"],
+    "web_float32_preferred": ["7", "9", "8", "10", "11", "6"],
     "blocked_ptq_int8": {
-      "10": "Attention PTQ drop -0.115 Macro-F1 (S: 0.447->0.268, V: 0.889->0.740)",
-      "9": "GRU PTQ drop -0.164 Macro-F1 (V: 0.876->0.482)"
+      "10": "Attention PTQ drop -0.072 Macro-F1 (F32 0.764 -> INT8 0.692)",
+      "9": "GRU PTQ drop -0.057 Macro-F1 (F32 0.777 -> INT8 0.720; prefer 7/8)"
     }
   },
   "rhythm": {
-    "approved_int8": ["9", "1", "4l"],
+    "deployed_esp32": "rhythm_8__phase2",
+    "approved_int8": ["8", "1", "4l"],
     "conditional_int8": {
-      "10": "Moderate drop -0.071 (AFL: 0.440->0.208, OTHER: 0.551->0.342) — pair with RR biomarkers"
+      "11": "TCN moderate drop -0.113 (F32 0.563 -> INT8 0.450, Common 0.622 -> 0.468)"
     },
     "blocked_ptq_int8": {
-      "10kd": "SEVERE collapse -0.368 (AFIB: 0.619->0.029, OTHER: 0.727->0.330) — requires QAT",
-      "5": "SEVERE collapse -0.324 (Macro-F1: 0.491->0.167) — requires QAT",
-      "7": "SEVERE collapse -0.319 (Macro-F1: 0.485->0.166) — requires QAT",
-      "8": "OTHER collapses (0.634->0.102, Macro-F1 -0.149) — requires QAT"
+      "10": "SEVERE collapse -0.444 (F32 0.504 -> INT8 0.060) — requires QAT",
+      "9": "SEVERE collapse -0.416 (F32 0.608 -> INT8 0.192, AFIB: 0.002) — web float32 only!",
+      "7": "SEVERE collapse -0.364 (F32 0.497 -> INT8 0.133) — requires QAT",
+      "5": "SEVERE collapse -0.230 (F32 0.513 -> INT8 0.283) — requires QAT",
+      "6": "SEVERE collapse -0.211 (F32 0.482 -> INT8 0.271) — requires QAT",
+      "10kd": "SEVERE collapse -0.198 (F32 0.565 -> INT8 0.367) — requires QAT"
     }
   },
   "beat7": {
     "status": "EXPERIMENTAL_ONLY",
+    "best_int8": "11__beat7_phase2",
+    "best_float32": "10__beat7_phase2",
     "bbb_alerts_enabled": false,
-    "reason": "Old MIT-BIH-heavy beat7 measured LBBB Sens=0.000 and RBBB Sens=0.001 on master_beat7_diverse.npz. Retrain & validate before enabling L/R alerts."
+    "reason": "11__beat7_phase2 achieves L AUROC=0.965 and 0.4304 INT8 Macro-F1 (Q F1=0.830, V F1=0.912), but argmax L/R Sensitivity is still 0.006/0.002 on diverse test until retrained on master_beat7_diverse.npz."
   }
 }

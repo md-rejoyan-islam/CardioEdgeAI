@@ -22,6 +22,7 @@ MODEL_META = [
     ("8",    "Tiny ResNet-1D + RR",           "neural",    True,  "Residual skip-connection 1D-CNN for deeper multi-dataset ECG morphology."),
     ("9",    "1D-CNN + Unrolled GRU",         "neural",    True,  "5-beat sequential model using unrolled GRU layers for TFLite Micro INT8 compatibility."),
     ("10",   "Tiny Transformer (5-Beat)",     "neural",    False, "5-beat multi-head self-attention teacher model (desktop/GPU benchmark & distillation teacher)."),
+    ("11",   "Tiny Dilated TCN + RR",         "neural",    True,  "Pure 4D dilated Conv2D residual TCN + RR timing — INT8/TFLite Micro friendly without GRU loops."),
     ("5",    "1D-CNN (Morphology-Only)",      "neural",    True,  "Ablation baseline without RR-timing features — demonstrates RR necessity for PAC (S) beats."),
     ("1",    "Logistic Regression",           "classical", True,  "Linear baseline on 35 handcrafted RR + morphology features (~413 B int8 C-port)."),
     ("2",    "Random Forest",                 "classical", True,  "300-tree full ensemble (PC) + 100-tree depth-capped MCU C-port."),
@@ -31,10 +32,11 @@ MODEL_META = [
     ("4r",   "RBF SVM",                       "classical", False, "RBF kernel SVM trained on 20k stratified beats (PC kernel benchmark)."),
 ]
 META_MAP = {k: (name, kind, edge, note) for k, name, kind, edge, note in MODEL_META}
-TAG_ORDER = ("deploy", "aug", "plain", "deploynoaug")
+TAG_ORDER = ("phase2", "deploy", "aug", "plain", "deploynoaug")
 TAG_LABELS = {
     "plain": "Plain",
     "aug": "Augmented (--augment all)",
+    "phase2": "Phase 2 (Focal + Oversample + ±20 Shift)",
     "deploy": "Deploy (--deploy + aug)",
     "deploynoaug": "Deploy (no aug)",
 }
@@ -50,7 +52,7 @@ def detect_deployed_source() -> str:
 
 
 def parse_filename(stem: str) -> tuple[str, str]:
-    for tag in ("deploynoaug", "deploy", "aug"):
+    for tag in ("deploynoaug", "deploy", "phase2", "aug"):
         suffix = f"_{tag}"
         if stem.endswith(suffix):
             return stem[: -len(suffix)], tag

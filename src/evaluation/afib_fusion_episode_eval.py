@@ -249,7 +249,7 @@ def _sample_records_per_db(rec: np.ndarray, ds: np.ndarray, mask: np.ndarray,
 def main() -> None:
     rng = np.random.default_rng(SEED)
     mc_path = DATA_PROCESSED_DIR / "master_common.npz"
-    rhy_model = REPO / "models/rhythm_models/aug/10/float32.tflite"
+    rhy_model = REPO / "models/rhythm_models/phase2/9/float32.tflite"
     print(f"Loading {mc_path} ...", flush=True)
     mc = np.load(mc_path, allow_pickle=True)
     X_all, r_all, rec_all, sp_all = mc["X"], mc["r"], mc["record"], mc["split"]
