@@ -32,11 +32,12 @@ MODEL_META = [
     ("4r",   "RBF SVM",                       "classical", False, "RBF kernel SVM trained on 20k stratified beats (PC kernel benchmark)."),
 ]
 META_MAP = {k: (name, kind, edge, note) for k, name, kind, edge, note in MODEL_META}
-TAG_ORDER = ("phase2", "deploy", "aug", "plain", "deploynoaug")
+TAG_ORDER = ("phase3", "phase2", "deploy", "aug", "plain", "deploynoaug")
 TAG_LABELS = {
     "plain": "Plain",
     "aug": "Augmented (--augment all)",
     "phase2": "Phase 2 (Focal + Oversample + ±20 Shift)",
+    "phase3": "Phase 3 (Focal + LS 0.05 + Cosine + HNM + Ensemble-KD)",
     "deploy": "Deploy (--deploy + aug)",
     "deploynoaug": "Deploy (no aug)",
 }
@@ -52,7 +53,7 @@ def detect_deployed_source() -> str:
 
 
 def parse_filename(stem: str) -> tuple[str, str]:
-    for tag in ("deploynoaug", "deploy", "phase2", "aug"):
+    for tag in ("deploynoaug", "deploy", "phase3", "phase2", "aug"):
         suffix = f"_{tag}"
         if stem.endswith(suffix):
             return stem[: -len(suffix)], tag

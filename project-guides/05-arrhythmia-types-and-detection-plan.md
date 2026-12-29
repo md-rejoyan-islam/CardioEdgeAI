@@ -42,3 +42,48 @@
 | **Layer 2: Rhythm AI (`rhythm` 4-class, prioritizing `9/10`)** | **`#4 AFib`**, **`#5 AFL`**, **`#11 SVT / AT / #16 WPW (`OTHER`)`**, `SR` *(including Brady/Tachy sinus rate)* | 4-class training on balanced 20-beat blocks from `master_rhythm.npz` (`43` discordant `Chapman` duplicates excluded; orthogonal to Brady/Tachy Rate Engine) and recording-level averaged prediction |
 | **Layer 3: Deterministic Rules, `SQI` & HRV** | `#6 Brady`, `#7 Tachy`, `#12 Sinus Arrhythmia`, `#9 Noisy (~)` (software SQI), and **`VT` (`>=3 V`), `Bigeminy / Couplet`, `Sinus Pause (RR > 2.0 s)`, `SVT Run`, `Wide QRS (>=120 ms)`** | Zero-AI-cost pattern/threshold/clipping-flatline quality gates in `src/evaluation/live_analyze.py` and `CardioEdgeAI.ino` |
 | **Experimental `0.05 Hz` & Upcoming Hardware Integration** | `#10 1AVB` and `#15 STTC` (`MAX30003 @ 0.05 Hz` HPF mode) | Offline `0.05–40 Hz` `LightGBM` software pipeline verified on raw `500 Hz` `PTB-XL` (`src/models/train_1avb_sttc.py`); physical `MAX30003` SPI board integration will be carried out in upcoming stages |
+
+---
+
+## 4. Normal vs Abnormal Classification Flowchart (Parent → Child)
+
+```mermaid
+flowchart TD
+    ECG["ECG Signal Input"] --> SQI{"Signal Quality (SQI)"}
+    SQI -->|"Poor (SQI < 0.45)"| WARN["Low Quality / Uncertain Warning\n(High-severity alerts damped to 42%)"]
+    SQI -->|"Good"| SPLIT["Classification (16 Categories)"]
+
+    SPLIT --> NORM["Normal"]
+    NORM --> NSR["Normal Sinus Rhythm (N)"]
+
+    SPLIT --> ABN["Abnormal (15 Categories)"]
+
+    ABN --> P1["Parent: Beat Morphology (AI)"]
+    P1 --> C1A["PAC / Supraventricular (S) [Active]"]
+    P1 --> C1B["PVC / Ventricular (V) [Active]"]
+    P1 --> C1C["Fusion Beat (F) [Needs 7-Class]"]
+    P1 --> C1D["Paced / Unknown (Q) [Needs 7-Class]"]
+    P1 --> C1E["LBBB (L) [Suppressed / Experimental]"]
+    P1 --> C1F["RBBB (R) [Suppressed / Experimental]"]
+
+    ABN --> P2["Parent: Rhythm Disorder (AI + Fusion)"]
+    P2 --> C2A["Atrial Fibrillation (AFib) [Active]"]
+    P2 --> C2B["Atrial Flutter (AFL) [Active]"]
+    P2 --> C2C["SVT / Other Rhythm [Active]"]
+
+    ABN --> P3["Parent: Heart Rate (RR Engine)"]
+    P3 --> C3A["Sinus Bradycardia (<60 BPM) [Active]"]
+    P3 --> C3B["Sinus Tachycardia (>100 BPM) [Active]"]
+
+    ABN --> P4["Parent: Pattern Rules (Sequence)"]
+    P4 --> C4A["Ventricular Tachycardia (VT >=100 BPM) [Active]"]
+    P4 --> C4B["Ventricular Bigeminy / Couplet [Active]"]
+    P4 --> C4C["Sinus Pause / Arrest (>2.5 s) [Active]"]
+
+    ABN --> P5["Parent: Conduction (QRS Rule)"]
+    P5 --> C5A["Wide QRS / Conduction Delay (>=130 ms) [Secondary Note]"]
+```
+
+- **`[Active]`:** enabled by default on the website (`1` Normal + `11` Abnormal = **`12`**).
+- **`[Needs 7-Class]`:** enabled when selecting `beat7_phase2` (`2`: `F`, `Q`).
+- **`[Suppressed / Experimental]`:** disabled until retrained and validated on `master_beat7_diverse.npz` (`2`: `LBBB`, `RBBB`).

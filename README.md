@@ -9,15 +9,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-007EC7.svg)](LICENSE)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](requirements.txt)
 [![TensorFlow 2.22](https://img.shields.io/badge/TensorFlow-2.22-FF6F00?logo=tensorflow&logoColor=white)](requirements.txt)
-[![Model](https://img.shields.io/badge/Model-22.6KB_INT8_(beat)_|_56.5KB_(rhythm)-success)](models/optimized_models/README.md)
-[![Accuracy](https://img.shields.io/badge/MIT--BIH_Acc-93.72%25_(phase2_INT8)_|_94.3%25_(v1)-brightgreen)](models/optimized_models/reports/optimization_summary.json)
-[![Macro-F1](https://img.shields.io/badge/Macro--F1-0.761_(phase2_INT8)_|_0.791_(DS2)-blue)](project-guides/12-all-models-and-architectures-compared.md)
+[![Model](https://img.shields.io/badge/Model-56.6KB_INT8_(8__phase3)_|_56.5KB_(rhythm__8)-success)](models/optimized_models/README.md)
+[![Accuracy](https://img.shields.io/badge/Common_Acc-96.00%25_(F32)_|_95.32%25_(INT8)-brightgreen)](models/optimized_models/reports/optimization_summary.json)
+[![Macro-F1](https://img.shields.io/badge/Macro--F1-0.782_(MIT)_|_0.804_(svdb__cal)-blue)](project-guides/34-phase1-to-phase3-evolution-and-final-setup.md)
 [![Dataset](https://img.shields.io/badge/Common_dataset-2.87M_beats_·_9_DBs-blueviolet)](project-guides/07-all-9-ecg-datasets-explained.md)
 [![Web Dashboard](https://img.shields.io/badge/Web_Dashboard-Live_Upload_&_Lab-teal)](website/README.md)
 [![Docs](https://img.shields.io/badge/docs-passing-brightgreen)](tests/check_docs.py)
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen)](tests/test_common_tasks.py)
 
-*An INT8 TinyML beat (`22.6 KB`, `5.6 KB` est. arena) and rhythm (`56.5 KB`, `AFIB` AUROC `0.9373`) arrhythmia pipeline, benchmarked across 9 public ECG databases with a live multi-format web analysis & model lab.*
+*A Phase 3 INT8 TinyML beat (`8__phase3`, `56.6 KB`) and rhythm (`rhythm_8__phase2`, `56.5 KB`, `AFIB` AUROC `0.9373`) arrhythmia pipeline, benchmarked across 9 public ECG databases (`Common Acc 96.00%`, `svdb_incart cal F1 0.8035`) with a live multi-format web analysis & model lab.*
 
 </div>
 
@@ -58,10 +58,10 @@ Every metric reported in this repository is directly measured from saved artifac
 |---|---|
 | v1 Beat classifier N / S / V (MIT-BIH → two-branch CNN → full-INT8 → TFLite Micro `model.h`) | Completed, measured (`23.8 KB`, `94.3%` Acc, `0.712` Macro-F1) |
 | 9-database common format (`master_common.npz`: `2,868,545` beats · `master_rhythm.npz`: `455,764` 4-class rows · `nstdb_noise/stress.npz`) | Completed, validated (`20/20`), audited (`25/25` + `2,868,545` windows), `43` discordant `Chapman` (`+1` `CPSC 2018`) duplicate pairs excluded |
-| Multi-task training (`beat` 3-class, `beat7` 7-class, `rhythm` 4-class × 11 `phase2` models `1..11` incl. `10kd` & TCN) | Completed (`33/33` `phase2` runs, `0` failed, focal loss + oversampling + `±20`-sample shift + `4,000`-beat INT8 calib! Best `beat3`: **`7__phase2`** `22.6 KB`, `0.7808` F32 / `0.7605` INT8 (`DS2: 0.7914`, `S F1: 0.550`); best `beat7`: **`11__beat7_phase2`** `46.8 KB`, `0.4401` F32 / `0.4304` INT8 (`10`: `0.4445` F32); best `rhythm`: **`rhythm_9__phase2`** `0.6080` MIT / `0.6405` Common F32, **`rhythm_8__phase2`** `56.5 KB`, `0.5793` F32 / `0.5262` INT8, **`AFIB` AUROC `0.9373`**, **`2.2 FA/h`**!) |
-| MCU optimization & TFLM arena tooling (`tools/optimize_models.py` → `models/optimized_models/`) | Completed (`27 ESP32-ready / 33 phase2 runs` verified and exported to `website/`) |
-| Live ECG upload & benchmark web dashboard (`website/` + `Dockerfile` on Dokploy) | Completed & deployed live (local `http://127.0.0.1:8080` + Dokploy Docker hosting; 3-layer Beat + Rhythm + Pattern Rules, XAI occlusion, CNN+RR+P-wave AFib fusion, `11` Phase 2 models) |
-| ESP32-S3 dual-model firmware (`deploy/esp32/CardioEdgeAI/`) | Completed & compiled **`SUCCESS`** (`esp32s3-n8-sd`: `model.h` = **`phase2/7`** `22.6 KB`, `rhythm_model.h` = **`phase2/8`** `56.5 KB`, Causal-MWI v2 R-peak, USB safety interlock, buffered microSD logger, `RAM 55.2%`, `Flash 37.4%`) |
+| Multi-task training (`beat` 3-class, `beat7` 7-class, `rhythm` 4-class + **`Phase 3` final**) | Completed (**`33/33` `phase2` + `4` `phase3` beat models `7, 8, 11, 10kd`!** New #1 beat: **`8__phase3`** `56.6 KB`, `MIT-BIH` **`0.7822` F32 / `0.7641` INT8**, `Common` **`96.00%` / `0.7841`** (`cal 96.46%`), **`svdb_incart` cal `94.25% / 0.8035`**, `V F1 0.889`! Best `rhythm`: **`rhythm_8__phase2`** `56.5 KB`, `AFIB` AUROC `0.9373`, `2.2 FA/h`! Full evolution: [Guide 34](project-guides/34-phase1-to-phase3-evolution-and-final-setup.md)) |
+| MCU optimization & TFLM arena tooling (`tools/optimize_models.py` → `models/optimized_models/`) | Completed (`31 ESP32-ready / 37 runs` verified and exported to `website/`) |
+| Live ECG upload & benchmark web dashboard (`website/` + `Dockerfile` on Dokploy) | Completed & deployed live (`http://127.0.0.1:8080` + Dokploy; Tier 1 FP guards improved 150-record exact match **`51.5% → 66.9%`**, `svdb 10/10`, `nsrdb 10/10`, `vfdb 10/10`, `Wide QRS` hijacks `25 → 0`, `VT` `30 → 13`) |
+| ESP32-S3 dual-model firmware (`deploy/esp32/CardioEdgeAI/`) | Completed (`esp32s3-n8-sd`: `model.h` = **`phase3/8`** `56.6 KB`, `rhythm_model.h` = **`phase2/8`** `56.5 KB`, Causal-MWI v2 R-peak, USB safety interlock, buffered microSD logger) |
 | Wearable sensor/OLED assembly & CardioTouch 3000 clinical validation | Planned — BOM, wiring schematics, and `clinical_validate.py` / `esp32_serial_bench.py` tools ready; physical `AD8232 + OLED + battery` wiring and volunteer recordings next |
 
 ### Research-Backed Upgrades (from 65-Paper Review)

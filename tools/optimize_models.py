@@ -50,7 +50,7 @@ MODEL_INFO = {
 def parse_filename(stem: str) -> tuple[str, str]:
     is_rhythm = stem.startswith("rhythm_")
     clean = stem[len("rhythm_"):] if is_rhythm else stem
-    for tag in ("beat7_phase2", "beat7_deploy", "beat7_aug", "beat7", "deploynoaug", "deploy", "phase2", "aug"):
+    for tag in ("beat7_phase3", "beat7_phase2", "beat7_deploy", "beat7_aug", "beat7", "deploynoaug", "deploy", "phase3", "phase2", "aug"):
         suffix = f"_{tag}"
         if clean.endswith(suffix):
             key = clean[: -len(suffix)]

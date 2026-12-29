@@ -1,14 +1,15 @@
 {
-  "schema_version": 2,
-  "tag": "phase2",
-  "policy": "Only PTQ-verified Phase 2 INT8 models with stable Macro-F1 and per-class recall are approved for ESP32-S3 flashing. Models with severe PTQ collapse are BLOCKED until QAT passes patient-disjoint validation.",
+  "schema_version": 3,
+  "tag": "phase3",
+  "policy": "Phase 3 beat models (Focal + Label Smoothing 0.05 + Cosine LR + HNM 1.8x + Ensemble-KD) paired with Phase 2 rhythm_8 INT8. Only PTQ-verified INT8 models are approved for ESP32-S3 flashing.",
   "beat": {
-    "deployed_esp32": "7__phase2",
-    "approved_int8": ["7", "8", "6", "11", "10kd", "1", "4l"],
-    "web_float32_preferred": ["7", "9", "8", "10", "11", "6"],
+    "deployed_esp32": "8__phase3",
+    "approved_int8": ["8__phase3", "11__phase3", "10kd__phase3", "7__phase2", "8__phase2", "6__phase2", "11__phase2", "10kd__phase2"],
+    "web_float32_preferred": ["8__phase3", "7__phase2", "10kd__phase3", "11__phase3"],
     "blocked_ptq_int8": {
-      "10": "Attention PTQ drop -0.072 Macro-F1 (F32 0.764 -> INT8 0.692)",
-      "9": "GRU PTQ drop -0.057 Macro-F1 (F32 0.777 -> INT8 0.720; prefer 7/8)"
+      "7__phase3": "Overfit under HNM 1.8x on 5.7K params (MIT-BIH INT8 0.6762; use 7__phase2 0.7605 instead)",
+      "10__phase2": "Attention PTQ drop -0.072 Macro-F1 (F32 0.764 -> INT8 0.692)",
+      "9__phase2": "GRU PTQ drop -0.057 Macro-F1 (F32 0.777 -> INT8 0.720)"
     }
   },
   "rhythm": {

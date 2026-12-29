@@ -146,7 +146,9 @@ class Data:
     def __init__(self, key: str, beats: dict, smoke: bool = False, tests_only: bool = False,
                  augmentation: dict = None, snr_db=augment.DEFAULT_SNR_DB, deploy: bool = False,
                  stop_on: str = "auto", weights_mode: str = "v1",
-                 loss_mode: str = "ce", focal_gamma: float = 2.0, oversample_rare: float = 0.0):
+                 loss_mode: str = "ce", focal_gamma: float = 2.0, oversample_rare: float = 0.0,
+                 lr_schedule: str = "plateau", label_smoothing: float = 0.0,
+                 hnm_boost: float = 0.0, epochs_override: int | None = None):
         self.beats, self.sequence, self.rr = beats, is_sequence(key), candidates.uses_rr(key)
         self.task = beats.get("task", "beat")
         self.classes = tuple(beats.get("classes") or common_data.classes_for(self.task))
@@ -157,6 +159,10 @@ class Data:
         self.loss_mode = loss_mode
         self.focal_gamma = float(focal_gamma)
         self.oversample_rare = float(oversample_rare)
+        self.lr_schedule = lr_schedule
+        self.label_smoothing = float(label_smoothing)
+        self.hnm_boost = float(hnm_boost)
+        self.epochs_override = int(epochs_override) if epochs_override else None
         self.chosen = {}            # the augmentation plan of the training beats, once made
         masks = common_data.masks(beats, extra=True, deploy=deploy, task=self.task)   # tests A to D
         self.rows = {name: np.flatnonzero(mask & beats["has_context"] if needs_context(key) else mask)
@@ -273,15 +279,24 @@ def watched(deploy: bool) -> str:
     return "val_macro_f1" if deploy else "val_accuracy"
 
 
-def callbacks(deploy: bool = False):
+def callbacks(deploy: bool = False, lr_schedule: str = "plateau", total_epochs: int = EPOCHS,
+              steps_per_epoch: int = 1, base_lr: float = 1e-3):
     import tensorflow as tf
-    # mode is given: the student's accuracy is a custom metric, whose direction
-    # Keras cannot infer from its name
-    return [
+    cbs = [
         tf.keras.callbacks.EarlyStopping(monitor=watched(deploy), mode="max", patience=PATIENCE,
                                          restore_best_weights=True),
-        tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", mode="min", factor=0.5, patience=4),
     ]
+    if lr_schedule == "cosine":
+        # Linear 2-epoch warmup followed by cosine decay down to 1% of base_lr
+        def _sched(epoch, _lr):
+            if epoch < 2:
+                return float(base_lr * (epoch + 1) / 2.0)
+            prog = (epoch - 2) / max(1, total_epochs - 2)
+            return float(base_lr * (0.01 + 0.99 * 0.5 * (1.0 + np.cos(np.pi * min(1.0, prog)))))
+        cbs.append(tf.keras.callbacks.LearningRateScheduler(_sched, verbose=0))
+    else:
+        cbs.append(tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", mode="min", factor=0.5, patience=4))
+    return cbs
 
 
 def macro_f1(n_classes: int = len(common_data.CLASSES)):
@@ -313,16 +328,37 @@ def macro_f1(n_classes: int = len(common_data.CLASSES)):
     return MacroF1()
 
 
-def sparse_focal_loss(gamma: float = 2.0):
-    """Sparse multi-class focal loss: -(1 - p_t)^gamma * log(p_t) for hard minority S/F beats."""
+def sparse_focal_loss(gamma: float = 2.0, label_smoothing: float = 0.0):
+    """Sparse multi-class focal loss with optional label smoothing for hard minority S/F beats."""
     import keras
+
+    eps = float(label_smoothing)
 
     def loss(y_true, y_pred):
         idx = keras.ops.cast(keras.ops.reshape(y_true, (-1,)), "int32")
         probs = keras.ops.clip(y_pred, 1e-7, 1.0 - 1e-7)
+        k = keras.ops.cast(keras.ops.shape(probs)[-1], "float32")
         oh = keras.ops.one_hot(idx, keras.ops.shape(probs)[-1])
+        if eps > 0.0:
+            oh = oh * (1.0 - eps) + eps / k
         pt = keras.ops.sum(probs * oh, axis=-1)
-        return -keras.ops.power(1.0 - pt, gamma) * keras.ops.log(pt)
+        return -keras.ops.sum(oh * keras.ops.power(1.0 - probs, gamma) * keras.ops.log(probs), axis=-1) if eps > 0.0 else -keras.ops.power(1.0 - pt, gamma) * keras.ops.log(pt)
+
+    return loss
+
+
+def sparse_ce_smoothed(label_smoothing: float = 0.0):
+    """Sparse categorical cross-entropy with optional label smoothing."""
+    import keras
+
+    eps = float(label_smoothing)
+
+    def loss(y_true, y_pred):
+        idx = keras.ops.cast(keras.ops.reshape(y_true, (-1,)), "int32")
+        probs = keras.ops.clip(y_pred, 1e-7, 1.0 - 1e-7)
+        k = keras.ops.cast(keras.ops.shape(probs)[-1], "float32")
+        oh = keras.ops.one_hot(idx, keras.ops.shape(probs)[-1]) * (1.0 - eps) + eps / k
+        return -keras.ops.sum(oh * keras.ops.log(probs), axis=-1)
 
     return loss
 
@@ -475,22 +511,58 @@ def fit(key: str, data: Data, smoke: bool) -> tuple:
         model = builder()[0]
         loss_mode = getattr(data, "loss_mode", "ce")
         focal_gamma = getattr(data, "focal_gamma", 2.0)
-        loss_fn = sparse_focal_loss(focal_gamma) if loss_mode == "focal" else keras.losses.SparseCategoricalCrossentropy()
-        model.compile(optimizer=keras.optimizers.Adam(1e-3), loss=loss_fn, metrics=["accuracy", *extra])
-        epochs = 1 if smoke else EPOCHS
+        ls = float(getattr(data, "label_smoothing", 0.0))
+        if loss_mode == "focal":
+            loss_fn = sparse_focal_loss(focal_gamma, label_smoothing=ls)
+        elif ls > 0.0:
+            loss_fn = sparse_ce_smoothed(ls)
+        else:
+            loss_fn = keras.losses.SparseCategoricalCrossentropy()
+        opt = (keras.optimizers.AdamW(1e-3, weight_decay=1e-4)
+               if getattr(data, "lr_schedule", "plateau") == "cosine"
+               else keras.optimizers.Adam(1e-3))
+        model.compile(optimizer=opt, loss=loss_fn, metrics=["accuracy", *extra])
+        epochs = 1 if smoke else (getattr(data, "epochs_override", None) or EPOCHS)
 
     val_key = data.task if data.task in ("beat7", "rhythm") else ("deploy" if data.deploy else "plain")
     if use_f1_stop:
         print(f"  validation: {common_data.VALIDATION[val_key]} — {len(data.y['val']):,} beats; "
               f"early stopping on {watched(True)}", flush=True)
-    print(f"  parameters: {model.count_params():,} | classes ({n_classes}): {', '.join(cls_tuple)}")
+    lr_sched = getattr(data, "lr_schedule", "plateau")
+    print(f"  parameters: {model.count_params():,} | classes ({n_classes}): {', '.join(cls_tuple)}"
+          f" | lr={lr_sched} ls={getattr(data, 'label_smoothing', 0.0)} hnm={getattr(data, 'hnm_boost', 0.0)}")
     start = time.perf_counter()
     every = dict(validation_data=(data.inputs("val"), targets["val"]), epochs=epochs,
-                 callbacks=callbacks(use_f1_stop) if not smoke else [], verbose=2)
+                 callbacks=callbacks(use_f1_stop, lr_schedule=lr_sched, total_epochs=epochs) if not smoke else [],
+                 verbose=2)
     if data.sequence:               # the batches carry their targets and weights, and shuffle themselves
         history = model.fit(x_fit, shuffle=False, **every)
     else:
         history = model.fit(x_fit, targets["fit"], sample_weight=sample_weight, batch_size=BATCH, **every)
+
+    # Optional Stage-2 Hard-Negative Mining (strictly on `fit` split — zero val/test leakage)
+    hnm_boost = float(getattr(data, "hnm_boost", 0.0))
+    hnm_count = 0
+    if (not smoke) and (not data.sequence) and key != STUDENT and hnm_boost > 1.0:
+        fit_preds = np.argmax(model.predict(x_fit, batch_size=1024, verbose=0), axis=1)
+        hard_mask = (fit_preds != y_fit)
+        hnm_count = int(hard_mask.sum())
+        if hnm_count > 0:
+            print(f"  [HNM] mining {hnm_count:,} hard fit errors ({100*hnm_count/len(y_fit):.2f}%), "
+                  f"boosting weight x{hnm_boost:.2f} for fine-tuning", flush=True)
+            hnm_weights = sample_weight.copy()
+            hnm_weights[hard_mask] *= hnm_boost
+            ft_epochs = max(6, epochs // 3)
+            model.optimizer.learning_rate.assign(3e-4)
+            ft_cbs = callbacks(use_f1_stop, lr_schedule="cosine", total_epochs=ft_epochs, base_lr=3e-4)
+            ft_hist = model.fit(
+                x_fit, targets["fit"], sample_weight=hnm_weights, batch_size=BATCH,
+                validation_data=(data.inputs("val"), targets["val"]),
+                epochs=ft_epochs, callbacks=ft_cbs, verbose=2,
+            )
+            for k_h, vals in ft_hist.history.items():
+                if k_h in history.history:
+                    history.history[k_h].extend(vals)
     log = {
         "epochs_run": len(history.history["loss"]),
         "best_epoch": int(np.argmax(history.history[watched(use_f1_stop)])) + 1,
@@ -504,6 +576,10 @@ def fit(key: str, data: Data, smoke: bool) -> tuple:
         "loss_mode": getattr(data, "loss_mode", "ce"),
         "focal_gamma": getattr(data, "focal_gamma", 2.0) if getattr(data, "loss_mode", "ce") == "focal" else None,
         "oversample_rare": getattr(data, "oversample_rare", 0.0),
+        "lr_schedule": getattr(data, "lr_schedule", "plateau"),
+        "label_smoothing": getattr(data, "label_smoothing", 0.0),
+        "hnm_boost": getattr(data, "hnm_boost", 0.0),
+        "hnm_mined_beats": hnm_count,
         "class_weights": {cls: float(weights[c]) for c, cls in enumerate(cls_tuple)},
         "tensorflow": tf.__version__,                     # where it was trained
         "device": "GPU" if tf.config.list_physical_devices("GPU") else "CPU",
@@ -725,11 +801,19 @@ def parse() -> argparse.Namespace:
                              "as (total / (K * count))^0.65 clipped [0.25, 15], so the 8-database "
                              "distribution sets the loss share) or v1 (legacy: preserves the old "
                              "3-database DS1/DS2 minority S/V share — kept only to reproduce v1 runs)")
-    parser.add_argument("--loss", choices=("ce", "focal"), default="ce",
-                        help="training loss: ce (SparseCategoricalCrossentropy) or focal (default gamma=2.0)")
+    parser.add_argument("--loss", choices=("ce", "focal"), default="focal",
+                        help="training loss: focal (Phase 3 default, gamma=2.0) or ce")
     parser.add_argument("--focal-gamma", type=float, default=2.0, help="focusing parameter for --loss focal")
-    parser.add_argument("--oversample-rare", type=float, default=0.0,
-                        help="oversample minority (<5%%) & rare-patient fit rows by this factor (default: 0 off)")
+    parser.add_argument("--oversample-rare", type=float, default=2.0,
+                        help="oversample minority (<5%%) & rare-patient fit rows (Phase 3 default: 2.0)")
+    parser.add_argument("--lr-schedule", choices=("plateau", "cosine"), default="cosine",
+                        help="LR schedule: cosine (Phase 3 default: 2-ep warmup + cosine decay + AdamW) or plateau")
+    parser.add_argument("--label-smoothing", type=float, default=0.05,
+                        help="label smoothing epsilon for ce/focal loss (Phase 3 default: 0.05)")
+    parser.add_argument("--hnm-boost", type=float, default=1.8,
+                        help="Stage-2 Hard-Negative Mining weight boost on fit errors only (Phase 3 default: 1.8; use 0 for tiny model 7)")
+    parser.add_argument("--epochs", type=int, default=45,
+                        help="max training epochs for neural models (Phase 3 default: 45)")
     parser.add_argument("--augment-share", type=float, default=0.5,
                         help="share of the training beats each augmentation is applied to (default 0.5)")
     parser.add_argument("--snr", default="12,24", help="SNR range in dB of the noise (default 12,24)")
@@ -789,7 +873,11 @@ def main() -> None:
                     augmentation=augmentation, snr_db=(low, high), deploy=args.deploy,
                     stop_on=args.stop_on, weights_mode=args.weights,
                     loss_mode=args.loss, focal_gamma=args.focal_gamma,
-                    oversample_rare=args.oversample_rare)
+                    oversample_rare=args.oversample_rare,
+                    lr_schedule=args.lr_schedule,
+                    label_smoothing=args.label_smoothing,
+                    hnm_boost=args.hnm_boost,
+                    epochs_override=args.epochs)
         print(f"model {key}: " + ", ".join(f"{name} {common_data.TEST_LABELS[name]} {len(rows):,}"
                                          for name, rows in data.rows.items() if len(rows)))
         if args.quantize:

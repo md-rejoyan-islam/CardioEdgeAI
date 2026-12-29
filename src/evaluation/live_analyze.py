@@ -384,7 +384,7 @@ def _scan_tflite_models(stage: str = "after", want_task: str = "beat") -> list[d
 
             tag = "plain"
             key = stem
-            for cand in ("beat7_phase2", "beat7_aug", "beat7_deploy", "beat7", "deploynoaug", "deploy", "phase2", "aug"):
+            for cand in ("beat7_phase3", "beat7_phase2", "beat7_aug", "beat7_deploy", "beat7", "deploynoaug", "deploy", "phase3", "phase2", "aug"):
                 if stem.endswith(f"_{cand}"):
                     key = stem[: -len(cand) - 1]
                     tag = cand
@@ -1497,14 +1497,13 @@ def _score_categories(
     rate_scores = rhythm_layer.get("rate_scores") or {}
     afib_score = r_scores["AFIB"]
     afl_score = r_scores["AFL"]
-    # Wire 12-feature CNN+RR+P-wave AFib fusion into the headline selector
+    # Wire 12-feature CNN+RR+P-wave AFib fusion into the headline selector (tightened gate to avoid ltafdb FP)
     if fusion_afib and rhythm_layer.get("source") == "ai_model":
         f_prob = float(fusion_afib.get("prob_pct", 0.0))
         rr_cv = float((rr_biomarkers or {}).get("rr_cv", 0.0))
-        pnn50 = float((rr_biomarkers or {}).get("pnn50_pct", 0.0))
-        if fusion_afib.get("flag") and (rr_cv >= 0.08 or pnn50 >= 20.0):
+        if fusion_afib.get("flag") and f_prob >= 75.0 and rr_cv >= 0.12:
             afib_score = max(afib_score, round(f_prob, 1))
-        elif f_prob < 25.0 and rr_cv < 0.06:
+        elif f_prob < 30.0 and rr_cv < 0.08:
             afib_score = min(afib_score, 35.0)
     brady_score = rate_scores.get("BRADY", 97.0 if hr_mean < 60.0 else 5.0)
     tachy_score = rate_scores.get("TACHY", 97.0 if hr_mean > 100.0 else 5.0)
