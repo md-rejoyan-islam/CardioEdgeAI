@@ -120,18 +120,22 @@ Output ─────────── Quantized TFLite INT8 / C headers (`mod
 
 ## Results at a glance
 
-### A. 8-Database Common Dataset — Measured Optimization Summary (`plain`)
+### A. 9-Database Common Dataset — Final Measured Optimization Summary (`Phase 3` + `Phase 2`)
 
-Measured via [`tools/optimize_models.py`](tools/optimize_models.py) and `tools/tflm_arena.cc` ([`optimization_summary.json`](models/optimized_models/reports/optimization_summary.json)):
+Measured via [`tools/optimize_models.py`](tools/optimize_models.py) ([`optimization_summary.json`](models/optimized_models/reports/optimization_summary.json), **`31 ESP32-ready / 37 runs`**) and [`phase3_ensemble_audit.json`](models/calibration/phase3_ensemble_audit.json):
 
-| Key | Model | Keras / Float32 | **INT8 Size** | Comp. | MIT-BIH Acc (f32 → INT8) | MIT-BIH Macro-F1 (f32 → INT8) | TFLM Arena | Verdict |
-|---|---|---:|---:|---:|---|---|---|---|
-| `6` | Two-branch 1D-CNN + RR | `112.7 KB` / `49.9 KB` | **`23.5 KB`** | `4.79×` | `92.97%` → **`93.43%`** | `0.7381` → **`0.7389`** | **`13.2 KB`** | `ESP32_READY` |
-| `7` | Depthwise-separable 1D-CNN + RR | `121.9 KB` / `29.0 KB` | **`22.4 KB`** | `5.45×` | `92.43%` → `90.79%` | `0.7419` → `0.7279` | `17.1 KB` | `ESP32_READY` |
-| `8` | Tiny ResNet-1D + RR | `253.4 KB` / `130.2 KB` | **`54.7 KB`** | `4.64×` | `92.50%` → `92.78%` | `0.6824` → `0.7089` | `19.3 KB` | `ESP32_READY` |
-| `9` | 1D-CNN + Unrolled GRU (5-beat) | `289.0 KB` / `104.4 KB` | **`66.2 KB`** | `4.36×` | `94.40%` → `89.31%` | `0.7452` → `0.5840` | `43.9 KB` | `ESP32_READY` |
+| Model Run | Architecture | Keras / Float32 | **INT8 Size** | Comp. | `MIT-BIH` Acc (F32 → INT8) | `MIT-BIH` Macro-F1 (F32 → INT8) | `Common` F32 / `svdb_incart` cal | Arena | Verdict |
+|---|---|---:|---:|---:|---|---|---|---|---|
+| **`8__phase3`** ★ | **Tiny ResNet-1D + RR (deployed `model.h`)** | `253.2 KB` / `132.3 KB` | **`56.6 KB`** | `4.47×` | **`94.73%` → `93.82%`** | **`0.7822` → `0.7641`** | **`96.00%` / `0.8035`** | `5.6 KB` | `ESP32_READY` |
+| **`11__phase3`** | Tiny Dilated TCN + RR *(most INT8-stable)* | `216.2 KB` / `89.2 KB` | **`46.4 KB`** | `4.66×` | `94.27%` → **`94.04%`** | `0.7537` → `0.7473` | `95.67%` / `0.7939` | `36.7 KB` | `ESP32_READY` |
+| **`10kd__phase3`** | Ensemble-KD Student (`7+8+11 → CNN + RR`) | `50.8 KB` / `50.8 KB` | **`24.3 KB`** | `2.09×` | `94.75%` → `93.61%` | `0.7638` → `0.7348` | `96.03%` / `0.7707` | — | `ESP32_READY` |
+| **`7__phase2`** | Depthwise-separable 1D-CNN + RR *(ultra-tiny)* | `121.7 KB` / `29.4 KB` | **`22.6 KB`** | `5.39×` | **`94.97%`** → `93.72%` | `0.7808` → `0.7605` | **`96.19%`** / `0.7388` | `5.6 KB` | `ESP32_READY` |
+| **`rhythm_8__phase2`** ★ | **Tiny ResNet-1D Rhythm (deployed `rhythm_model.h`)** | — | **`56.5 KB`** | — | — | `0.5793` → `0.5262` | **`AFIB` AUROC `0.9373`, `2.2 FA/h`** | — | `ESP32_READY` |
+| **`11__beat7_phase2`** | Tiny Dilated TCN 7-class *(EXPERIMENTAL)* | `216.7 KB` / `89.6 KB` | `46.8 KB` | `4.63×` | `79.14%` → `77.79%` | `0.4401` → `0.4304` | `L` AUROC `0.9650` | `47.9 KB` | `EXPERIMENTAL` |
 
-All 4 packaged models produce zero unsupported TFLite Micro ops and fit inside the ESP32-S3 `48 KB` tensor arena budget (`kTensorArenaSize = 49,152 B`), with laptop TFLite INT8 median latencies of `0.0465–0.176 ms/beat`.
+> **Full live 150-record Tier 1 benchmark (`9` train DBs × `10` + `6` external `A:\idm\test-data` DBs × `10`):** Exact match **`51.5% → 66.9%`** (`+20 MATCH`, `-13 MISMATCH`), Binary Normal vs Abnormal **`74.4%`** (`Abnormal Sens 92.3%`), `svdb` **`10/10`**, `nsrdb-1.0.0` **`10/10`**, `vfdb-1.0.0` **`10/10`**, `Wide QRS` hijacks **`25 → 0`**, false `VT` **`30 → 13`**. Full evolution & comparisons: [`project-guides/34-phase1-to-phase3-evolution-and-final-setup.md`](project-guides/34-phase1-to-phase3-evolution-and-final-setup.md).
+
+*(Note: `7__phase3` overfit slightly under `HNM 1.8×` on `5.7K` params (`0.7269 → 0.6762`), so `7__phase2` is kept for the `22.6 KB` ultra-tiny slot while **`8__phase3`** is the deployed primary ESP32-S3 & Web model.)*
 
 ### B. v1 MIT-BIH Baseline Benchmark (`50,026` DS2 + non-DS test beats)
 
@@ -455,6 +459,8 @@ Supported by a curated index of 85 related papers: Moody & Mark (2001, *MIT-BIH*
 | [`project-guides/30-threshold-calibration-and-false-alarm-metrics.md`](project-guides/30-threshold-calibration-and-false-alarm-metrics.md) | Per-class threshold calibration (`balanced` / `high_sensitivity` / `low_false_alarm`), Sensitivity/Specificity & FA/h |
 | [`project-guides/31-rpeak-quantization-domain-shift-and-single-lead-limits.md`](project-guides/31-rpeak-quantization-domain-shift-and-single-lead-limits.md) | R-peak MWI validation, Float32→INT8 per-class F1 drop, domain shift & single-lead limits |
 | [`project-guides/32-technical-risks-and-mitigations-summary.md`](project-guides/32-technical-risks-and-mitigations-summary.md) | **One-page summary:** known risks (leakage, parity, imbalance, bias, `beat7`, `4,000`-beat INT8 calib) & how we solved them |
+| [`project-guides/33-clean-vs-full-category-ablation-plan.md`](project-guides/33-clean-vs-full-category-ablation-plan.md) | Test plan: Full (`16`) vs Clean (`10`/`12`) arrhythmia category ablation comparison |
+| [`project-guides/34-phase1-to-phase3-evolution-and-final-setup.md`](project-guides/34-phase1-to-phase3-evolution-and-final-setup.md) | **Complete evolution (`v1` → `Phase 3`):** every change, Accuracy/Macro-F1 progression & final locked defaults |
 | [`website/README.md`](website/README.md) | Web dashboard & supported ECG formats documentation |
 | [`machine/README.md`](machine/README.md) | Lab CardioTouch 3000 machine & protocol |
 | [`deploy/README.md`](deploy/README.md) | Deployment directory guide (TFLite header export, benchmark & ESP32 firmware) |
